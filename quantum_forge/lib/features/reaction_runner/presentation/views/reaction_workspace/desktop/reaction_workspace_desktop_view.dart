@@ -5,9 +5,8 @@ import 'package:quantum_forge/features/reaction_runner/presentation/views/reacti
 import 'package:quantum_forge/core/theme/theme_provider.dart';
 import 'package:quantum_forge/core/algorithms/solvent_properties.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/domain_of_applicability_advisory_widget.dart';
-import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
+import 'package:quantum_forge/core/simulation/analytics_md_simulation.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
-import 'package:quantum_forge/features/reaction_library/data/reaction_preview_trajectory_generator.dart';
 
 class ReactionWorkspaceDesktopView extends StatelessWidget {
   const ReactionWorkspaceDesktopView({super.key});
@@ -240,24 +239,10 @@ class ReactionWorkspaceDesktopView extends StatelessWidget {
       (t) => t.id == 'ozonolysis',
       orElse: () => kReactionTemplates.first,
     );
-    final frames = ReactionPreviewTrajectoryGenerator.generateTrajectory(template);
-    final energyProfile = ReactionPreviewTrajectoryGenerator.generateEnergyProfile(template.referenceEa);
-
-    return SizedBox(
+    return AnalyticsMdSimulationView.fromReaction(
+      template: template,
       height: 460,
-      width: double.infinity,
-      child: ClipRect(
-        child: ReactionAnimationWidget(
-          trajectoryFrames: frames,
-          energyProfile: energyProfile,
-          maxEnergyIndex: ReactionPreviewTrajectoryGenerator.tsFrame,
-          frameRateOverride: ReactionPreviewTrajectoryGenerator.previewFps,
-          dwellAtEndpoints: true,
-          dynamicBonding: true,
-          showBondNumbers: false,
-          autoRotate: true,
-        ),
-      ),
+      autoPlay: false,
     );
   }
 

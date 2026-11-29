@@ -80,7 +80,9 @@ extension _ReactionAnimationCoreExt on _ReactionAnimationWidgetState {
     }
 
     _loaded = true;
-    _restartTicker();
+    if (_playing) {
+      _restartTicker();
+    }
     _pushStructure(resetView: true);
     if (frames.isNotEmpty) {
       _pushBondLabelsForFrame(0);

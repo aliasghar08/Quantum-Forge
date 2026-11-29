@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/core/simulation/analytics_md_simulation.dart';
 import 'package:quantum_forge/core/utils/xyz_parser.dart';
 import 'package:quantum_forge/state/settings_provider.dart';
 import 'package:quantum_forge/core/algorithms/solvent_properties.dart';
@@ -43,27 +44,32 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
 
   bool _isLoading = false;
 
-  // ── Playback State ──────────────────────────────────────────────────────────
-  bool _isPlaying = true;
-  double _playbackSpeed = 0.5; // Default to 0.5x for clear scientific inspection
-  Timer? _trajectoryTimer;
+  // ── Encapsulated OOP Simulation Controller ────────────────────────────────
+  late final AnalyticsMdSimulationController _simController;
   int _currentStepIndex = 1; // Default to Transition State
   late List<String> _steps;
 
-  static const int _baseStepDurationMs = 2600; // Match Analytics relaxed pacing
+  bool get _isPlaying => _simController.isPlaying;
+  double get _playbackSpeed => _simController.playbackSpeed;
 
   @override
   void initState() {
     super.initState();
     _steps = widget.stepNames ?? ['Approach', 'Transition State', 'Products'];
     _currentStepIndex = _steps.length > 1 ? 1 : 0;
+    _simController = AnalyticsMdSimulationController(
+      initialFrames: widget.trajectorySteps,
+      initialPlaybackSpeed: 0.5,
+      autoPlay: true,
+    );
+    _simController.addListener(_onSimulationTick);
     _parseData();
-    _startPlaybackTimer();
   }
 
   @override
   void dispose() {
-    _trajectoryTimer?.cancel();
+    _simController.removeListener(_onSimulationTick);
+    _simController.dispose();
     super.dispose();
   }
 
@@ -73,40 +79,27 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
     if (oldWidget.currentXyzData != widget.currentXyzData || oldWidget.atoms != widget.atoms) {
       _parseData();
     }
+    if (oldWidget.trajectorySteps != widget.trajectorySteps && widget.trajectorySteps != null) {
+      _simController.loadReaction(frames: widget.trajectorySteps!);
+    }
   }
 
-  void _startPlaybackTimer() {
-    _trajectoryTimer?.cancel();
-    if (!_isPlaying || _steps.isEmpty) return;
-
-    final interval = (_baseStepDurationMs / _playbackSpeed).round();
-    _trajectoryTimer = Timer.periodic(Duration(milliseconds: interval), (_) {
-      if (!mounted) return;
-      setState(() {
-        _currentStepIndex = (_currentStepIndex + 1) % _steps.length;
+  void _onSimulationTick() {
+    if (!mounted) return;
+    setState(() {
+      if (_steps.isNotEmpty && _simController.effectiveFrames.isNotEmpty) {
+        _currentStepIndex = _simController.currentStageIndex % _steps.length;
         _updateConformationForStep(_steps[_currentStepIndex]);
-      });
+      }
     });
   }
 
   void _setPlaybackSpeed(double speed) {
-    setState(() {
-      _playbackSpeed = speed;
-    });
-    if (_isPlaying) {
-      _startPlaybackTimer(); // Reschedules timer with new interval
-    }
+    _simController.setPlaybackSpeed(speed);
   }
 
   void _togglePlayPause() {
-    setState(() {
-      _isPlaying = !_isPlaying;
-    });
-    if (_isPlaying) {
-      _startPlaybackTimer();
-    } else {
-      _trajectoryTimer?.cancel();
-    }
+    _simController.togglePlayPause();
   }
 
   void _updateConformationForStep(String step) {
@@ -133,6 +126,7 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
   }
 
   void _fitMoleculeToViewport() {
+    _simController.resetCamera();
     if (!mounted) return;
     setState(() {
       _scale = 60.0;
@@ -525,6 +519,9 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
                 _currentStepIndex = (_currentStepIndex - 1 + _steps.length) % _steps.length;
                 _updateConformationForStep(_steps[_currentStepIndex]);
               });
+              if (_simController.effectiveFrames.isNotEmpty) {
+                _simController.seekToStage(_currentStepIndex);
+              }
             },
             child: const Padding(
               padding: EdgeInsets.all(2.0),
@@ -549,6 +546,9 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
                 _currentStepIndex = (_currentStepIndex + 1) % _steps.length;
                 _updateConformationForStep(_steps[_currentStepIndex]);
               });
+              if (_simController.effectiveFrames.isNotEmpty) {
+                _simController.seekToStage(_currentStepIndex);
+              }
             },
             child: const Padding(
               padding: EdgeInsets.all(2.0),

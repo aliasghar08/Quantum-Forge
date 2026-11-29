@@ -101,6 +101,7 @@ class ReactionAnimationWidget extends StatefulWidget {
     this.showBondNumbers = false,
     this.autoRotate = true,
     this.compactMode = false,
+    this.autoPlay = true,
     this.pdbUrl,
     this.dcdUrl,
     this.mdFrameCount,
@@ -152,6 +153,9 @@ class ReactionAnimationWidget extends StatefulWidget {
   /// On by default since all intensive MLIP/MD compute is handled by remote
   /// Google Cloud servers, freeing client hardware for smooth 3D presentation.
   final bool autoRotate;
+
+  /// Whether playback starts immediately. Defaults to true.
+  final bool autoPlay;
 
   /// Optional remote PDB topology for MD.
   final String? pdbUrl;
@@ -319,6 +323,7 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
     _dynamicBonding = widget.dynamicBonding;
     _showBondNumbers = widget.showBondNumbers;
     _autoRotate = widget.autoRotate;
+    _playing = widget.autoPlay;
     _playbackSpeed = widget.initialPlaybackSpeed;
     if (widget.frameRateOverride != null) {
       _frameRate = widget.frameRateOverride!.clamp(
@@ -341,6 +346,14 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
   void didUpdateWidget(covariant ReactionAnimationWidget old) {
     super.didUpdateWidget(old);
     didUpdateCount++;
+
+    if (old.autoPlay != widget.autoPlay) {
+      if (widget.autoPlay && !_playing) {
+        _play();
+      } else if (!widget.autoPlay && _playing) {
+        _pause();
+      }
+    }
 
     if (old.initialPlaybackSpeed != widget.initialPlaybackSpeed) {
       _playbackSpeed = widget.initialPlaybackSpeed;
