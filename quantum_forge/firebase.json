@@ -148,6 +148,13 @@
         }
       },
       {
+        "source": "/api/pharmacogenomics/**",
+        "run": {
+          "serviceId": "tx1-fastapi-backend",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/api/gnn/**",
         "run": {
           "serviceId": "quantom-forge-gnn",
