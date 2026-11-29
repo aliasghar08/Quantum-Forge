@@ -656,42 +656,6 @@ def commit_batch(token: str, docs: List[Dict[str, Any]], session: Optional[reque
             }
         })
 
-        # Vertical partitioning: companion 3D geometry record
-        xyz_fields = {
-            "id": {"stringValue": doc_id},
-            "reactant_xyz": {"stringValue": d.get("reactantXyz", "")},
-            "reactantXyz": {"stringValue": d.get("reactantXyz", "")},
-            "product_xyz": {"stringValue": d.get("productXyz", "")},
-            "productXyz": {"stringValue": d.get("productXyz", "")},
-        }
-        if d.get("catalystXyz"):
-            xyz_fields["catalyst_xyz"] = {"stringValue": d["catalystXyz"]}
-            xyz_fields["catalystXyz"] = {"stringValue": d["catalystXyz"]}
-
-        writes.append({
-            "update": {
-                "name": f"projects/{PROJECT_ID}/databases/(default)/documents/library_xyz/{doc_id}",
-                "fields": xyz_fields
-            }
-        })
-
-    # Atomic increment of rollup counters in _metadata/library_stats
-    writes.append({
-        "transform": {
-            "document": f"projects/{PROJECT_ID}/databases/(default)/documents/_metadata/library_stats",
-            "fieldTransforms": [
-                {
-                    "fieldPath": "total_reactions",
-                    "increment": {"integerValue": str(len(docs))},
-                },
-                {
-                    "fieldPath": "combined_total",
-                    "increment": {"integerValue": str(len(docs))},
-                },
-            ],
-        }
-    })
-
     payload = {"writes": writes}
     current_token = token
     max_retries = 5

@@ -39,20 +39,16 @@ class FirestoreLibraryRepository {
   final FirebaseFirestore? _injected;
 
   FirestoreLibraryRepository({FirebaseFirestore? firestore})
-      : _injected = firestore;
+    : _injected = firestore;
 
   FirebaseFirestore get _firestore => _injected ?? FirebaseFirestore.instance;
 
   static const String kLibraryCollection = 'library';
   static const String kMedicationsCollection = 'medications';
-  static const String kXyzCollection = 'library_xyz';
-  static const String kMetadataCollection = '_metadata';
-  static const String kLibraryStatsDoc = 'library_stats';
 
   CollectionReference get _col => _firestore.collection(kLibraryCollection);
-  CollectionReference get _medCol => _firestore.collection(kMedicationsCollection);
-  CollectionReference get _xyzCol => _firestore.collection(kXyzCollection);
-  CollectionReference get _metaCol => _firestore.collection(kMetadataCollection);
+  CollectionReference get _medCol =>
+      _firestore.collection(kMedicationsCollection);
 
   // ── Page size ──────────────────────────────────────────────────────────────
 
@@ -61,7 +57,8 @@ class FirestoreLibraryRepository {
   static const int pageSize = 24;
 
   // ── LRU Search & Page Cache (100 entries, 5-minute TTL) ────────────────────
-  static final Map<String, _LruCacheEntry> _lruCache = <String, _LruCacheEntry>{};
+  static final Map<String, _LruCacheEntry> _lruCache =
+      <String, _LruCacheEntry>{};
   static const int _maxLruEntries = 100;
 
   static void _cachePut(String key, LibraryPage page) {
@@ -174,7 +171,8 @@ class FirestoreLibraryRepository {
       final seen = <String>{};
 
       // 1. Initial page federation: when unfiltered or medical categories, prepend /medications
-      final shouldFederateMedications = recordType != RecordTypeFilter.reactions &&
+      final shouldFederateMedications =
+          recordType != RecordTypeFilter.reactions &&
           (after == null &&
               (category == null ||
                   category == ReactionCategory.pharmaceutical ||
@@ -187,7 +185,10 @@ class FirestoreLibraryRepository {
         try {
           Query<Object?> medQ = _medCol.orderBy('name').limit(pageSize);
           if (category != null) {
-            medQ = _medCol.where('category', isEqualTo: category.name).orderBy('name').limit(pageSize);
+            medQ = _medCol
+                .where('category', isEqualTo: category.name)
+                .orderBy('name')
+                .limit(pageSize);
           }
           if (after != null && recordType == RecordTypeFilter.medications) {
             medQ = medQ.startAfterDocument(after);
@@ -195,14 +196,17 @@ class FirestoreLibraryRepository {
           final medSnap = await medQ.get();
           for (final d in medSnap.docs) {
             if (seen.add(d.id)) {
-              items.add(ReactionTemplate.fromJson(
-                d.data() as Map<String, dynamic>,
-                d.id,
-                sourceCollection: 'medications',
-              ));
+              items.add(
+                ReactionTemplate.fromJson(
+                  d.data() as Map<String, dynamic>,
+                  d.id,
+                  sourceCollection: 'medications',
+                ),
+              );
             }
           }
-          if (recordType == RecordTypeFilter.medications && medSnap.docs.length == pageSize) {
+          if (recordType == RecordTypeFilter.medications &&
+              medSnap.docs.length == pageSize) {
             medCursor = medSnap.docs.last;
           }
         } catch (e) {
@@ -235,11 +239,13 @@ class FirestoreLibraryRepository {
       final snap = await q.get();
       for (final d in snap.docs) {
         if (seen.add(d.id)) {
-          items.add(ReactionTemplate.fromJson(
-            d.data() as Map<String, dynamic>,
-            d.id,
-            sourceCollection: 'library',
-          ));
+          items.add(
+            ReactionTemplate.fromJson(
+              d.data() as Map<String, dynamic>,
+              d.id,
+              sourceCollection: 'library',
+            ),
+          );
         }
       }
 
@@ -298,7 +304,10 @@ class FirestoreLibraryRepository {
 
       // 0. Direct lookup for clinical medicine document IDs (rx_med_*) on initial page
       if (after == null) {
-        final cleanQ = cleanQuery.toLowerCase().replaceAll(' ', '_').replaceAll('-', '_');
+        final cleanQ = cleanQuery
+            .toLowerCase()
+            .replaceAll(' ', '_')
+            .replaceAll('-', '_');
         final candidateIds = [
           if (!cleanQ.startsWith('rx_med_')) 'rx_med_$cleanQ',
           cleanQ,
@@ -311,11 +320,13 @@ class FirestoreLibraryRepository {
               final medDoc = await _medCol.doc(cid).get();
               if (medDoc.exists && medDoc.data() != null) {
                 if (seen.add(medDoc.id)) {
-                  results.add(ReactionTemplate.fromJson(
-                    medDoc.data() as Map<String, dynamic>,
-                    medDoc.id,
-                    sourceCollection: 'medications',
-                  ));
+                  results.add(
+                    ReactionTemplate.fromJson(
+                      medDoc.data() as Map<String, dynamic>,
+                      medDoc.id,
+                      sourceCollection: 'medications',
+                    ),
+                  );
                 }
               }
             } catch (_) {}
@@ -326,11 +337,13 @@ class FirestoreLibraryRepository {
               final directDoc = await _col.doc(cid).get();
               if (directDoc.exists && directDoc.data() != null) {
                 if (seen.add(directDoc.id)) {
-                  results.add(ReactionTemplate.fromJson(
-                    directDoc.data() as Map<String, dynamic>,
-                    directDoc.id,
-                    sourceCollection: 'library',
-                  ));
+                  results.add(
+                    ReactionTemplate.fromJson(
+                      directDoc.data() as Map<String, dynamic>,
+                      directDoc.id,
+                      sourceCollection: 'library',
+                    ),
+                  );
                 }
               }
             } catch (_) {}
@@ -338,47 +351,47 @@ class FirestoreLibraryRepository {
         }
       }
 
-      // ── SHORT-CIRCUIT QUERY WATERFALL ────────────────────────────────────
-      // Leg 1: search_tokens arrayContainsAny + curriculum facets
-      final leg1Items = await _executeLeg1Tokens(
-        queryTokens: queryTokens,
-        category: category,
-        recordType: recordType,
-        isMbbs: isMbbs,
-        isPharmD: isPharmD,
-        isDvm: isDvm,
-        isDerived: isDerived,
-        after: after,
-        limit: limit,
-      );
+      // 4-Leg Concurrent Search Strategy
+      final legFutures = <Future<List<ReactionTemplate>>>[
+        // Leg 1: search_tokens arrayContainsAny + curriculum facets
+        _executeLeg1Tokens(
+          queryTokens: queryTokens,
+          category: category,
+          isMbbs: isMbbs,
+          isPharmD: isPharmD,
+          isDvm: isDvm,
+          isDerived: isDerived,
+          after: after,
+          limit: limit,
+        ),
+        // Leg 2: Name & name_lower prefix range query (initial page only)
+        if (after == null)
+          _executeLeg2Prefix(
+            cleanQuery: cleanQuery,
+            category: category,
+            limit: limit,
+          ),
+        // Leg 3: Direct tags arrayContains (initial page only)
+        if (after == null)
+          _executeLeg3Tags(
+            cleanQuery: cleanQuery,
+            category: category,
+            limit: limit,
+          ),
+        // Leg 4: Cloud Run /api/search/semantic with 450ms timeout guard (initial page only)
+        if (after == null)
+          _executeLeg4Semantic(
+            cleanQuery: cleanQuery,
+            category: category,
+            limit: limit,
+          ),
+      ];
 
-      for (final item in leg1Items) {
-        if (seen.add(item.id)) {
-          results.add(item);
-        }
-      }
-
-      // If Leg 1 returns >= 16 results (or >= requested limit), short-circuit immediately.
-      // Skipping Legs 2, 3, and 4 saves 3 concurrent Firestore query RPCs, eliminates
-      // query amplification, and cuts search latency by 60-70% for tokenized queries.
-      final bool canShortCircuit = results.length >= 16 || results.length >= limit;
-
-      if (!canShortCircuit && after == null) {
-        final remainingFutures = <Future<List<ReactionTemplate>>>[
-          // Leg 2: Name & name_lower prefix range query (initial page only)
-          _executeLeg2Prefix(cleanQuery: cleanQuery, category: category, recordType: recordType, limit: limit),
-          // Leg 3: Direct tags arrayContains (initial page only)
-          _executeLeg3Tags(cleanQuery: cleanQuery, category: category, recordType: recordType, limit: limit),
-          // Leg 4: Cloud Run /api/search/semantic with 450ms timeout guard (initial page only)
-          _executeLeg4Semantic(cleanQuery: cleanQuery, category: category, limit: limit),
-        ];
-
-        final remainingResults = await Future.wait(remainingFutures);
-        for (final list in remainingResults) {
-          for (final item in list) {
-            if (seen.add(item.id)) {
-              results.add(item);
-            }
+      final legResults = await Future.wait(legFutures);
+      for (final list in legResults) {
+        for (final item in list) {
+          if (seen.add(item.id)) {
+            results.add(item);
           }
         }
       }
@@ -419,25 +432,32 @@ class FirestoreLibraryRepository {
       if (tokens == null || (tokens is List && tokens.isEmpty)) {
         final template = ReactionTemplate.fromJson(data, docSnap.id);
         final payload = buildFirestorePayload(template);
-        _col.doc(docSnap.id).update({
-          'search_tokens': payload['search_tokens'],
-          'name_lower': payload['name_lower'],
-          'is_mbbs': payload['is_mbbs'],
-          'is_pharm_d': payload['is_pharm_d'],
-          'is_dvm': payload['is_dvm'],
-          'is_polymer': payload['is_polymer'],
-          'specialty': payload['specialty'],
-        }).catchError((err) {
-          debugPrint('[LazyReadRepair] Error updating ${docSnap.id}: $err');
-        });
+        _col
+            .doc(docSnap.id)
+            .update({
+              'search_tokens': payload['search_tokens'],
+              'name_lower': payload['name_lower'],
+              'is_mbbs': payload['is_mbbs'],
+              'is_pharm_d': payload['is_pharm_d'],
+              'is_dvm': payload['is_dvm'],
+              'is_polymer': payload['is_polymer'],
+              'specialty': payload['specialty'],
+            })
+            .catchError((err) {
+              debugPrint('[LazyReadRepair] Error updating ${docSnap.id}: $err');
+            });
 
         // Also notify self-heal endpoint on search microservice
         try {
-          http.post(
-            Uri.parse(ApiEndpoints.searchSelfHealUrl),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({'document_ids': [docSnap.id]}),
-          ).catchError((_) => http.Response('', 500));
+          http
+              .post(
+                Uri.parse(ApiEndpoints.searchSelfHealUrl),
+                headers: {'Content-Type': 'application/json'},
+                body: jsonEncode({
+                  'document_ids': [docSnap.id],
+                }),
+              )
+              .catchError((_) => http.Response('', 500));
         } catch (_) {}
       }
     } catch (_) {}
@@ -455,7 +475,10 @@ class FirestoreLibraryRepository {
     int limit = pageSize,
   }) async {
     try {
-      Query<Object?> q = col.where('search_tokens', arrayContainsAny: queryTokens.take(10).toList());
+      Query<Object?> q = col.where(
+        'search_tokens',
+        arrayContainsAny: queryTokens.take(10).toList(),
+      );
       if (category != null) q = q.where('category', isEqualTo: category.name);
       if (isMbbs == true) q = q.where('is_mbbs', isEqualTo: true);
       if (isPharmD == true) q = q.where('is_pharm_d', isEqualTo: true);
@@ -470,15 +493,27 @@ class FirestoreLibraryRepository {
         snap = await q.get();
       } catch (e) {
         Query<Object?> fallbackQ = col
-            .where('search_tokens', arrayContainsAny: queryTokens.take(10).toList())
+            .where(
+              'search_tokens',
+              arrayContainsAny: queryTokens.take(10).toList(),
+            )
             .limit(limit);
-        if (category != null) fallbackQ = fallbackQ.where('category', isEqualTo: category.name);
-        if (after != null) fallbackQ = fallbackQ.startAfterDocument(after);
+        if (category != null) {
+          fallbackQ = fallbackQ.where('category', isEqualTo: category.name);
+        }
+        if (after != null) {
+          fallbackQ = fallbackQ.startAfterDocument(after);
+        }
         snap = await fallbackQ.get();
       }
 
       return snap.docs
-          .map((d) => ReactionTemplate.fromJson(d.data() as Map<String, dynamic>, d.id))
+          .map(
+            (d) => ReactionTemplate.fromJson(
+              d.data() as Map<String, dynamic>,
+              d.id,
+            ),
+          )
           .toList();
     } catch (e) {
       debugPrint('[Tokens query error on ${col.path}]: $e');
@@ -489,7 +524,6 @@ class FirestoreLibraryRepository {
   Future<List<ReactionTemplate>> _executeLeg1Tokens({
     required List<String> queryTokens,
     ReactionCategory? category,
-    RecordTypeFilter recordType = RecordTypeFilter.all,
     bool? isMbbs,
     bool? isPharmD,
     bool? isDvm,
@@ -497,27 +531,24 @@ class FirestoreLibraryRepository {
     DocumentSnapshot? after,
     int limit = pageSize,
   }) async {
-    final queryLibrary = recordType != RecordTypeFilter.medications;
-    final shouldFederate = recordType != RecordTypeFilter.reactions &&
-        (recordType == RecordTypeFilter.medications ||
-            category == null ||
-            category == ReactionCategory.pharmaceutical ||
-            category == ReactionCategory.biochemical ||
-            category == ReactionCategory.veterinary);
+    final shouldFederate =
+        (category == null ||
+        category == ReactionCategory.pharmaceutical ||
+        category == ReactionCategory.biochemical ||
+        category == ReactionCategory.veterinary);
 
     final futures = <Future<List<ReactionTemplate>>>[
-      if (queryLibrary)
-        _queryTokensOnCollection(
-          _col,
-          queryTokens: queryTokens,
-          category: category,
-          isMbbs: isMbbs,
-          isPharmD: isPharmD,
-          isDvm: isDvm,
-          isDerived: isDerived,
-          after: after,
-          limit: limit,
-        ),
+      _queryTokensOnCollection(
+        _col,
+        queryTokens: queryTokens,
+        category: category,
+        isMbbs: isMbbs,
+        isPharmD: isPharmD,
+        isDvm: isDvm,
+        isDerived: isDerived,
+        after: after,
+        limit: limit,
+      ),
       if (shouldFederate && after == null)
         _queryTokensOnCollection(
           _medCol,
@@ -546,36 +577,36 @@ class FirestoreLibraryRepository {
   Future<List<ReactionTemplate>> _executeLeg2Prefix({
     required String cleanQuery,
     ReactionCategory? category,
-    RecordTypeFilter recordType = RecordTypeFilter.all,
     int limit = pageSize,
   }) async {
     try {
       final lowerPrefix = cleanQuery.toLowerCase();
-      final queryLibrary = recordType != RecordTypeFilter.medications;
-      final shouldFederate = recordType != RecordTypeFilter.reactions &&
-          (recordType == RecordTypeFilter.medications ||
-              category == null ||
-              category == ReactionCategory.pharmaceutical ||
-              category == ReactionCategory.biochemical ||
-              category == ReactionCategory.veterinary);
+      final shouldFederate =
+          (category == null ||
+          category == ReactionCategory.pharmaceutical ||
+          category == ReactionCategory.biochemical ||
+          category == ReactionCategory.veterinary);
 
       final futures = <Future<QuerySnapshot<Object?>>>[
-        if (queryLibrary)
-          (() {
-            Query<Object?> q = _col
-                .where('name_lower', isGreaterThanOrEqualTo: lowerPrefix)
-                .where('name_lower', isLessThanOrEqualTo: '$lowerPrefix\uf8ff')
-                .limit(limit);
-            if (category != null) q = q.where('category', isEqualTo: category.name);
-            return q.get();
-          })(),
+        (() {
+          Query<Object?> q = _col
+              .where('name_lower', isGreaterThanOrEqualTo: lowerPrefix)
+              .where('name_lower', isLessThanOrEqualTo: '$lowerPrefix\uf8ff')
+              .limit(limit);
+          if (category != null) {
+            q = q.where('category', isEqualTo: category.name);
+          }
+          return q.get();
+        })(),
         if (shouldFederate)
           (() {
             Query<Object?> q = _medCol
                 .where('name_lower', isGreaterThanOrEqualTo: lowerPrefix)
                 .where('name_lower', isLessThanOrEqualTo: '$lowerPrefix\uf8ff')
                 .limit(limit);
-            if (category != null) q = q.where('category', isEqualTo: category.name);
+            if (category != null) {
+              q = q.where('category', isEqualTo: category.name);
+            }
             return q.get();
           })(),
       ];
@@ -602,32 +633,36 @@ class FirestoreLibraryRepository {
   Future<List<ReactionTemplate>> _executeLeg3Tags({
     required String cleanQuery,
     ReactionCategory? category,
-    RecordTypeFilter recordType = RecordTypeFilter.all,
     int limit = pageSize,
   }) async {
     try {
       final words = extractQueryWords(cleanQuery, filterStopWords: true);
       if (words.isEmpty) return [];
       final firstTag = words.first;
-      final queryLibrary = recordType != RecordTypeFilter.medications;
-      final shouldFederate = recordType != RecordTypeFilter.reactions &&
-          (recordType == RecordTypeFilter.medications ||
-              category == null ||
-              category == ReactionCategory.pharmaceutical ||
-              category == ReactionCategory.biochemical ||
-              category == ReactionCategory.veterinary);
+      final shouldFederate =
+          (category == null ||
+          category == ReactionCategory.pharmaceutical ||
+          category == ReactionCategory.biochemical ||
+          category == ReactionCategory.veterinary);
 
       final futures = <Future<QuerySnapshot<Object?>>>[
-        if (queryLibrary)
-          (() {
-            Query<Object?> q = _col.where('tags', arrayContains: firstTag).limit(limit);
-            if (category != null) q = q.where('category', isEqualTo: category.name);
-            return q.get();
-          })(),
+        (() {
+          Query<Object?> q = _col
+              .where('tags', arrayContains: firstTag)
+              .limit(limit);
+          if (category != null) {
+            q = q.where('category', isEqualTo: category.name);
+          }
+          return q.get();
+        })(),
         if (shouldFederate)
           (() {
-            Query<Object?> q = _medCol.where('tags', arrayContains: firstTag).limit(limit);
-            if (category != null) q = q.where('category', isEqualTo: category.name);
+            Query<Object?> q = _medCol
+                .where('tags', arrayContains: firstTag)
+                .limit(limit);
+            if (category != null) {
+              q = q.where('category', isEqualTo: category.name);
+            }
             return q.get();
           })(),
       ];
@@ -658,15 +693,17 @@ class FirestoreLibraryRepository {
   }) async {
     try {
       final uri = Uri.parse(ApiEndpoints.semanticSearchUrl);
-      final resp = await http.post(
-        uri,
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({
-          'query': cleanQuery,
-          if (category != null) 'category': category.name,
-          'top_k': limit,
-        }),
-      ).timeout(const Duration(milliseconds: 450));
+      final resp = await http
+          .post(
+            uri,
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'query': cleanQuery,
+              if (category != null) 'category': category.name,
+              'top_k': limit,
+            }),
+          )
+          .timeout(const Duration(milliseconds: 450));
 
       if (resp.statusCode == 200) {
         final data = jsonDecode(resp.body) as Map<String, dynamic>;
@@ -681,19 +718,22 @@ class FirestoreLibraryRepository {
               (c) => c.name.toLowerCase() == catStr.toLowerCase(),
               orElse: () => ReactionCategory.pharmaceutical,
             );
-            docs.add(ReactionTemplate(
-              id: id,
-              name: item['name'] as String? ?? id,
-              iupacName: item['name'] as String? ?? id,
-              description: 'PharmaChemSearchNet neural match for "$cleanQuery"',
-              category: cat,
-              reactantXyz: '1\n\nC 0 0 0',
-              productXyz: '1\n\nC 0 0 0',
-              referenceEa: 15.0,
-              doi: item['doi'] as String? ?? '',
-              journalRef: 'Verified Literature Reference',
-              isDerived: false,
-            ));
+            docs.add(
+              ReactionTemplate(
+                id: id,
+                name: item['name'] as String? ?? id,
+                iupacName: item['name'] as String? ?? id,
+                description:
+                    'PharmaChemSearchNet neural match for "$cleanQuery"',
+                category: cat,
+                reactantXyz: '1\n\nC 0 0 0',
+                productXyz: '1\n\nC 0 0 0',
+                referenceEa: 15.0,
+                doi: item['doi'] as String? ?? '',
+                journalRef: 'Verified Literature Reference',
+                isDerived: false,
+              ),
+            );
           }
         }
         return docs;
@@ -716,63 +756,11 @@ class FirestoreLibraryRepository {
 
   // ── Count ──────────────────────────────────────────────────────────────────
 
-  static Map<ReactionCategory?, int>? _cachedCategoryCounts;
-  static DateTime? _categoryCountsCacheTime;
-  static const Duration _countsCacheTtl = Duration(minutes: 5);
-
-  /// Total documents across both /library and /medications collections.
-  /// Attempts reading edge-cached materialized rollup _metadata/library_stats first (1 RPC, < 15ms).
-  /// Falls back to collection count aggregations if the metadata rollup document is missing.
-  Future<int> getTotalCount({bool forceRefresh = false}) async {
-    // 0. Return in-memory cached count if valid
-    if (!forceRefresh &&
-        _cachedCategoryCounts != null &&
-        _categoryCountsCacheTime != null &&
-        DateTime.now().difference(_categoryCountsCacheTime!) < _countsCacheTtl) {
-      final total = _cachedCategoryCounts![null];
-      if (total != null && total > 0) return total;
-    }
-
-    // 1. Single read from _metadata/library_stats (edge-cached)
+  /// Total documents across both /library and /medications collections via Firestore aggregation.
+  /// One read per collection, zero documents downloaded.
+  Future<int> getTotalCount() async {
     try {
-      final statsDoc = await _metaCol.doc(kLibraryStatsDoc).get();
-      if (statsDoc.exists && statsDoc.data() != null) {
-        final data = statsDoc.data() as Map<String, dynamic>;
-        final combined = (data['combined_total'] as num?)?.toInt() ??
-            (((data['total_reactions'] as num?)?.toInt() ?? 0) +
-             ((data['total_medications'] as num?)?.toInt() ?? 0));
-        if (combined > 0) {
-          _cachedCategoryCounts ??= <ReactionCategory?, int>{};
-          _cachedCategoryCounts![null] = combined;
-          final byCat = data['by_category'];
-          if (byCat is Map<String, dynamic>) {
-            for (final cat in ReactionCategory.values) {
-              if (byCat.containsKey(cat.name)) {
-                _cachedCategoryCounts![cat] = (byCat[cat.name] as num?)?.toInt() ?? 0;
-              }
-            }
-          }
-          _categoryCountsCacheTime = DateTime.now();
-          return combined;
-        }
-      }
-    } catch (_) {}
-
-    // 2. Fallback to legacy metadata/category_counts
-    try {
-      final metaDoc = await _firestore.collection('metadata').doc('category_counts').get();
-      if (metaDoc.exists && metaDoc.data() != null) {
-        final total = (metaDoc.data()!['total'] as num?)?.toInt();
-        if (total != null && total > 0) return total;
-      }
-    } catch (_) {}
-
-    // 3. Fallback to server-side aggregation counts (2 RPCs)
-    try {
-      final futures = [
-        _col.count().get(),
-        _medCol.count().get(),
-      ];
+      final futures = [_col.count().get(), _medCol.count().get()];
       final results = await Future.wait(futures);
       final c1 = results[0].count ?? 0;
       final c2 = results[1].count ?? 0;
@@ -783,48 +771,31 @@ class FirestoreLibraryRepository {
     }
   }
 
+  static Map<ReactionCategory?, int>? _cachedCategoryCounts;
+  static DateTime? _categoryCountsCacheTime;
+  static const Duration _countsCacheTtl = Duration(minutes: 5);
+
   /// Real per-category document counts from Firestore metadata document or aggregation queries.
   ///
   /// Uses a 5-minute persistent in-memory TTL cache and attempts a single metadata document read first (1 RPC)
   /// before falling back to chunked aggregation queries, eliminating redundant aggregation bursts.
-  Future<Map<ReactionCategory?, int>> getCategoryCounts({bool forceRefresh = false}) async {
+  Future<Map<ReactionCategory?, int>> getCategoryCounts({
+    bool forceRefresh = false,
+  }) async {
     if (!forceRefresh &&
         _cachedCategoryCounts != null &&
         _categoryCountsCacheTime != null &&
-        DateTime.now().difference(_categoryCountsCacheTime!) < _countsCacheTtl) {
+        DateTime.now().difference(_categoryCountsCacheTime!) <
+            _countsCacheTtl) {
       return Map<ReactionCategory?, int>.from(_cachedCategoryCounts!);
     }
 
-    // [0] — Try primary materialized rollup: _metadata/library_stats (1 RPC)
+    // [0] — Try single pre-aggregated metadata document first (1 RPC)
     try {
-      final statsDoc = await _metaCol.doc(kLibraryStatsDoc).get();
-      if (statsDoc.exists && statsDoc.data() != null) {
-        final data = statsDoc.data() as Map<String, dynamic>;
-        final combined = (data['combined_total'] as num?)?.toInt() ??
-            (((data['total_reactions'] as num?)?.toInt() ?? 0) +
-             ((data['total_medications'] as num?)?.toInt() ?? 0));
-        final result = <ReactionCategory?, int>{
-          null: combined,
-        };
-        final byCat = data['by_category'];
-        if (byCat is Map<String, dynamic>) {
-          for (final cat in ReactionCategory.values) {
-            if (byCat.containsKey(cat.name)) {
-              result[cat] = (byCat[cat.name] as num?)?.toInt() ?? 0;
-            }
-          }
-        }
-        if ((result[null] ?? 0) > 0) {
-          _cachedCategoryCounts = result;
-          _categoryCountsCacheTime = DateTime.now();
-          return Map<ReactionCategory?, int>.from(result);
-        }
-      }
-    } catch (_) {}
-
-    // [1] — Try legacy metadata/category_counts (1 RPC)
-    try {
-      final metaDoc = await _firestore.collection('metadata').doc('category_counts').get();
+      final metaDoc = await _firestore
+          .collection('metadata')
+          .doc('category_counts')
+          .get();
       if (metaDoc.exists && metaDoc.data() != null) {
         final data = metaDoc.data()!;
         final result = <ReactionCategory?, int>{
@@ -846,7 +817,10 @@ class FirestoreLibraryRepository {
     // [1] — Fallback: Totals across `library` and `medications` collections.
     final totalQuery = _col.count();
     final medTotalQuery = _medCol.count();
-    final totalSnaps = await Future.wait([totalQuery.get(), medTotalQuery.get()]);
+    final totalSnaps = await Future.wait([
+      totalQuery.get(),
+      medTotalQuery.get(),
+    ]);
     final int libTotal = totalSnaps[0].count ?? 0;
     final int medTotal = totalSnaps[1].count ?? 0;
     final int total = libTotal + medTotal;
@@ -854,14 +828,27 @@ class FirestoreLibraryRepository {
     // [2..N] — aggregated in chunks governed by device capability to avoid HTTP/2 stream limits.
     final Map<ReactionCategory, int> perCategory = <ReactionCategory, int>{};
     final allCategories = ReactionCategory.values.toList();
-    final int chunkSize = AdaptiveQualityGovernor.instance.currentBudget.aggregationChunkSize;
+    final int chunkSize =
+        AdaptiveQualityGovernor.instance.currentBudget.aggregationChunkSize;
     for (int i = 0; i < allCategories.length; i += chunkSize) {
-      final chunk = allCategories.sublist(i, (i + chunkSize).clamp(0, allCategories.length));
+      final chunk = allCategories.sublist(
+        i,
+        (i + chunkSize).clamp(0, allCategories.length),
+      );
       await Future.wait<void>(
         chunk.map((ReactionCategory cat) async {
-          final Query<Object?> qLib = _col.where('category', isEqualTo: cat.name);
-          final Query<Object?> qMed = _medCol.where('category', isEqualTo: cat.name);
-          final snaps = await Future.wait([qLib.count().get(), qMed.count().get()]);
+          final Query<Object?> qLib = _col.where(
+            'category',
+            isEqualTo: cat.name,
+          );
+          final Query<Object?> qMed = _medCol.where(
+            'category',
+            isEqualTo: cat.name,
+          );
+          final snaps = await Future.wait([
+            qLib.count().get(),
+            qMed.count().get(),
+          ]);
           final int libCount = snaps[0].count ?? 0;
           final int medCount = snaps[1].count ?? 0;
           perCategory[cat] = libCount + medCount;
@@ -888,7 +875,10 @@ class FirestoreLibraryRepository {
       try {
         final medDoc = await _medCol.doc(slugOrId).get();
         if (medDoc.exists && medDoc.data() != null) {
-          return ReactionTemplate.fromJson(medDoc.data() as Map<String, dynamic>, medDoc.id);
+          return ReactionTemplate.fromJson(
+            medDoc.data() as Map<String, dynamic>,
+            medDoc.id,
+          );
         }
       } catch (_) {}
     }
@@ -896,7 +886,10 @@ class FirestoreLibraryRepository {
     try {
       final doc = await _col.doc(slugOrId).get();
       if (doc.exists && doc.data() != null) {
-        return ReactionTemplate.fromJson(doc.data() as Map<String, dynamic>, doc.id);
+        return ReactionTemplate.fromJson(
+          doc.data() as Map<String, dynamic>,
+          doc.id,
+        );
       }
     } catch (_) {}
 
@@ -904,7 +897,10 @@ class FirestoreLibraryRepository {
       try {
         final medDoc = await _medCol.doc(slugOrId).get();
         if (medDoc.exists && medDoc.data() != null) {
-          return ReactionTemplate.fromJson(medDoc.data() as Map<String, dynamic>, medDoc.id);
+          return ReactionTemplate.fromJson(
+            medDoc.data() as Map<String, dynamic>,
+            medDoc.id,
+          );
         }
       } catch (_) {}
     }
@@ -913,10 +909,16 @@ class FirestoreLibraryRepository {
 
     // 2. Query by 'slug' field
     try {
-      final qMed = await _medCol.where('slug', isEqualTo: cleanSlug).limit(1).get();
+      final qMed = await _medCol
+          .where('slug', isEqualTo: cleanSlug)
+          .limit(1)
+          .get();
       if (qMed.docs.isNotEmpty) {
         final d = qMed.docs.first;
-        return ReactionTemplate.fromJson(d.data() as Map<String, dynamic>, d.id);
+        return ReactionTemplate.fromJson(
+          d.data() as Map<String, dynamic>,
+          d.id,
+        );
       }
     } catch (_) {}
 
@@ -924,24 +926,39 @@ class FirestoreLibraryRepository {
       final q = await _col.where('slug', isEqualTo: cleanSlug).limit(1).get();
       if (q.docs.isNotEmpty) {
         final d = q.docs.first;
-        return ReactionTemplate.fromJson(d.data() as Map<String, dynamic>, d.id);
+        return ReactionTemplate.fromJson(
+          d.data() as Map<String, dynamic>,
+          d.id,
+        );
       }
     } catch (_) {}
 
     // 3. Query by 'name' field
     try {
-      final qNameMed = await _medCol.where('name', isEqualTo: slugOrId).limit(1).get();
+      final qNameMed = await _medCol
+          .where('name', isEqualTo: slugOrId)
+          .limit(1)
+          .get();
       if (qNameMed.docs.isNotEmpty) {
         final d = qNameMed.docs.first;
-        return ReactionTemplate.fromJson(d.data() as Map<String, dynamic>, d.id);
+        return ReactionTemplate.fromJson(
+          d.data() as Map<String, dynamic>,
+          d.id,
+        );
       }
     } catch (_) {}
 
     try {
-      final qName = await _col.where('name', isEqualTo: slugOrId).limit(1).get();
+      final qName = await _col
+          .where('name', isEqualTo: slugOrId)
+          .limit(1)
+          .get();
       if (qName.docs.isNotEmpty) {
         final d = qName.docs.first;
-        return ReactionTemplate.fromJson(d.data() as Map<String, dynamic>, d.id);
+        return ReactionTemplate.fromJson(
+          d.data() as Map<String, dynamic>,
+          d.id,
+        );
       }
     } catch (_) {}
 
@@ -970,29 +987,6 @@ class FirestoreLibraryRepository {
 
   Future<ReactionTemplate> _doFetchReactionGeometry(String reactionId) async {
     try {
-      // 1. Try vertical partition companion collection library_xyz first (< 45KB payload footprint)
-      try {
-        final xyzDoc = await _xyzCol.doc(reactionId).get();
-        if (xyzDoc.exists && xyzDoc.data() != null) {
-          final data = xyzDoc.data() as Map<String, dynamic>;
-          final reactant = (data['reactant_xyz'] ?? data['reactantXyz'] ?? '') as String;
-          final product = (data['product_xyz'] ?? data['productXyz'] ?? '') as String;
-          final catalyst = (data['catalyst_xyz'] ?? data['catalystXyz'] ?? '') as String?;
-
-          final existing = await getTemplateBySlugOrId(reactionId);
-          if (existing != null) {
-            return existing.copyWith(
-              reactantXyz: reactant.isNotEmpty ? reactant : existing.reactantXyz,
-              productXyz: product.isNotEmpty ? product : existing.productXyz,
-              catalystXyz: (catalyst != null && catalyst.isNotEmpty) ? catalyst : existing.catalystXyz,
-            );
-          }
-        }
-      } catch (e) {
-        debugPrint('FirestoreLibraryRepository: _xyzCol lookup error: $e');
-      }
-
-      // 2. Fallback to monolithic document in /medications or /library (legacy documents)
       final targetCol = reactionId.startsWith('rx_med_') ? _medCol : _col;
       final fallbackCol = reactionId.startsWith('rx_med_') ? _col : _medCol;
 
@@ -1003,31 +997,21 @@ class FirestoreLibraryRepository {
 
       if (doc.exists && doc.data() != null) {
         final data = doc.data() as Map<String, dynamic>;
-        final reactant = (data['reactant_xyz'] ?? data['reactantXyz'] ?? '') as String;
-        final product = (data['product_xyz'] ?? data['productXyz'] ?? '') as String;
-        final ts = (data['ts_xyz'] ?? data['tsXyz'] ?? '') as String?;
-        final catalyst = (data['catalyst_xyz'] ?? data['catalystXyz'] ?? '') as String?;
-
-        // 3. Lazy self-heal / vertical partition copy into library_xyz
-        if (reactant.isNotEmpty || product.isNotEmpty) {
-          _xyzCol.doc(reactionId).set({
-            'id': reactionId,
-            'reactant_xyz': reactant,
-            'reactantXyz': reactant,
-            'product_xyz': product,
-            'productXyz': product,
-            if (ts != null && ts.isNotEmpty) ...{'ts_xyz': ts, 'tsXyz': ts},
-            if (catalyst != null && catalyst.isNotEmpty) ...{'catalyst_xyz': catalyst, 'catalystXyz': catalyst},
-            'updated_at': FieldValue.serverTimestamp(),
-          }, SetOptions(merge: true)).catchError((_) {});
-        }
+        final reactant =
+            (data['reactant_xyz'] ?? data['reactantXyz'] ?? '') as String;
+        final product =
+            (data['product_xyz'] ?? data['productXyz'] ?? '') as String;
+        final catalyst =
+            (data['catalyst_xyz'] ?? data['catalystXyz'] ?? '') as String?;
 
         final existing = await getTemplateBySlugOrId(reactionId);
         if (existing != null) {
           return existing.copyWith(
             reactantXyz: reactant.isNotEmpty ? reactant : existing.reactantXyz,
             productXyz: product.isNotEmpty ? product : existing.productXyz,
-            catalystXyz: (catalyst != null && catalyst.isNotEmpty) ? catalyst : existing.catalystXyz,
+            catalystXyz: (catalyst != null && catalyst.isNotEmpty)
+                ? catalyst
+                : existing.catalystXyz,
           );
         }
         return ReactionTemplate.fromJson(data, reactionId);
@@ -1048,11 +1032,13 @@ class FirestoreLibraryRepository {
     try {
       if (FirebaseAuth.instance.currentUser == null) {
         try {
-          await FirebaseAuth.instance
-              .signInAnonymously()
-              .timeout(const Duration(seconds: 5));
+          await FirebaseAuth.instance.signInAnonymously().timeout(
+            const Duration(seconds: 5),
+          );
         } catch (authErr) {
-          debugPrint('FirestoreLibraryRepository.seedLibrary: anonymous auth fallback skipped ($authErr)');
+          debugPrint(
+            'FirestoreLibraryRepository.seedLibrary: anonymous auth fallback skipped ($authErr)',
+          );
         }
       }
 
@@ -1069,12 +1055,16 @@ class FirestoreLibraryRepository {
           await batch.commit().timeout(const Duration(seconds: 12));
           totalSeeded += chunk.length;
         } catch (batchErr) {
-          debugPrint('FirestoreLibraryRepository.seedLibrary batch error at offset $i: $batchErr');
+          debugPrint(
+            'FirestoreLibraryRepository.seedLibrary batch error at offset $i: $batchErr',
+          );
           // If a batch fails, continue trying or return what we have achieved so far
           break;
         }
       }
-      debugPrint('Successfully seeded $totalSeeded / ${templates.length} templates to Firestore /library.');
+      debugPrint(
+        'Successfully seeded $totalSeeded / ${templates.length} templates to Firestore /library.',
+      );
       return totalSeeded;
     } catch (e) {
       debugPrint('FirestoreLibraryRepository.seedLibrary top-level error: $e');
@@ -1084,7 +1074,8 @@ class FirestoreLibraryRepository {
 
   // ── Auto-save / Contribution & Local Fallback ─────────────────────────────
 
-  static const String _kLocalCustomReactionsKey = 'quantum_forge_custom_reactions_v1';
+  static const String _kLocalCustomReactionsKey =
+      'quantum_forge_custom_reactions_v1';
 
   /// Retrieves user-contributed custom reactions saved locally.
   static List<ReactionTemplate> loadLocalCustomReactions() {
@@ -1094,11 +1085,15 @@ class FirestoreLibraryRepository {
       final list = jsonDecode(raw) as List<dynamic>;
       return list.map((item) {
         final m = item as Map<String, dynamic>;
-        final id = m['id'] as String? ?? 'custom-${m['slug'] ?? DateTime.now().millisecondsSinceEpoch}';
+        final id =
+            m['id'] as String? ??
+            'custom-${m['slug'] ?? DateTime.now().millisecondsSinceEpoch}';
         return ReactionTemplate.fromJson(m, id);
       }).toList();
     } catch (e) {
-      debugPrint('[FirestoreLibraryRepository] Error reading local custom reactions: $e');
+      debugPrint(
+        '[FirestoreLibraryRepository] Error reading local custom reactions: $e',
+      );
       return [];
     }
   }
@@ -1112,9 +1107,13 @@ class FirestoreLibraryRepository {
       current.insert(0, template);
       final jsonList = current.map((r) => {'id': r.id, ...r.toJson()}).toList();
       AppStorage.setString(_kLocalCustomReactionsKey, jsonEncode(jsonList));
-      debugPrint('[FirestoreLibraryRepository] Persisted ${template.id} to local storage.');
+      debugPrint(
+        '[FirestoreLibraryRepository] Persisted ${template.id} to local storage.',
+      );
     } catch (e) {
-      debugPrint('[FirestoreLibraryRepository] Failed to save to local storage: $e');
+      debugPrint(
+        '[FirestoreLibraryRepository] Failed to save to local storage: $e',
+      );
     }
   }
 
@@ -1122,7 +1121,9 @@ class FirestoreLibraryRepository {
   /// and synchronizes it to local persistence as a robust fallback.
   Future<bool> saveReaction(ReactionTemplate template) async {
     // 0. Ensure explicit 'Reaction' tag is stamped if neither 'Reaction' nor 'Medication' exists
-    final stampedTemplate = (template.tags.contains('Reaction') || template.tags.contains('Medication'))
+    final stampedTemplate =
+        (template.tags.contains('Reaction') ||
+            template.tags.contains('Medication'))
         ? template
         : template.copyWith(tags: [...template.tags, 'Reaction']);
 
@@ -1131,23 +1132,27 @@ class FirestoreLibraryRepository {
     _invalidateCache();
     if (_cachedCategoryCounts != null) {
       _cachedCategoryCounts![null] = (_cachedCategoryCounts![null] ?? 0) + 1;
-      _cachedCategoryCounts![stampedTemplate.category] = (_cachedCategoryCounts![stampedTemplate.category] ?? 0) + 1;
+      _cachedCategoryCounts![stampedTemplate.category] =
+          (_cachedCategoryCounts![stampedTemplate.category] ?? 0) + 1;
     }
 
     // 2. Prepare payload sanitized for Firestore Security Rules
     final payload = Map<String, dynamic>.from(stampedTemplate.toFirestore());
     payload['id'] = stampedTemplate.id;
     payload['authorId'] = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
-    payload['created_by'] = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
+    payload['created_by'] =
+        FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
 
     try {
       if (FirebaseAuth.instance.currentUser == null) {
         try {
-          await FirebaseAuth.instance
-              .signInAnonymously()
-              .timeout(const Duration(seconds: 4));
+          await FirebaseAuth.instance.signInAnonymously().timeout(
+            const Duration(seconds: 4),
+          );
         } catch (authErr) {
-          debugPrint('FirestoreLibraryRepository.saveReaction: anonymous auth fallback skipped ($authErr)');
+          debugPrint(
+            'FirestoreLibraryRepository.saveReaction: anonymous auth fallback skipped ($authErr)',
+          );
         }
       }
 
@@ -1155,41 +1160,14 @@ class FirestoreLibraryRepository {
           .doc(stampedTemplate.id)
           .set(payload, SetOptions(merge: true))
           .timeout(const Duration(seconds: 8));
-      debugPrint('FirestoreLibraryRepository: Saved ${stampedTemplate.id} to cloud library.');
-
-      // 3. Partition XYZ coordinates into library_xyz companion collection
-      if (stampedTemplate.reactantXyz.isNotEmpty || stampedTemplate.productXyz.isNotEmpty) {
-        _xyzCol.doc(stampedTemplate.id).set({
-          'id': stampedTemplate.id,
-          'reactant_xyz': stampedTemplate.reactantXyz,
-          'reactantXyz': stampedTemplate.reactantXyz,
-          'product_xyz': stampedTemplate.productXyz,
-          'productXyz': stampedTemplate.productXyz,
-          if (stampedTemplate.catalystXyz != null && stampedTemplate.catalystXyz!.isNotEmpty) ...{
-            'catalyst_xyz': stampedTemplate.catalystXyz,
-            'catalystXyz': stampedTemplate.catalystXyz,
-          },
-          'updated_at': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true)).catchError((err) {
-          debugPrint('FirestoreLibraryRepository.saveReaction library_xyz sync warning: $err');
-        });
-      }
-
-      // 4. Atomically increment materialized rollup counters in _metadata/library_stats
-      _metaCol.doc(kLibraryStatsDoc).set({
-        'total_reactions': FieldValue.increment(1),
-        'combined_total': FieldValue.increment(1),
-        'by_category': {
-          stampedTemplate.category.name: FieldValue.increment(1),
-        },
-        'updated_at': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true)).catchError((err) {
-        debugPrint('FirestoreLibraryRepository.saveReaction stats increment warning: $err');
-      });
-
+      debugPrint(
+        'FirestoreLibraryRepository: Saved ${stampedTemplate.id} to cloud library.',
+      );
       return true;
     } catch (e) {
-      debugPrint('FirestoreLibraryRepository.saveReaction cloud sync warning: $e');
+      debugPrint(
+        'FirestoreLibraryRepository.saveReaction cloud sync warning: $e',
+      );
       // Even if cloud write fails or times out, the reaction has already been safely saved locally!
       return true;
     }
@@ -1208,7 +1186,8 @@ class FirestoreLibraryRepository {
     _invalidateCache();
     if (_cachedCategoryCounts != null) {
       _cachedCategoryCounts![null] = (_cachedCategoryCounts![null] ?? 0) + 1;
-      _cachedCategoryCounts![stampedMedication.category] = (_cachedCategoryCounts![stampedMedication.category] ?? 0) + 1;
+      _cachedCategoryCounts![stampedMedication.category] =
+          (_cachedCategoryCounts![stampedMedication.category] ?? 0) + 1;
     }
 
     // 2. Offload validation and search tokens generation to a background compute() isolate
@@ -1217,22 +1196,27 @@ class FirestoreLibraryRepository {
       final rawJson = stampedMedication.toJson()..['id'] = stampedMedication.id;
       payload = await compute(prepareMedicationPayloadIsolate, rawJson);
     } catch (computeErr) {
-      debugPrint('[saveMedication] background compute isolate fallback: $computeErr');
+      debugPrint(
+        '[saveMedication] background compute isolate fallback: $computeErr',
+      );
       payload = Map<String, dynamic>.from(stampedMedication.toFirestore());
     }
 
     payload['id'] = stampedMedication.id;
     payload['authorId'] = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
-    payload['created_by'] = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
+    payload['created_by'] =
+        FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
 
     try {
       if (FirebaseAuth.instance.currentUser == null) {
         try {
-          await FirebaseAuth.instance
-              .signInAnonymously()
-              .timeout(const Duration(seconds: 4));
+          await FirebaseAuth.instance.signInAnonymously().timeout(
+            const Duration(seconds: 4),
+          );
         } catch (authErr) {
-          debugPrint('FirestoreLibraryRepository.saveMedication: anonymous auth fallback skipped ($authErr)');
+          debugPrint(
+            'FirestoreLibraryRepository.saveMedication: anonymous auth fallback skipped ($authErr)',
+          );
         }
       }
 
@@ -1240,44 +1224,18 @@ class FirestoreLibraryRepository {
           .doc(stampedMedication.id)
           .set(payload, SetOptions(merge: true))
           .timeout(const Duration(seconds: 8));
-      debugPrint('FirestoreLibraryRepository: Saved ${stampedMedication.id} to cloud /medications.');
+      debugPrint(
+        'FirestoreLibraryRepository: Saved ${stampedMedication.id} to cloud /medications.',
+      );
 
-      // 3. Partition XYZ coordinates into library_xyz companion collection
-      if (stampedMedication.reactantXyz.isNotEmpty || stampedMedication.productXyz.isNotEmpty) {
-        _xyzCol.doc(stampedMedication.id).set({
-          'id': stampedMedication.id,
-          'reactant_xyz': stampedMedication.reactantXyz,
-          'reactantXyz': stampedMedication.reactantXyz,
-          'product_xyz': stampedMedication.productXyz,
-          'productXyz': stampedMedication.productXyz,
-          if (stampedMedication.catalystXyz != null && stampedMedication.catalystXyz!.isNotEmpty) ...{
-            'catalyst_xyz': stampedMedication.catalystXyz,
-            'catalystXyz': stampedMedication.catalystXyz,
-          },
-          'updated_at': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true)).catchError((err) {
-          debugPrint('FirestoreLibraryRepository.saveMedication library_xyz sync warning: $err');
-        });
-      }
-
-      // 4. Atomically increment materialized rollup counters in _metadata/library_stats
-      _metaCol.doc(kLibraryStatsDoc).set({
-        'total_medications': FieldValue.increment(1),
-        'combined_total': FieldValue.increment(1),
-        'by_category': {
-          stampedMedication.category.name: FieldValue.increment(1),
-        },
-        'updated_at': FieldValue.serverTimestamp(),
-      }, SetOptions(merge: true)).catchError((err) {
-        debugPrint('FirestoreLibraryRepository.saveMedication stats increment warning: $err');
-      });
-
-      // 5. Immediately hydrate L1 DP table, L2 browser cache, and active hot catalog (< 1 ms resolution)
+      // 3. Immediately hydrate L1 DP table, L2 browser cache, and active hot catalog (< 1 ms resolution)
       DPSearchMemoEngine.instance.injectAndInvalidate(stampedMedication);
 
       return true;
     } catch (e) {
-      debugPrint('FirestoreLibraryRepository.saveMedication cloud sync warning: $e');
+      debugPrint(
+        'FirestoreLibraryRepository.saveMedication cloud sync warning: $e',
+      );
       DPSearchMemoEngine.instance.injectAndInvalidate(stampedMedication);
       return true;
     }
@@ -1287,7 +1245,9 @@ class FirestoreLibraryRepository {
   /// MBBS and Pharm-D students are seeded into Firestore /library.
   Future<int> autoSeedMedicalLibrary() async {
     try {
-      final jsonStr = await rootBundle.loadString('assets/medical_reactions.json');
+      final jsonStr = await rootBundle.loadString(
+        'assets/medical_reactions.json',
+      );
       final list = jsonDecode(jsonStr) as List<dynamic>;
       final templates = list.map((item) {
         final m = item as Map<String, dynamic>;
@@ -1297,14 +1257,18 @@ class FirestoreLibraryRepository {
       debugPrint('Auto-seeded $count medical templates into Firestore.');
 
       try {
-        final vetJsonStr = await rootBundle.loadString('assets/veterinary_reactions.json');
+        final vetJsonStr = await rootBundle.loadString(
+          'assets/veterinary_reactions.json',
+        );
         final vetList = jsonDecode(vetJsonStr) as List<dynamic>;
         final vetTemplates = vetList.map((item) {
           final m = item as Map<String, dynamic>;
           return ReactionTemplate.fromJson(m, m['id'] as String);
         }).toList();
         final vetCount = await seedLibrary(vetTemplates);
-        debugPrint('Auto-seeded $vetCount veterinary templates into Firestore.');
+        debugPrint(
+          'Auto-seeded $vetCount veterinary templates into Firestore.',
+        );
       } catch (vetErr) {
         debugPrint('Veterinary auto-seed error: $vetErr');
       }
@@ -1332,6 +1296,5 @@ class FirestoreLibraryRepository {
     String query, {
     ReactionCategory? category,
     int limit = 50,
-  }) =>
-      search(query, category: category, limit: limit);
+  }) => search(query, category: category, limit: limit);
 }

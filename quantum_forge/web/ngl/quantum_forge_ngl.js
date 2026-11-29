@@ -287,20 +287,22 @@
 
   /** Adds the requested representation, replacing anything already present. */
   function addRepresentation(component, settings) {
+    // Atomic Reaction Viewer mode: enforce spacefill CPK atomic spheres (calibrated radiusScale: 0.48, sphereDetail: 3)
+    var rep = (settings.representation === 'buffer') ? 'buffer' : 'spacefill';
     var params = {
       colorScheme: settings.colorScheme || 'element',
+      radiusScale: 0.48,
+      sphereDetail: 3,
+      disableImpostor: false,
     };
     if (settings.radiusScale !== undefined) params.radiusScale = settings.radiusScale;
     if (settings.aspectRatio !== undefined) params.aspectRatio = settings.aspectRatio;
     // `quality` is a representation parameter (it resolves to sphereDetail /
     // radialSegments); the stage-level `setParameters({quality})` is ignored.
     if (settings.quality !== undefined) params.quality = settings.quality;
-    // `disableImpostor: false` keeps NGL's impostor shaders, which are what give
-    // smooth-edged spheres and the ambient/specular shading at any zoom.
-    params.disableImpostor = false;
     if (settings.multipleBond !== undefined) params.multipleBond = settings.multipleBond;
 
-    component.addRepresentation(settings.representation, params);
+    component.addRepresentation(rep, params);
     return true;
   }
 

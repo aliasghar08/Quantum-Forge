@@ -357,11 +357,6 @@ class _Molecule2dFallbackPainter extends CustomPainter {
     if (atoms.isEmpty) return;
     final center = Offset(size.width / 2, size.height / 2);
     final paint = Paint()..isAntiAlias = true;
-    final bondPaint = Paint()
-      ..color = Colors.white24
-      ..strokeWidth = 2.0
-      ..strokeCap = StrokeCap.round;
-
     // 1. Center of mass (r_center)
     double avgX = 0, avgY = 0, avgZ = 0;
     for (final a in atoms) {
@@ -387,7 +382,6 @@ class _Molecule2dFallbackPainter extends CustomPainter {
     // 3. Dynamic bounding-sphere scaling: usableHalfExtent / maxRadius with 22% outer margin (0.78 inner)
     final usableHalfExtent = (size.shortestSide * 0.5) * 0.78;
     final scale = (usableHalfExtent / maxRadius).clamp(4.0, 120.0);
-    final atomRadius = (scale * 0.22).clamp(3.5, 8.0);
 
     Offset toScreen(Atom a) {
       return Offset(
@@ -396,27 +390,12 @@ class _Molecule2dFallbackPainter extends CustomPainter {
       );
     }
 
-    for (int i = 0; i < atoms.length; i++) {
-      for (int j = i + 1; j < atoms.length; j++) {
-        final a = atoms[i];
-        final b = atoms[j];
-        final dx = a.x - b.x;
-        final dy = a.y - b.y;
-        final dz = a.z - b.z;
-        final dist = math.sqrt(dx * dx + dy * dy + dz * dz);
-        final idealDist = a.covalentRadius + b.covalentRadius;
-        if (dist <= idealDist * 1.35 || dist < 1.9) {
-          final p1 = toScreen(a);
-          final p2 = toScreen(b);
-          canvas.drawLine(p1, p2, bondPaint);
-        }
-      }
-    }
-
+    // Atomic Reaction Viewer mode: render purely CPK atomic spheres without bonds
     for (final atom in atoms) {
       final pos = toScreen(atom);
       paint.color = _colorForElement(atom.symbol);
-      canvas.drawCircle(pos, atomRadius, paint);
+      final sphereRadius = (atom.radius * scale * 0.48).clamp(4.0, 18.0);
+      canvas.drawCircle(pos, sphereRadius, paint);
     }
   }
 

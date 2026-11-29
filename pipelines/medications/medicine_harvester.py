@@ -1338,36 +1338,6 @@ def batch_commit_to_firestore(
                     "fields": {k: to_firestore_value(v) for k, v in fields.items()},
                 }
             })
-            # Vertical partitioning: companion 3D geometry record
-            xyz_fields = {
-                k: fields[k] for k in ("reactant_xyz", "product_xyz", "ts_xyz")
-                if k in fields
-            }
-            if xyz_fields:
-                xyz_fields["id"] = doc_id
-                writes.append({
-                    "update": {
-                        "name": f"projects/{project_id}/databases/(default)/documents/library_xyz/{doc_id}",
-                        "fields": {k: to_firestore_value(v) for k, v in xyz_fields.items()},
-                    }
-                })
-
-        # Atomic increment of rollup counters in _metadata/library_stats
-        writes.append({
-            "transform": {
-                "document": f"projects/{project_id}/databases/(default)/documents/_metadata/library_stats",
-                "fieldTransforms": [
-                    {
-                        "fieldPath": "total_medications",
-                        "increment": {"integerValue": str(len(chunk))},
-                    },
-                    {
-                        "fieldPath": "combined_total",
-                        "increment": {"integerValue": str(len(chunk))},
-                    },
-                ],
-            }
-        })
 
         body = json.dumps({"writes": writes}).encode("utf-8")
         token = get_auth_token()

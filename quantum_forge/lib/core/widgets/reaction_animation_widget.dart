@@ -94,9 +94,9 @@ class ReactionAnimationWidget extends StatefulWidget {
     this.energyProfileEv,
     this.maxEnergyIndex,
     this.frameRateOverride,
-    this.initialPlaybackSpeed = 1.0,
+    this.initialPlaybackSpeed = 0.5,
     this.dwellAtEndpoints = false,
-    this.displayType = AvogadroDisplayType.ballAndStick,
+    this.displayType = AvogadroDisplayType.vanDerWaals,
     this.dynamicBonding = true,
     this.showBondNumbers = false,
     this.autoRotate = true,
@@ -247,7 +247,7 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
   int _direction = 1;
   int _dwellRemaining = 0;
   AnimationLoopMode _loopMode = AnimationLoopMode.forward;
-  AvogadroDisplayType _displayType = AvogadroDisplayType.ballAndStick;
+  AvogadroDisplayType _displayType = AvogadroDisplayType.vanDerWaals;
 
   /// Element palette. Avogadro's own table is the default; the Jmol/CPK table
   /// NGL calls `'element'` is selectable so the two can be compared side by side
@@ -358,6 +358,10 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
     if (old.initialPlaybackSpeed != widget.initialPlaybackSpeed) {
       _playbackSpeed = widget.initialPlaybackSpeed;
       if (_playing) _restartTicker();
+    }
+
+    if (old.displayType != widget.displayType) {
+      _setDisplayType(widget.displayType);
     }
 
     // Current behaviour uses identity, which is over-eager: a parent that

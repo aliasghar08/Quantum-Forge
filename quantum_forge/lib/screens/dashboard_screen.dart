@@ -52,7 +52,7 @@ import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dash
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/glass_card.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_status_card.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_error_card.dart';
-import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_animation_card.dart';
+import 'package:quantum_forge/core/simulations/reaction_md_simulation_view.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/dft_workflow_card.dart';
 import 'package:quantum_forge/screens/method_validation_screen.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_progress_card.dart';
@@ -3896,8 +3896,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 16),
             ],
 
-            // Reaction animation card (extracted widget)
-            ReactionAnimationCard(
+            // Reaction animation view (standardized single MD simulation class)
+            ReactionMdSimulationView(
               status: status,
               isUserSignedIn: _isUserSignedIn,
               onSignInRequested: () => _redirectToAuth(

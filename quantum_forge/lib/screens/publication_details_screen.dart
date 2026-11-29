@@ -13,10 +13,8 @@ import 'package:quantum_forge/core/theme/theme_provider.dart';
 import 'package:quantum_forge/core/utils/avogadro_element_data.dart';
 import 'package:quantum_forge/core/utils/xyz_parser.dart';
 import 'package:quantum_forge/core/widgets/animations/staggered_animation_list.dart';
-import 'package:quantum_forge/core/widgets/locked_animation_placeholder.dart';
-import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
+import 'package:quantum_forge/core/simulations/reaction_md_simulation_view.dart';
 import 'package:quantum_forge/screens/auth_screen.dart';
-import 'package:quantum_forge/features/reaction_library/data/reaction_preview_trajectory_generator.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/publication/publication_abstract_card.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/publication/publication_energies_card.dart';
@@ -394,30 +392,13 @@ class _PublicationDetailsScreenState extends State<PublicationDetailsScreen> {
             const SizedBox(height: 16),
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: SizedBox(
-                height: 460,
-                width: double.infinity,
-                child: _isUserSignedIn
-                    ? ClipRect(
-                        child: ReactionAnimationWidget(
-                          trajectoryFrames:
-                              ReactionPreviewTrajectoryGenerator.generateTrajectory(widget.template),
-                          energyProfile:
-                              ReactionPreviewTrajectoryGenerator.generateEnergyProfile(
-                                  widget.template.referenceEa),
-                          maxEnergyIndex: ReactionPreviewTrajectoryGenerator.tsFrame,
-                          frameRateOverride: ReactionPreviewTrajectoryGenerator.previewFps,
-                        ),
-                      )
-                    : LockedAnimationPlaceholder(
-                        title: '3D Mechanism Animation Locked',
-                        subtitle:
-                            'This publication was opened via a link. Sign in with your researcher credentials to view interactive 3D reaction trajectory playback and step through the transition state.',
-                        onSignInRequested: _openAuthModal,
-                        onSignInSuccess: () {
-                          if (mounted) setState(() => _isUserSignedIn = true);
-                        },
-                      ),
+              child: ReactionMdSimulationView.fromTemplate(
+                template: widget.template,
+                isUserSignedIn: _isUserSignedIn,
+                onSignInRequested: _openAuthModal,
+                onSignInSuccess: () {
+                  if (mounted) setState(() => _isUserSignedIn = true);
+                },
               ),
             ),
           ],

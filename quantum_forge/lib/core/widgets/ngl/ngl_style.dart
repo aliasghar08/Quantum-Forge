@@ -74,15 +74,15 @@ enum NglPalette {
 /// They are kept as named constants precisely so the consequence is one edit
 /// away: on a small molecule this reads as a thin uniform-stick figure, not as
 /// Avogadro.
-const double kNglBallAndStickRadiusScale = 0.5;
+const double kNglBallAndStickRadiusScale = 0.48;
 const double kNglBallAndStickAspectRatio = 2.0;
 
 /// Everything the renderer needs to draw a structure.
 class NglStyle {
   const NglStyle({
-    this.displayType = AvogadroDisplayType.ballAndStick,
+    this.displayType = AvogadroDisplayType.vanDerWaals,
     this.palette = NglPalette.avogadro,
-    this.radiusScale = kNglBallAndStickRadiusScale,
+    this.radiusScale = 0.48,
     this.aspectRatio = kNglBallAndStickAspectRatio,
   });
 

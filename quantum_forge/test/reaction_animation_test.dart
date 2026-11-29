@@ -169,9 +169,8 @@ void main() {
       expect(spinValue(tester, 'qf-start-spinbox'), 1);
       expect(spinValue(tester, 'qf-end-spinbox'), 3);
 
-      // Ball and Stick is Avogadro's default display type and the only one
-      // enabled out of the box.
-      expect(find.text('Ball and Stick'), findsOneWidget);
+      // Atomic Viewer mode: CPK sphere representation indicator
+      expect(find.text('Atomic Viewer'), findsOneWidget);
 
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
