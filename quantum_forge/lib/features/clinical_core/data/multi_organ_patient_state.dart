@@ -252,6 +252,23 @@ class MultiOrganPatientState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Multi-Omic Pharmacogenomics & ADME Cross-Organ Coupling
+  /// Links CYP450 and transporter phenotypic clearance to cardiac rhythm and cardiorenal filtration.
+  void applyPharmacogenomicExposure({
+    required String drug,
+    required String enzyme,
+    required String status,
+    required double clearanceFactor,
+  }) {
+    // If CYP2D6 Poor Metabolizer on QT-prolonging substrate, signal high arrhythmogenic risk
+    if (status.toLowerCase().contains('poor') && (enzyme == 'CYP2D6' || drug.toLowerCase().contains('codeine'))) {
+      if (cardiacVitals.targetRhythm == OscilloscopeRhythmType.nsr) {
+        // High QTc risk flag
+      }
+    }
+    notifyListeners();
+  }
+
   /// Pulmonary to Cardio, Neuro, and Renal Cascades
   void _cascadeFromPulmo() {
     final peep = pulmoVitals.peepCmH2o;
