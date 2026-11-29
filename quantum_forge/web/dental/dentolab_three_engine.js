@@ -1049,6 +1049,7 @@
 
     animate() {
       this.animationId = requestAnimationFrame(() => this.animate());
+      if (typeof document !== 'undefined' && document.hidden) return;
 
       // Smooth camera interpolation for focusLandmark / focusOnVector
       if (this.cameraTargetPosition && this.cameraTargetLookAt) {

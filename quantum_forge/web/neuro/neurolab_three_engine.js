@@ -1119,6 +1119,7 @@
     _animate() {
       if (!this.renderer) return;
       requestAnimationFrame(this._animate);
+      if (typeof document !== 'undefined' && document.hidden) return;
 
       const delta = this.clock.getDelta();
       const elapsed = this.clock.getElapsedTime();
@@ -1270,6 +1271,7 @@
     _animate() {
       if (!this.renderer) return;
       requestAnimationFrame(this._animate);
+      if (typeof document !== 'undefined' && document.hidden) return;
 
       const delta = this.clock.getDelta();
       const elapsed = this.clock.getElapsedTime();

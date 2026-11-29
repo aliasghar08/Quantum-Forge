@@ -2,13 +2,14 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:quantum_forge/core/simulation/analytics_md_simulation.dart';
 import 'package:quantum_forge/core/utils/xyz_parser.dart';
+import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
 import 'package:quantum_forge/screens/auth_screen.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/pubmed_panel.dart';
 import 'package:quantum_forge/screens/publication_details_screen.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/distinct_molecules_viewer.dart';
+import 'package:quantum_forge/core/widgets/locked_animation_placeholder.dart';
 import 'package:quantum_forge/features/pharmacopeia/data/pharmacopeia_repository.dart';
 import 'package:quantum_forge/screens/pharmacopeia_screen.dart';
 import 'package:quantum_forge/core/services/doi_verification_service.dart';
@@ -36,15 +37,10 @@ class TemplateDetailScreen extends StatefulWidget {
 class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
   TrajectoryBundle? _trajectoryBundle;
   bool _panelsMounted = false;
-  late final AnalyticsMdSimulationController _simController;
 
   @override
   void initState() {
     super.initState();
-    _simController = AnalyticsMdSimulationController(
-      initialPlaybackSpeed: 0.5,
-      autoPlay: true,
-    );
     _loadTrajectoryBundle();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -53,17 +49,10 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
     });
   }
 
-  @override
-  void dispose() {
-    _simController.dispose();
-    super.dispose();
-  }
-
   void _loadTrajectoryBundle() {
     final cached = TrajectoryIsolateService.instance.getCached(widget.template.id);
     if (cached != null) {
       _trajectoryBundle = cached;
-      _syncSimulationController();
       return;
     }
 
@@ -78,33 +67,9 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
 
     TrajectoryIsolateService.instance.getOrCompute(input).then((bundle) {
       if (mounted) {
-        setState(() {
-          _trajectoryBundle = bundle;
-          _syncSimulationController();
-        });
+        setState(() => _trajectoryBundle = bundle);
       }
     });
-  }
-
-  void _syncSimulationController() {
-    final frames = (widget.initialTrajectoryFrames != null && widget.initialTrajectoryFrames!.isNotEmpty)
-        ? widget.initialTrajectoryFrames!
-        : (_trajectoryBundle?.frames ?? _instantFrame1Trajectory(widget.template));
-    final energies = (widget.initialEnergyProfile != null && widget.initialEnergyProfile!.isNotEmpty)
-        ? widget.initialEnergyProfile!
-        : (_trajectoryBundle?.energyProfile ?? _generateSyntheticProfile(widget.template.referenceEa));
-    final maxIdx = (widget.initialEnergyProfile != null && widget.initialEnergyProfile!.isNotEmpty)
-        ? widget.initialEnergyProfile!.indexOf(widget.initialEnergyProfile!.reduce(math.max))
-        : (_trajectoryBundle?.tsFrame ?? _tsFrame);
-
-    _simController.loadReaction(
-      frames: frames,
-      energies: energies,
-      maxEnergyIndex: maxIdx,
-      title: widget.template.name,
-      subtitle: widget.template.description,
-      autoPlay: true,
-    );
   }
 
   void _onSimulatePressed(BuildContext context) {
@@ -188,13 +153,48 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                   ),
                 ],
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(14),
-                child: AnalyticsMdSimulationView(
-                  controller: _simController,
-                  height: 460,
-                  isUserAuthorized: _isUserAuthorized(),
-                  onSignInRequested: () => _onSimulatePressed(context),
+              child: SizedBox(
+                height: 460,
+                width: double.infinity,
+                child: ClipRect(
+                  child: _isUserAuthorized()
+                      ? ReactionAnimationWidget(
+                          // ── Preview trajectory ─────────────────────────────────
+                          //
+                          // _previewFrames frames long (see the constant below), with
+                          // cosine easing so the system accelerates through the TS
+                          // rather than sliding mechanically. Atom-count mismatches —
+                          // water leaving, HCl leaving, a fragment dissociating — are
+                          // handled by phantom atoms that drift in from or out to a
+                          // far radial position, so the leaving group is visible.
+                          //
+                          // This is a *preview*, not a computed reaction path. The
+                          // real path comes from DMF/MLIP through the backend, and for
+                          // publication-grade TS work that is what should be used.
+                          // The preview exists so a researcher can see the mechanism
+                          // before committing cluster time.
+                          trajectoryFrames: (widget.initialTrajectoryFrames != null && widget.initialTrajectoryFrames!.isNotEmpty)
+                              ? widget.initialTrajectoryFrames!
+                              : (_trajectoryBundle?.frames ?? _instantFrame1Trajectory(template)),
+                          energyProfile: (widget.initialEnergyProfile != null && widget.initialEnergyProfile!.isNotEmpty)
+                              ? widget.initialEnergyProfile!
+                              : (_trajectoryBundle?.energyProfile ?? _generateSyntheticProfile(template.referenceEa)),
+                          maxEnergyIndex: (widget.initialEnergyProfile != null && widget.initialEnergyProfile!.isNotEmpty)
+                              ? widget.initialEnergyProfile!.indexOf(widget.initialEnergyProfile!.reduce(math.max))
+                              : (_trajectoryBundle?.tsFrame ?? _tsFrame),
+                          frameRateOverride: _previewFps,
+                          initialPlaybackSpeed: 0.5,
+                          dwellAtEndpoints: true,
+                          dynamicBonding: true,
+                          showBondNumbers: false,
+                          autoRotate: true,
+                        )
+                      : LockedAnimationPlaceholder(
+                          title: '3D Trajectory Preview Locked',
+                          subtitle:
+                              'Sign in with your researcher credentials to preview 3D reaction mechanisms.',
+                          onSignInRequested: () => _onSimulatePressed(context),
+                        ),
                 ),
               ),
             ),
@@ -1049,6 +1049,14 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
   /// frame. Passing this to the animation widget as `maxEnergyIndex` makes the
   /// readout's "TS frame" line agree with the profile.
   static const int _tsFrame = _previewFrames ~/ 2;
+
+  /// Playback rate for the preview.
+  ///
+  /// Four frames per second makes a full pass about thirty seconds — long
+  /// enough to read the mechanism, short enough not to be tedious. Slower
+  /// than Avogadro's 5 FPS default because the preview is meant to be read
+  /// rather than skimmed.
+  static const int _previewFps = 4;
 
   /// Radial distance, in ångström, that a phantom atom is displaced from its
   /// matched partner's position.

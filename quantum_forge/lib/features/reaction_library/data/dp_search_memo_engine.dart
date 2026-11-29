@@ -18,6 +18,22 @@ import 'package:quantum_forge/features/reaction_library/data/library_search_toke
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/library_filter_bar.dart';
 
+class _ParseHotIndexArgs {
+  final String jsonString;
+  final int maxHot;
+  const _ParseHotIndexArgs(this.jsonString, this.maxHot);
+}
+
+List<ReactionTemplate> _parseHotIndexWorker(_ParseHotIndexArgs args) {
+  final list = jsonDecode(args.jsonString) as List<dynamic>;
+  final limited = list.take(args.maxHot);
+  return limited.map((item) {
+    final m = item as Map<String, dynamic>;
+    final id = m['id'] as String? ?? 'hot-${m['slug'] ?? ""}';
+    return ReactionTemplate.fromJson(m, id);
+  }).toList();
+}
+
 /// Unique state key encoding query string and active filter constraints.
 class SearchStateKey {
   final String normalizedQuery;
@@ -483,15 +499,12 @@ class DPSearchMemoEngine {
       }
 
       if (jsonString != null && jsonString.isNotEmpty) {
-        final list = jsonDecode(jsonString) as List<dynamic>;
         final maxHot = AdaptiveQualityGovernor.instance.currentBudget.maxHotIndexItems;
-        final limited = list.take(maxHot);
-        _l3SeedCatalog = limited.map((item) {
-          final m = item as Map<String, dynamic>;
-          final id = m['id'] as String? ?? 'hot-${m['slug'] ?? ""}';
-          return ReactionTemplate.fromJson(m, id);
-        }).toList();
-        debugPrint('[DPSearchMemoEngine] Successfully hydrated ${_l3SeedCatalog.length} templates from L3 CDN Hot Index.');
+        _l3SeedCatalog = await compute(
+          _parseHotIndexWorker,
+          _ParseHotIndexArgs(jsonString, maxHot),
+        );
+        debugPrint('[DPSearchMemoEngine] Successfully hydrated ${_l3SeedCatalog.length} templates from L3 CDN Hot Index via background isolate.');
       } else {
         // Fallback: seed from local medical and veterinary JSON assets
         final localList = <ReactionTemplate>[];

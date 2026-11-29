@@ -697,12 +697,12 @@ class FirestoreLibraryRepository {
 
   static Map<ReactionCategory?, int>? _cachedCategoryCounts;
   static DateTime? _categoryCountsCacheTime;
-  static const Duration _countsCacheTtl = Duration(seconds: 30);
+  static const Duration _countsCacheTtl = Duration(minutes: 5);
 
-  /// Real per-category document counts from Firestore aggregation queries.
+  /// Real per-category document counts from Firestore metadata document or aggregation queries.
   ///
-  /// Uses a 30-second in-memory TTL cache and chunks requests in batches of 10
-  /// to eliminate HTTP/2 stream bottlenecks and redundant aggregation costs.
+  /// Uses a 5-minute persistent in-memory TTL cache and attempts a single metadata document read first (1 RPC)
+  /// before falling back to chunked aggregation queries, eliminating redundant aggregation bursts.
   Future<Map<ReactionCategory?, int>> getCategoryCounts({bool forceRefresh = false}) async {
     if (!forceRefresh &&
         _cachedCategoryCounts != null &&
@@ -711,7 +711,28 @@ class FirestoreLibraryRepository {
       return Map<ReactionCategory?, int>.from(_cachedCategoryCounts!);
     }
 
-    // [0] — Totals across `library` and `medications` collections.
+    // [0] — Try single pre-aggregated metadata document first (1 RPC)
+    try {
+      final metaDoc = await _firestore.collection('metadata').doc('category_counts').get();
+      if (metaDoc.exists && metaDoc.data() != null) {
+        final data = metaDoc.data()!;
+        final result = <ReactionCategory?, int>{
+          null: (data['total'] as num?)?.toInt() ?? 0,
+        };
+        for (final cat in ReactionCategory.values) {
+          if (data.containsKey(cat.name)) {
+            result[cat] = (data[cat.name] as num?)?.toInt() ?? 0;
+          }
+        }
+        if ((result[null] ?? 0) > 0) {
+          _cachedCategoryCounts = result;
+          _categoryCountsCacheTime = DateTime.now();
+          return Map<ReactionCategory?, int>.from(result);
+        }
+      }
+    } catch (_) {}
+
+    // [1] — Fallback: Totals across `library` and `medications` collections.
     final totalQuery = _col.count();
     final medTotalQuery = _medCol.count();
     final totalSnaps = await Future.wait([totalQuery.get(), medTotalQuery.get()]);
@@ -719,7 +740,7 @@ class FirestoreLibraryRepository {
     final int medTotal = totalSnaps[1].count ?? 0;
     final int total = libTotal + medTotal;
 
-    // [1..N] — aggregated in chunks governed by device capability to avoid HTTP/2 stream limits.
+    // [2..N] — aggregated in chunks governed by device capability to avoid HTTP/2 stream limits.
     final Map<ReactionCategory, int> perCategory = <ReactionCategory, int>{};
     final allCategories = ReactionCategory.values.toList();
     final int chunkSize = AdaptiveQualityGovernor.instance.currentBudget.aggregationChunkSize;
@@ -959,6 +980,10 @@ class FirestoreLibraryRepository {
     // 1. Immediately save to persistent local storage so the reaction is never lost
     saveToLocalStorage(stampedTemplate);
     _invalidateCache();
+    if (_cachedCategoryCounts != null) {
+      _cachedCategoryCounts![null] = (_cachedCategoryCounts![null] ?? 0) + 1;
+      _cachedCategoryCounts![stampedTemplate.category] = (_cachedCategoryCounts![stampedTemplate.category] ?? 0) + 1;
+    }
 
     // 2. Prepare payload sanitized for Firestore Security Rules
     final payload = Map<String, dynamic>.from(stampedTemplate.toFirestore());
@@ -1001,6 +1026,10 @@ class FirestoreLibraryRepository {
     // 1. Immediately save to persistent local storage so the medication is never lost
     saveToLocalStorage(stampedMedication);
     _invalidateCache();
+    if (_cachedCategoryCounts != null) {
+      _cachedCategoryCounts![null] = (_cachedCategoryCounts![null] ?? 0) + 1;
+      _cachedCategoryCounts![stampedMedication.category] = (_cachedCategoryCounts![stampedMedication.category] ?? 0) + 1;
+    }
 
     // 2. Offload validation and search tokens generation to a background compute() isolate
     Map<String, dynamic> payload;

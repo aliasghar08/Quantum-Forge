@@ -18,9 +18,10 @@
 //   * Bond numbers OFF by default, Auto-rotate ON by default.
 // ============================================================================
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:quantum_forge/core/simulation/analytics_md_simulation.dart';
 import 'package:quantum_forge/features/reaction_runner/data/models/reaction_models.dart';
+import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
 import 'package:quantum_forge/core/widgets/locked_animation_placeholder.dart';
 import 'package:quantum_forge/core/utils/trajectory_interpolator.dart';
 import 'glass_card.dart';
@@ -141,7 +142,6 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
   int _targetFps = 15;
   double _targetSpeed = 1.0;
   bool _showCustomControls = false;
-  late final AnalyticsMdSimulationController _simController;
 
   @override
   void initState() {
@@ -150,31 +150,6 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
     _targetFrames = _selectedPurpose.frames;
     _targetFps = _selectedPurpose.fps;
     _targetSpeed = _selectedPurpose.speed;
-    _simController = AnalyticsMdSimulationController(
-      initialFrames: widget.status.trajectoryFrames,
-      initialEnergyProfile: widget.status.energyProfile,
-      initialEnergyProfileEv: widget.status.energyProfileEv,
-      initialMaxEnergyIndex: widget.status.maxEnergyIndex,
-      initialPlaybackSpeed: _targetSpeed,
-      initialHdSmooth: _selectedPurpose == TrajectoryPurpose.ultraHd,
-      autoPlay: true,
-    );
-  }
-
-  @override
-  void dispose() {
-    _simController.dispose();
-    super.dispose();
-  }
-
-  @override
-  void didUpdateWidget(covariant ReactionAnimationCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.status.reactionId != widget.status.reactionId ||
-        oldWidget.status.state != widget.status.state ||
-        oldWidget.status.progress != widget.status.progress) {
-      _simController.loadFromStatus(widget.status);
-    }
   }
 
   void _selectPurpose(TrajectoryPurpose purpose) {
@@ -184,8 +159,6 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
         _targetFrames = purpose.frames;
         _targetFps = purpose.fps;
         _targetSpeed = purpose.speed;
-        _simController.setPlaybackSpeed(_targetSpeed);
-        _simController.setHdSmooth(purpose == TrajectoryPurpose.ultraHd);
       } else {
         _showCustomControls = true;
       }
@@ -196,7 +169,6 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
     setState(() {
       _targetFrames = frames;
       _selectedPurpose = TrajectoryPurpose.custom;
-      _simController.setHdSmooth(frames > 90);
     });
   }
 
@@ -210,13 +182,19 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
   void _updateTargetSpeed(double speed) {
     setState(() {
       _targetSpeed = speed;
-      _simController.setPlaybackSpeed(speed);
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    final rawEnergyProfile = widget.status.energyProfile ?? [];
     final rawTrajectoryFrames = widget.status.trajectoryFrames ?? [];
+
+    final isMobile = kIsWeb && (
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.android ||
+      MediaQuery.sizeOf(context).width < 768
+    );
 
     // Dynamic spline interpolation or resampling to exact user-requested frame count
     final trajectoryFrames = rawTrajectoryFrames.length >= 2
@@ -225,6 +203,17 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
             targetCount: _targetFrames,
           )
         : rawTrajectoryFrames;
+
+    final energyProfile = (rawTrajectoryFrames.length >= 2 && rawEnergyProfile.isNotEmpty)
+        ? TrajectoryInterpolator.interpolateEnergiesToCount(
+            rawEnergyProfile,
+            targetCount: trajectoryFrames.length,
+          ) ?? rawEnergyProfile
+        : rawEnergyProfile;
+
+    final maxEnergyIndex = widget.status.maxEnergyIndex != null && rawTrajectoryFrames.isNotEmpty
+        ? (widget.status.maxEnergyIndex! * trajectoryFrames.length ~/ rawTrajectoryFrames.length)
+        : null;
 
     return GlassCard(
       child: SingleChildScrollView(
@@ -649,13 +638,25 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
               ],
             ],
 
-            // ── Animation or Locked Placeholder (Unified OOP Simulation View) ─────
+            // ── Animation or Locked Placeholder ───────────────────
             if (widget.isUserSignedIn)
-              AnalyticsMdSimulationView(
-                controller: _simController,
+              SizedBox(
                 height: 460,
-                isUserAuthorized: true,
-                showHeaderControls: false,
+                width: double.infinity,
+                child: ClipRect(
+                  child: ReactionAnimationWidget(
+                    trajectoryFrames: trajectoryFrames,
+                    energyProfile: energyProfile.isEmpty ? null : energyProfile,
+                    energyProfileEv: widget.status.energyProfileEv,
+                    maxEnergyIndex: maxEnergyIndex,
+                    frameRateOverride: _targetFps,
+                    initialPlaybackSpeed: _targetSpeed,
+                    dwellAtEndpoints: true,
+                    dynamicBonding: !isMobile,
+                    showBondNumbers: false,
+                    autoRotate: true,
+                  ),
+                ),
               )
             else
               Padding(

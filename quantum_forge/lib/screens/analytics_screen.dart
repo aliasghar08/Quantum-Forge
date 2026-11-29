@@ -7,8 +7,8 @@ import 'package:quantum_forge/features/reaction_runner/data/models/reaction_mode
 import 'package:quantum_forge/state/reaction_provider.dart';
 import 'package:quantum_forge/state/settings_provider.dart';
 import 'package:quantum_forge/core/algorithms/solvent_properties.dart';
-import 'package:quantum_forge/core/simulation/analytics_md_simulation.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/kinetic_chart_widget.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_animation_card.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_preview_trajectory_generator.dart';
 
@@ -24,21 +24,6 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
   static int buildCount = 0;
   static int computeCount = 0;
   // ─────────────────────────────────────────────────────────────────────────
-
-  late final AnalyticsMdSimulationController _simController;
-  String? _lastLoadedReactionId;
-
-  @override
-  void initState() {
-    super.initState();
-    _simController = AnalyticsMdSimulationController();
-  }
-
-  @override
-  void dispose() {
-    _simController.dispose();
-    super.dispose();
-  }
 
   // Mock data for analytics
   final List<double> _mockFrames = List.generate(20, (i) {
@@ -210,23 +195,12 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       ),
                       const SizedBox(height: 24),
                       
-                      // 3D MD Simulation & Reaction Trajectory (Unified OOP View)
-                      Builder(
-                        builder: (context) {
-                          final effectiveStatus = _resolveEffectiveStatus(reactionStatus);
-                          if (_lastLoadedReactionId != effectiveStatus.reactionId ||
-                              _simController.effectiveFrames.isEmpty) {
-                            _lastLoadedReactionId = effectiveStatus.reactionId;
-                            _simController.loadFromStatus(effectiveStatus);
-                          }
-                          return AnalyticsMdSimulationView(
-                            controller: _simController,
-                            height: 460,
-                            isUserAuthorized: _isUserSignedIn,
-                            onSignInSuccess: () {
-                              if (mounted) setState(() {});
-                            },
-                          );
+                      // 3D MD Simulation & Reaction Trajectory (Shared with Main Workbench)
+                      ReactionAnimationCard(
+                        status: _resolveEffectiveStatus(reactionStatus),
+                        isUserSignedIn: _isUserSignedIn,
+                        onSignInSuccess: () {
+                          if (mounted) setState(() {});
                         },
                       ),
                       const SizedBox(height: 24),

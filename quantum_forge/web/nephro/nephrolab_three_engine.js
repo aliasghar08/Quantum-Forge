@@ -1445,6 +1445,7 @@
 
     animate() {
       this.animationId = requestAnimationFrame(this.animate);
+      if (typeof document !== 'undefined' && document.hidden) return;
 
       // Smooth camera interpolation
       this.currentZoom += (this.targetZoom - this.currentZoom) * 0.1;
