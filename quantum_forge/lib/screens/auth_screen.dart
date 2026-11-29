@@ -414,7 +414,7 @@ class _AuthScreenState extends State<AuthScreen> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final palette = context.watch<ThemeNotifier>().palette;
-    final size = MediaQuery.of(context).size;
+    final size = MediaQuery.sizeOf(context);
     final isDesktop = kIsWeb || size.width >= 920;
 
     return Scaffold(

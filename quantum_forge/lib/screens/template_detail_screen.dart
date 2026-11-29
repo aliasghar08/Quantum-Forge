@@ -130,7 +130,7 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
           16,
           16,
           16,
-          MediaQuery.of(context).size.width < 600 ? 80 : 32,
+          MediaQuery.sizeOf(context).width < 600 ? 80 : 32,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

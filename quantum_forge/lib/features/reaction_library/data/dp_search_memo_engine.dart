@@ -80,11 +80,13 @@ class SearchStateKey {
     return SearchStateKey._(normalizedQuery: sub, filterSignature: filterSignature);
   }
 
+  static final RegExp _catFilterRegex = RegExp(r'cat:[^|]+');
+
   SearchStateKey withCategory(ReactionCategory? newCat) {
     return SearchStateKey._(
       normalizedQuery: normalizedQuery,
       filterSignature: filterSignature.replaceAll(
-        RegExp(r'cat:[^|]+'),
+        _catFilterRegex,
         'cat:${newCat?.name ?? "all"}',
       ),
     );
@@ -168,6 +170,7 @@ class SingleFlightCoalescer {
 
 /// L1 In-Memory Dynamic Programming Memoization Table with LRU eviction.
 class DPSearchMemoTable {
+  static final RegExp _catMatchRegex = RegExp(r'cat:([a-zA-Z0-9_]+)');
   int maxCapacity;
   final LinkedHashMap<SearchStateKey, MemoizedSearchNode> _table =
       LinkedHashMap<SearchStateKey, MemoizedSearchNode>();
@@ -266,7 +269,7 @@ class DPSearchMemoTable {
       filtered = filtered.where((t) => !t.isMedication).toList();
     }
     // Category check
-    final catMatch = RegExp(r'cat:([a-zA-Z0-9_]+)').firstMatch(filterSig);
+    final catMatch = _catMatchRegex.firstMatch(filterSig);
     if (catMatch != null && catMatch.group(1) != 'all') {
       final catName = catMatch.group(1)!;
       filtered = filtered.where((t) => t.category.name == catName).toList();

@@ -441,6 +441,8 @@ class AdaptiveQualityGovernor {
     if (simulatedP90Ms != null) {
       _rollingP90FrameMs = simulatedP90Ms;
       _currentFps = 1000.0 / simulatedP90Ms;
+    } else {
+      _computeRollingStats();
     }
 
     final heap = simulatedHeapPercent ?? getJsHeapUtilization();

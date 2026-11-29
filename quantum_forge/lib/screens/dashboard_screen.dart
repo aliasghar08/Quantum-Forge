@@ -792,7 +792,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: ListenableBuilder(
         listenable: _viewModel,
         builder: (context, _) {
-        final isMobile = !kIsWeb && MediaQuery.of(context).size.width < 650;
+        final isMobile = !kIsWeb && MediaQuery.sizeOf(context).width < 650;
         return Scaffold(
           backgroundColor: palette.scaffold,
           drawer: ProfessionalDrawer(
@@ -943,7 +943,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // Bottom navigation for mobile (< 600px)
           bottomNavigationBar: LayoutBuilder(
             builder: (context, constraints) {
-              if (kIsWeb || MediaQuery.of(context).size.width >= 600) return const SizedBox.shrink();
+              if (kIsWeb || MediaQuery.sizeOf(context).width >= 600) return const SizedBox.shrink();
               return Container(
                 decoration: BoxDecoration(
                   color: palette.drawer,
@@ -1931,7 +1931,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildHeaderTitle(QuantumTheme palette) {
     final hasTemplate = _viewModel.activeTemplate != null;
-    final isSmall = MediaQuery.of(context).size.width < 360;
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: isSmall ? 10 : 16, vertical: 12),
       decoration: BoxDecoration(
@@ -2201,7 +2201,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final isRunning = isLoading ||
         status.state == ReactionState.optimizing ||
         status.state == ReactionState.pending;
-    final isSmall = MediaQuery.of(context).size.width < 360;
+    final isSmall = MediaQuery.sizeOf(context).width < 360;
     return Tooltip(
       message: _isUserSignedIn
           ? 'Launch transition state search simulation'

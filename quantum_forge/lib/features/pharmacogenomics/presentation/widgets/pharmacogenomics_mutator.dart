@@ -219,6 +219,12 @@ class _PharmacogenomicsMutatorWidgetState
   final TextEditingController _vcfTextController = TextEditingController();
   String _vcfParseStatus = '';
 
+  @override
+  void dispose() {
+    _vcfTextController.dispose();
+    super.dispose();
+  }
+
   PharmacogenomicsEnzymeProfile get _activeEnzyme =>
       kPresetEnzymes[_selectedEnzymeIndex];
 

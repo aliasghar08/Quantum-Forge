@@ -383,7 +383,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
 
   static Map<ReactionCategory?, int>? _categoryCountCache;
   static DateTime? _categoryCountCacheTime;
-  static const Duration _categoryCountTtl = Duration(seconds: 30);
+  static const Duration _categoryCountTtl = Duration(minutes: 5);
 
   Future<void> _fetchCategoryCounts({bool forceRefresh = false}) async {
     if (!forceRefresh &&

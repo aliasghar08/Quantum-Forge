@@ -44,11 +44,20 @@
         ]
       },
       {
-        "source": "/app/@(index.html|flutter_service_worker.js|main.dart.js|flutter.js|flutter_bootstrap.js|version.json)",
+        "source": "/app/@(index.html|flutter_service_worker.js|flutter_bootstrap.js|version.json)",
         "headers": [
           {
             "key": "Cache-Control",
             "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/app/@(main.dart.js|flutter.js)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=0, must-revalidate"
           }
         ]
       },

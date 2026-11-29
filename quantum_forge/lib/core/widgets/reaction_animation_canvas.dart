@@ -51,8 +51,9 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
 
   Widget _buildCanvasSlotUnbounded(BoxConstraints constraints) {
     // Unbounded (e.g. Dashboard): dynamically give the canvas a reasonable height.
-    final screenH = MediaQuery.of(context).size.height;
-    final screenW = MediaQuery.of(context).size.width;
+    final screenSize = MediaQuery.sizeOf(context);
+    final screenH = screenSize.height;
+    final screenW = screenSize.width;
     final rawH = (!kIsWeb && screenW < 600) ? screenH * 0.40 : screenH * 0.75;
     final height = rawH.clamp(220.0, 300.0);
     return SizedBox(
@@ -305,7 +306,7 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  (!kIsWeb && MediaQuery.of(context).size.width < 500)
+                  (!kIsWeb && MediaQuery.sizeOf(context).width < 500)
                       ? '© Dart Nexus Lab'
                       : 'Quantum Forge — A Product of Dart Nexus Lab · eliasgharinnocent@yahoo.com',
                   style: const TextStyle(
@@ -324,7 +325,7 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
             top: 10,
             right: 10,
             bottom: 10,
-            width: (!kIsWeb && MediaQuery.of(context).size.width < 640) ? 200 : 240,
+            width: (!kIsWeb && MediaQuery.sizeOf(context).width < 640) ? 200 : 240,
             child: Material(
               type: MaterialType.transparency,
               child: _ViewerSettingsPanel(

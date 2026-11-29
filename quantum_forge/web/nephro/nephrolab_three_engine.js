@@ -1574,8 +1574,29 @@
 
     dispose() {
       if (this.animationId) cancelAnimationFrame(this.animationId);
-      if (this.renderer && this.renderer.domElement && this.renderer.domElement.parentNode) {
-        this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+      if (this.scene) {
+        this.scene.traverse((obj) => {
+          if (obj.geometry) {
+            try { obj.geometry.dispose(); } catch (_) {}
+          }
+          if (obj.material) {
+            try {
+              if (Array.isArray(obj.material)) {
+                obj.material.forEach((m) => m.dispose());
+              } else {
+                obj.material.dispose();
+              }
+            } catch (_) {}
+          }
+        });
+      }
+      if (this.renderer) {
+        if (this.renderer.domElement && this.renderer.domElement.parentNode) {
+          this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+        }
+        try {
+          this.renderer.dispose();
+        } catch (_) {}
       }
       this.scene = null;
       this.camera = null;

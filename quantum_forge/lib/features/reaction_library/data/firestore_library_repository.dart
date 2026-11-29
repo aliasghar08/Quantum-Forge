@@ -389,7 +389,14 @@ class FirestoreLibraryRepository {
 
   // ── 4-Leg Search Implementations & Lazy Read-Repair ────────────────────────
 
+  static final Set<String> _selfHealedDocIds = <String>{};
+
   void _lazyReadRepair(DocumentSnapshot docSnap, Map<String, dynamic> data) {
+    if (_selfHealedDocIds.contains(docSnap.id)) return;
+    _selfHealedDocIds.add(docSnap.id);
+    if (_selfHealedDocIds.length > 2000) {
+      _selfHealedDocIds.clear();
+    }
     try {
       final tokens = data['search_tokens'];
       if (tokens == null || (tokens is List && tokens.isEmpty)) {
