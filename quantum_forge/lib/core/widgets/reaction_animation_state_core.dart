@@ -158,6 +158,11 @@ extension _ReactionAnimationCoreExt on _ReactionAnimationWidgetState {
           resetView: shouldFrame,
         );
         viewer.setFrame(_frame);
+        if (shouldFrame) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _viewerKey.currentState?.resetView();
+          });
+        }
         if (_autoRotate) {
           viewer.setAutoRotate(enabled: true, speed: _rotateSpeed);
         }
@@ -176,6 +181,11 @@ extension _ReactionAnimationCoreExt on _ReactionAnimationWidgetState {
           _style,
           resetView: shouldFrame,
         );
+        if (shouldFrame) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _viewerKey.currentState?.resetView();
+          });
+        }
         if (_autoRotate) {
           viewer.setAutoRotate(enabled: true, speed: _rotateSpeed);
         }
@@ -187,6 +197,11 @@ extension _ReactionAnimationCoreExt on _ReactionAnimationWidgetState {
       _viewFramed = true;
       await viewer.loadTrajectory(trajectory, _style, resetView: shouldFrame);
       viewer.setFrame(_frame);
+      if (shouldFrame) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _viewerKey.currentState?.resetView();
+        });
+      }
       if (_autoRotate) {
         viewer.setAutoRotate(enabled: true, speed: _rotateSpeed);
       }

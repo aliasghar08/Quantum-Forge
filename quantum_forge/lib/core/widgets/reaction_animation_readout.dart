@@ -9,19 +9,21 @@ extension _ReactionAnimationReadoutExt on _ReactionAnimationWidgetState {
 
       return Padding(
         padding: EdgeInsets.fromLTRB(isMobile ? 10 : 16, 4, isMobile ? 10 : 16, 2),
-        child: Container(
-          padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 12, vertical: isMobile ? 6 : 8),
-          decoration: BoxDecoration(
-            color: const Color(0xFF4FC3F7).withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: const Color(0xFF4FC3F7).withValues(alpha: 0.25),
+        child: SizedBox(
+          height: 38.0,
+          child: Container(
+            padding: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 12, vertical: isMobile ? 4 : 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFF4FC3F7).withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: const Color(0xFF4FC3F7).withValues(alpha: 0.25),
+              ),
             ),
-          ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
                 _infoItem('Frame', '${_frame + 1} / $_frameCount'),
                 SizedBox(width: isMobile ? 10 : 16),
                 if (energy != null) ...[
@@ -52,8 +54,9 @@ extension _ReactionAnimationReadoutExt on _ReactionAnimationWidgetState {
             ),
           ),
         ),
-      );
-    }
+      ),
+    );
+  }
 
   Widget _infoItem(String label, String value) {
       return FittedBox(

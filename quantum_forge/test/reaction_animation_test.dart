@@ -910,4 +910,64 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     }
   });
+
+  testWidgets('large 35-atom molecule inside bounded 460px container renders without overflow', (tester) async {
+    final buffer = StringBuffer()..writeln('35')..writeln('Large molecule');
+    for (int i = 0; i < 35; i++) {
+      buffer.writeln('C ${(i * 1.5).toStringAsFixed(2)} 0.00 0.00');
+    }
+    final largeFrame = buffer.toString();
+
+    final originalOnError = FlutterError.onError;
+    FlutterErrorDetails? errorDetails;
+    FlutterError.onError = (details) {
+      errorDetails = details;
+    };
+
+    try {
+      tester.view.physicalSize = const Size(800, 600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                height: 460,
+                width: 700,
+                child: ClipRect(
+                  child: ReactionAnimationWidget(
+                    trajectoryFrames: [largeFrame, largeFrame],
+                    showBondNumbers: false,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(errorDetails, isNull);
+      expect(find.byType(ReactionAnimationWidget), findsOneWidget);
+      expect(find.byType(ClipRect), findsWidgets);
+
+      // Verify readout is locked to 38px height
+      final readoutFinder = find.byWidgetPredicate(
+        (w) => w is SizedBox && w.height == 38.0,
+      );
+      expect(readoutFinder, findsOneWidget);
+
+      // Verify bond energy spectrum is locked to 240px height
+      final bondSpectrumFinder = find.byWidgetPredicate(
+        (w) => w is BondEnergySpectrumWidget && w.height == 240.0,
+      );
+      expect(bondSpectrumFinder, findsOneWidget);
+    } finally {
+      FlutterError.onError = originalOnError;
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
 }

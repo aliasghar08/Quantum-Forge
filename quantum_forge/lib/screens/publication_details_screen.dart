@@ -395,17 +395,19 @@ class _PublicationDetailsScreenState extends State<PublicationDetailsScreen> {
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
               child: SizedBox(
-                height: 380,
+                height: 460,
                 width: double.infinity,
                 child: _isUserSignedIn
-                    ? ReactionAnimationWidget(
-                        trajectoryFrames:
-                            ReactionPreviewTrajectoryGenerator.generateTrajectory(widget.template),
-                        energyProfile:
-                            ReactionPreviewTrajectoryGenerator.generateEnergyProfile(
-                                widget.template.referenceEa),
-                        maxEnergyIndex: ReactionPreviewTrajectoryGenerator.tsFrame,
-                        frameRateOverride: ReactionPreviewTrajectoryGenerator.previewFps,
+                    ? ClipRect(
+                        child: ReactionAnimationWidget(
+                          trajectoryFrames:
+                              ReactionPreviewTrajectoryGenerator.generateTrajectory(widget.template),
+                          energyProfile:
+                              ReactionPreviewTrajectoryGenerator.generateEnergyProfile(
+                                  widget.template.referenceEa),
+                          maxEnergyIndex: ReactionPreviewTrajectoryGenerator.tsFrame,
+                          frameRateOverride: ReactionPreviewTrajectoryGenerator.previewFps,
+                        ),
                       )
                     : LockedAnimationPlaceholder(
                         title: '3D Mechanism Animation Locked',

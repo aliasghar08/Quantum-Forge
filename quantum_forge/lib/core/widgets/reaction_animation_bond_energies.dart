@@ -89,7 +89,7 @@ extension _ReactionAnimationBondEnergiesExt on _ReactionAnimationWidgetState {
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       child: BondEnergySpectrumWidget(
         bonds: dataPoints,
-        height: 360,
+        height: 240,
       ),
     );
   }

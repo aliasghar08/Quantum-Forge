@@ -430,31 +430,41 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
       );
     }
 
+    final content = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _buildHeader(),
+        isUnbounded
+            ? _buildCanvasSlotUnbounded(constraints)
+            : _buildCanvasSlotBounded(constraints),
+        if (_frameCount > 1) ...[
+          _buildPlayerControls(),
+          const Divider(height: 18, thickness: 1, color: Colors.white12),
+          buildEnergyGraph(),
+          _buildTimeline(),
+          _buildReadout(),
+          const SizedBox(height: 6),
+        ],
+        if (_showBondEnergies) _buildBondEnergiesPanel(),
+        const SizedBox(height: 6),
+      ],
+    );
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.black.withValues(alpha: 0.18),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildHeader(),
-          isUnbounded
-              ? _buildCanvasSlotUnbounded(constraints)
-              : _buildCanvasSlotBounded(constraints),
-          if (_frameCount > 1) ...[
-            _buildPlayerControls(),
-            const Divider(height: 18, thickness: 1, color: Colors.white12),
-            buildEnergyGraph(),
-            _buildTimeline(),
-            _buildReadout(),
-            const SizedBox(height: 6),
-          ],
-          if (_showBondEnergies) _buildBondEnergiesPanel(),
-          const SizedBox(height: 6),
-        ],
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: isUnbounded
+            ? content
+            : SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: content,
+              ),
       ),
     );
   }

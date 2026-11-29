@@ -58,7 +58,9 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
     return SizedBox(
       width: double.infinity,
       height: height,
-      child: _wrapCanvasSlotWithGestures(_buildCanvas()),
+      child: ClipRect(
+        child: _wrapCanvasSlotWithGestures(_buildCanvas()),
+      ),
     );
   }
 
@@ -73,7 +75,9 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
     return SizedBox(
       width: double.infinity,
       height: height,
-      child: _wrapCanvasSlotWithGestures(_buildCanvas()),
+      child: ClipRect(
+        child: _wrapCanvasSlotWithGestures(_buildCanvas()),
+      ),
     );
   }
 
@@ -357,6 +361,40 @@ class _Molecule2dFallbackPainter extends CustomPainter {
       ..strokeWidth = 2.0
       ..strokeCap = StrokeCap.round;
 
+    // 1. Center of mass (r_center)
+    double avgX = 0, avgY = 0, avgZ = 0;
+    for (final a in atoms) {
+      avgX += a.x;
+      avgY += a.y;
+      avgZ += a.z;
+    }
+    avgX /= atoms.length;
+    avgY /= atoms.length;
+    avgZ /= atoms.length;
+
+    // 2. Maximum radius from center: R_max = max_i ||r_i - r_center||
+    double maxRadiusSq = 0.0;
+    for (final a in atoms) {
+      final dx = a.x - avgX;
+      final dy = a.y - avgY;
+      final dz = a.z - avgZ;
+      final d2 = dx * dx + dy * dy + dz * dz;
+      if (d2 > maxRadiusSq) maxRadiusSq = d2;
+    }
+    final maxRadius = math.max(1.0, math.sqrt(maxRadiusSq));
+
+    // 3. Dynamic bounding-sphere scaling: usableHalfExtent / maxRadius with 22% outer margin (0.78 inner)
+    final usableHalfExtent = (size.shortestSide * 0.5) * 0.78;
+    final scale = (usableHalfExtent / maxRadius).clamp(4.0, 120.0);
+    final atomRadius = (scale * 0.22).clamp(3.5, 8.0);
+
+    Offset toScreen(Atom a) {
+      return Offset(
+        center.dx + (a.x - avgX) * scale,
+        center.dy - (a.y - avgY) * scale,
+      );
+    }
+
     for (int i = 0; i < atoms.length; i++) {
       for (int j = i + 1; j < atoms.length; j++) {
         final a = atoms[i];
@@ -365,18 +403,19 @@ class _Molecule2dFallbackPainter extends CustomPainter {
         final dy = a.y - b.y;
         final dz = a.z - b.z;
         final dist = math.sqrt(dx * dx + dy * dy + dz * dz);
-        if (dist < 1.9) {
-          final p1 = Offset(center.dx + a.x * 24.0, center.dy - a.y * 24.0);
-          final p2 = Offset(center.dx + b.x * 24.0, center.dy - b.y * 24.0);
+        final idealDist = a.covalentRadius + b.covalentRadius;
+        if (dist <= idealDist * 1.35 || dist < 1.9) {
+          final p1 = toScreen(a);
+          final p2 = toScreen(b);
           canvas.drawLine(p1, p2, bondPaint);
         }
       }
     }
 
     for (final atom in atoms) {
-      final pos = Offset(center.dx + atom.x * 24.0, center.dy - atom.y * 24.0);
+      final pos = toScreen(atom);
       paint.color = _colorForElement(atom.symbol);
-      canvas.drawCircle(pos, 6.5, paint);
+      canvas.drawCircle(pos, atomRadius, paint);
     }
   }
 

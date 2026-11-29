@@ -7,6 +7,9 @@ import 'widgets/mobile_export_sheet.dart';
 import 'widgets/mobile_arrhenius_chart.dart';
 import 'package:quantum_forge/state/dashboard_viewmodel.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/left_nav_rail.dart';
+import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
+import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
+import 'package:quantum_forge/features/reaction_library/data/reaction_preview_trajectory_generator.dart';
 
 class ReactionWorkspaceMobileView extends StatelessWidget {
   const ReactionWorkspaceMobileView({super.key});
@@ -89,6 +92,10 @@ class ReactionWorkspaceMobileView extends StatelessWidget {
 
             // Reaction Title Banner
             _buildReactionBanner(vm),
+            const SizedBox(height: 14),
+
+            // 3D Reaction Viewer (Bounded 460px with ClipRect)
+            _buildReactionViewerCard(),
             const SizedBox(height: 14),
 
             // Execution Action Button
@@ -268,6 +275,32 @@ class ReactionWorkspaceMobileView extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildReactionViewerCard() {
+    final template = kReactionTemplates.firstWhere(
+      (t) => t.id == 'ozonolysis',
+      orElse: () => kReactionTemplates.first,
+    );
+    final frames = ReactionPreviewTrajectoryGenerator.generateTrajectory(template);
+    final energyProfile = ReactionPreviewTrajectoryGenerator.generateEnergyProfile(template.referenceEa);
+
+    return SizedBox(
+      height: 460,
+      width: double.infinity,
+      child: ClipRect(
+        child: ReactionAnimationWidget(
+          trajectoryFrames: frames,
+          energyProfile: energyProfile,
+          maxEnergyIndex: ReactionPreviewTrajectoryGenerator.tsFrame,
+          frameRateOverride: ReactionPreviewTrajectoryGenerator.previewFps,
+          dwellAtEndpoints: true,
+          dynamicBonding: false,
+          showBondNumbers: false,
+          autoRotate: true,
+        ),
       ),
     );
   }

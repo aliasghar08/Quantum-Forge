@@ -3110,9 +3110,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: _isUserSignedIn
-                    ? ReactionAnimationWidget(
-                        trajectoryFrames: [utf8.decode(entry.file!.bytes!)],
-                        showBondNumbers: false,
+                    ? ClipRect(
+                        child: ReactionAnimationWidget(
+                          trajectoryFrames: [utf8.decode(entry.file!.bytes!)],
+                          showBondNumbers: false,
+                          compactMode: true,
+                        ),
                       )
                     : LockedAnimationPlaceholder(
                         compact: true,

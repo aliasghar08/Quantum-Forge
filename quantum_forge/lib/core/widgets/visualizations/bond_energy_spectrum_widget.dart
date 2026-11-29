@@ -39,7 +39,7 @@ class BondEnergySpectrumWidget extends StatefulWidget {
   const BondEnergySpectrumWidget({
     super.key,
     required this.bonds,
-    this.height = 360,
+    this.height = 240,
   });
 
   @override
@@ -109,7 +109,7 @@ class _BondEnergySpectrumWidgetState extends State<BondEnergySpectrumWidget>
 
     final criticalBonds = widget.bonds.where((b) => b.isCriticalReactionBond).toList();
 
-    final widgetHeight = widget.height ?? 360.0;
+    final widgetHeight = widget.height ?? 240.0;
 
     return Container(
       width: double.infinity,
@@ -133,7 +133,7 @@ class _BondEnergySpectrumWidgetState extends State<BondEnergySpectrumWidget>
           // Header Bar with Mode Switcher & Filter
           LayoutBuilder(
             builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth < 620;
+              final isNarrow = constraints.maxWidth < 750;
               if (isNarrow) {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -235,7 +235,7 @@ class _BondEnergySpectrumWidgetState extends State<BondEnergySpectrumWidget>
                       children: [
                         Row(
                           children: [
-                            const Expanded(
+                            const Flexible(
                               child: Text(
                                 'Dynamic Bond Energy & Cleavage Spectrum',
                                 maxLines: 1,

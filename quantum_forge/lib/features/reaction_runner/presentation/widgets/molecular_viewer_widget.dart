@@ -132,6 +132,16 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
     }
   }
 
+  void _fitMoleculeToViewport() {
+    if (!mounted) return;
+    setState(() {
+      _scale = 60.0;
+      _rotationX = 0;
+      _rotationY = 0;
+      _selectedAtoms.clear();
+    });
+  }
+
   Future<void> _parseData() async {
     if (widget.atoms != null) {
       if (mounted) {
@@ -140,6 +150,7 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
           _baseAtoms = List.from(widget.atoms!);
           _isLoading = false;
         });
+        WidgetsBinding.instance.addPostFrameCallback((_) => _fitMoleculeToViewport());
       }
     } else if (widget.currentXyzData != null) {
       setState(() => _isLoading = true);
@@ -150,6 +161,7 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
           _baseAtoms = List.from(atoms);
           _isLoading = false;
         });
+        WidgetsBinding.instance.addPostFrameCallback((_) => _fitMoleculeToViewport());
       }
     }
   }
@@ -185,7 +197,7 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
     }
 
     final baseScale = (maxDistSq > 0.01)
-        ? (math.min(constraints.maxWidth, constraints.maxHeight) * 0.85) /
+        ? (math.min(constraints.maxWidth, constraints.maxHeight) * 0.78) /
             (2 * math.sqrt(maxDistSq))
         : 60.0;
     final dynamicScale = (baseScale * (_scale / 60.0)).clamp(20.0, 300.0);
@@ -257,8 +269,9 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
                 child: _buildTrajectoryHeader(),
               ),
             Expanded(
-              child: Stack(
-                children: [
+              child: ClipRect(
+                child: Stack(
+                  children: [
                   Listener(
                     onPointerPanZoomUpdate: (event) {
                       // macOS trackpad pinch gesture (dampened)
@@ -372,8 +385,9 @@ class _MolecularViewerWidgetState extends State<MolecularViewerWidget> {
                 ],
               ),
             ),
-            if (_showBondData)
-              _buildBondEnergiesPanel(),
+          ),
+          if (_showBondData)
+            _buildBondEnergiesPanel(),
           ],
         );
       },
@@ -755,7 +769,7 @@ class _MolecularPainter extends CustomPainter {
     }
 
     final baseScale = (maxDistSq > 0.01)
-        ? (math.min(size.width, size.height) * 0.85) / (2 * math.sqrt(maxDistSq))
+        ? (math.min(size.width, size.height) * 0.78) / (2 * math.sqrt(maxDistSq))
         : 60.0;
     final dynamicScale = (baseScale * (scale / 60.0)).clamp(20.0, 300.0);
 

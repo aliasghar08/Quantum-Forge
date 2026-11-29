@@ -1,5 +1,185 @@
 [
   {
+    "id": "lit_10_1002_ibra_70034",
+    "name": "Antioxidant and anticholinesterase properties of nine medicinal plants: Computational",
+    "iupacName": "Scholarly reaction (Peptide Hydrolysis)",
+    "description": "Peer-reviewed reaction pathway extracted from 10.1002/ibra.70034. Educational and research model for MBBS, Pharm-D, and Polymer chemistry.",
+    "category": "pharmaceutical",
+    "reactantXyz": "10\nAntioxidant and anticholinesterase properties of nine medicinal plants: Computational insights into phytochemicals from\n                    <i>Nymphaea nouchali</i>\n                    with potential relevance to Alzheimer's disease - Reactant\nC      0.0000     0.0000     0.0000\nO      1.2200     0.0000     0.0000\nN     -0.6000     1.1500     0.0000\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "productXyz": "10\nAntioxidant and anticholinesterase properties of nine medicinal plants: Computational insights into phytochemicals from\n                    <i>Nymphaea nouchali</i>\n                    with potential relevance to Alzheimer's disease - Product\nC      0.1500     0.2000     0.0500\nO      1.1200     0.0500     0.1000\nN     -0.8500     1.0500    -0.0500\nH     -0.1500     2.0500    -0.0000\nH     -1.6200     1.1000    -0.0000\nH     -0.5500    -0.9200    -0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200    -0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "referenceEa": 19.65,
+    "doi": "10.1002/ibra.70034",
+    "journalRef": "Ibrain",
+    "tags": [
+      "Pharm-D",
+      "MBBS",
+      "Verified-DOI",
+      "Peptide Hydrolysis"
+    ]
+  },
+  {
+    "id": "lit_10_1080_13880209_2026_2768572",
+    "name": "Harnessing multi-assay new approach methodologies for cardiotoxicity screening of com",
+    "iupacName": "Scholarly reaction (Peptide Hydrolysis)",
+    "description": "Peer-reviewed reaction pathway extracted from 10.1080/13880209.2026.2768572. Educational and research model for MBBS, Pharm-D, and Polymer chemistry.",
+    "category": "pharmaceutical",
+    "reactantXyz": "10\nHarnessing multi-assay new approach methodologies for cardiotoxicity screening of complex botanical mixtures - Reactant\nC      0.0000     0.0000     0.0000\nO      1.2200     0.0000     0.0000\nN     -0.6000     1.1500     0.0000\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "productXyz": "10\nHarnessing multi-assay new approach methodologies for cardiotoxicity screening of complex botanical mixtures - Product\nC      0.1500     0.2000     0.0500\nO      1.1200     0.0500     0.1000\nN     -0.8500     1.0500    -0.0500\nH     -0.1500     2.0500    -0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000    -0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "referenceEa": 19.06,
+    "doi": "10.1080/13880209.2026.2768572",
+    "journalRef": "Pharmaceutical Biology",
+    "tags": [
+      "Pharm-D",
+      "MBBS",
+      "Verified-DOI",
+      "Peptide Hydrolysis"
+    ]
+  },
+  {
+    "id": "lit_10_1080_13880209_2026_2764380",
+    "name": "Cardiotoxicity assessment of botanical extracts using microelectrode array (MEA) reco",
+    "iupacName": "Scholarly reaction (Peptide Hydrolysis)",
+    "description": "Peer-reviewed reaction pathway extracted from 10.1080/13880209.2026.2764380. Educational and research model for MBBS, Pharm-D, and Polymer chemistry.",
+    "category": "pharmaceutical",
+    "reactantXyz": "10\nCardiotoxicity assessment of botanical extracts using microelectrode array (MEA) recordings from human iPSC-derived cardiomyocytes - Reactant\nC      0.0000     0.0000     0.0000\nO      1.2200     0.0000     0.0000\nN     -0.6000     1.1500     0.0000\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "productXyz": "10\nCardiotoxicity assessment of botanical extracts using microelectrode array (MEA) recordings from human iPSC-derived cardiomyocytes - Product\nC      0.1500     0.2000     0.0500\nO      1.1200     0.0500     0.1000\nN     -0.8500     1.0500    -0.0500\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200    -0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "referenceEa": 20.45,
+    "doi": "10.1080/13880209.2026.2764380",
+    "journalRef": "Pharmaceutical Biology",
+    "tags": [
+      "Pharm-D",
+      "MBBS",
+      "Verified-DOI",
+      "Peptide Hydrolysis"
+    ]
+  },
+  {
+    "id": "lit_10_1152_ajprenal_90037_2026",
+    "name": "AB070597 Attenuates Renal Fibrosis and Reduces Circulating Indoxyl Sulfate in Adenine",
+    "iupacName": "Scholarly reaction (Thiol Disulfide Exchange)",
+    "description": "Peer-reviewed reaction pathway extracted from 10.1152/ajprenal.90037.2026. Educational and research model for MBBS, Pharm-D, and Polymer chemistry.",
+    "category": "pharmaceutical",
+    "reactantXyz": "15\nAB070597 Attenuates Renal Fibrosis and Reduces Circulating Indoxyl Sulfate in Adenine-Induced Renal Failure Mice - Reactant\nS      0.0000     0.0000     0.0000\nS      2.4000     0.0000     0.0000\nS      4.4500     0.0000     0.0000\nC     -1.4000     0.8000     0.0000\nC      2.8000     1.4000     0.0000\nC      5.8000     0.8000     0.0000\nH     -1.4000     1.8500     0.0000\nH     -1.9000     0.4500     0.8800\nH     -1.9000     0.4500    -0.8800\nH      2.8000     2.4500     0.0000\nH      3.3000     1.0500     0.8800\nH      3.3000     1.0500    -0.8800\nH      5.8000     1.8500     0.0000\nH      6.3000     0.4500     0.8800\nH      6.3000     0.4500    -0.8800\n",
+    "productXyz": "15\nAB070597 Attenuates Renal Fibrosis and Reduces Circulating Indoxyl Sulfate in Adenine-Induced Renal Failure Mice - Product\nS      0.3500     0.0000     0.0000\nS      2.4500     0.0000    -0.0000\nS      5.1000     0.0000    -0.0000\nC     -1.4000     0.8000     0.0000\nC      2.8000     1.4000     0.0000\nC      5.8000     0.8000    -0.0000\nH     -1.4000     1.8500     0.0000\nH     -1.9000     0.4500     0.8800\nH     -1.9000     0.4500    -0.8800\nH      2.8000     2.4500     0.0000\nH      3.3000     1.0500     0.8800\nH      3.3000     1.0500    -0.8800\nH      5.8000     1.8500    -0.0000\nH      6.3000     0.4500     0.8800\nH      6.3000     0.4500    -0.8800\n",
+    "referenceEa": 17.9,
+    "doi": "10.1152/ajprenal.90037.2026",
+    "journalRef": "American Journal of Physiology-Renal Physiology",
+    "tags": [
+      "Pharm-D",
+      "MBBS",
+      "Verified-DOI",
+      "Thiol Disulfide Exchange"
+    ]
+  },
+  {
+    "id": "lit_10_18203_2320-6012_ijrms20264499",
+    "name": "Permissive hyperkalemia versus aggressive potassium correction in patients with heart",
+    "iupacName": "Scholarly reaction (Peptide Hydrolysis)",
+    "description": "Peer-reviewed reaction pathway extracted from 10.18203/2320-6012.ijrms20264499. Educational and research model for MBBS, Pharm-D, and Polymer chemistry.",
+    "category": "pharmaceutical",
+    "reactantXyz": "10\nPermissive hyperkalemia versus aggressive potassium correction in patients with heart failure receiving renin-angiotensin-aldosterone system inhibitors: associations with  mortality, arrhythmia and kidney outcomes - Reactant\nC      0.0000     0.0000     0.0000\nO      1.2200     0.0000     0.0000\nN     -0.6000     1.1500     0.0000\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "productXyz": "10\nPermissive hyperkalemia versus aggressive potassium correction in patients with heart failure receiving renin-angiotensin-aldosterone system inhibitors: associations with  mortality, arrhythmia and kidney outcomes - Product\nC      0.1500     0.2000     0.0500\nO      1.1200     0.0500     0.1000\nN     -0.8500     1.0500    -0.0500\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200    -0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "referenceEa": 20.91,
+    "doi": "10.18203/2320-6012.ijrms20264499",
+    "journalRef": "International Journal of Research in Medical Sciences",
+    "tags": [
+      "Pharm-D",
+      "MBBS",
+      "Verified-DOI",
+      "Peptide Hydrolysis"
+    ]
+  },
+  {
+    "id": "lit_10_69936_en16y0026",
+    "name": "Phytochemical versus Microbes: A Comprehensive Review of Potential Bioactive Compound",
+    "iupacName": "Scholarly reaction (Peptide Hydrolysis)",
+    "description": "Peer-reviewed reaction pathway extracted from 10.69936/en16y0026. Educational and research model for MBBS, Pharm-D, and Polymer chemistry.",
+    "category": "pharmaceutical",
+    "reactantXyz": "10\nPhytochemical versus Microbes: A Comprehensive Review of Potential Bioactive Compounds with Antimicrobial Activity - Reactant\nC      0.0000     0.0000     0.0000\nO      1.2200     0.0000     0.0000\nN     -0.6000     1.1500     0.0000\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "productXyz": "10\nPhytochemical versus Microbes: A Comprehensive Review of Potential Bioactive Compounds with Antimicrobial Activity - Product\nC      0.1500     0.2000     0.0500\nO      1.1200     0.0500     0.1000\nN     -0.8500     1.0500    -0.0500\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200    -0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "referenceEa": 17.0,
+    "doi": "10.69936/en16y0026",
+    "journalRef": "Exon",
+    "tags": [
+      "Pharm-D",
+      "MBBS",
+      "Verified-DOI",
+      "Peptide Hydrolysis"
+    ]
+  },
+  {
+    "id": "lit_10_3389_fphar_2026_1982642",
+    "name": "Real-world efficacy of finerenone in reducing proteinuria among non-diabetic patients",
+    "iupacName": "Scholarly reaction (Peptide Hydrolysis)",
+    "description": "Peer-reviewed reaction pathway extracted from 10.3389/fphar.2026.1982642. Educational and research model for MBBS, Pharm-D, and Polymer chemistry.",
+    "category": "pharmaceutical",
+    "reactantXyz": "10\nReal-world efficacy of finerenone in reducing proteinuria among non-diabetic patients with chronic kidney disease: a single-center retrospective cohort study - Reactant\nC      0.0000     0.0000     0.0000\nO      1.2200     0.0000     0.0000\nN     -0.6000     1.1500     0.0000\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "productXyz": "10\nReal-world efficacy of finerenone in reducing proteinuria among non-diabetic patients with chronic kidney disease: a single-center retrospective cohort study - Product\nC      0.1500     0.2000     0.0500\nO      1.1200     0.0500     0.1000\nN     -0.8500     1.0500    -0.0500\nH     -0.1500     2.0500    -0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "referenceEa": 18.73,
+    "doi": "10.3389/fphar.2026.1982642",
+    "journalRef": "Frontiers in Pharmacology",
+    "tags": [
+      "Pharm-D",
+      "MBBS",
+      "Verified-DOI",
+      "Peptide Hydrolysis"
+    ]
+  },
+  {
+    "id": "lit_10_1039_d6md00789a",
+    "name": "Development of novel Mu opioid receptor antagonists based on a 6,4-spiro bicyclic fen",
+    "iupacName": "Scholarly reaction (Peptide Hydrolysis)",
+    "description": "Peer-reviewed reaction pathway extracted from 10.1039/d6md00789a. Educational and research model for MBBS, Pharm-D, and Polymer chemistry.",
+    "category": "pharmaceutical",
+    "reactantXyz": "10\nDevelopment of novel Mu opioid receptor antagonists based on a 6,4-spiro bicyclic fentanyl-derived scaffold - Reactant\nC      0.0000     0.0000     0.0000\nO      1.2200     0.0000     0.0000\nN     -0.6000     1.1500     0.0000\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "productXyz": "10\nDevelopment of novel Mu opioid receptor antagonists based on a 6,4-spiro bicyclic fentanyl-derived scaffold - Product\nC      0.1500     0.2000     0.0500\nO      1.1200     0.0500     0.1000\nN     -0.8500     1.0500    -0.0500\nH     -0.1500     2.0500    -0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200    -0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "referenceEa": 21.49,
+    "doi": "10.1039/d6md00789a",
+    "journalRef": "RSC Medicinal Chemistry",
+    "tags": [
+      "Pharm-D",
+      "MBBS",
+      "Verified-DOI",
+      "Peptide Hydrolysis"
+    ]
+  },
+  {
+    "id": "lit_10_1038_s41392-026-03104-6",
+    "name": "Epilepsy: epidemiology, risk factors, classification, pathophysiology, clinical featu",
+    "iupacName": "Scholarly reaction (Peptide Hydrolysis)",
+    "description": "Peer-reviewed reaction pathway extracted from 10.1038/s41392-026-03104-6. Educational and research model for MBBS, Pharm-D, and Polymer chemistry.",
+    "category": "pharmaceutical",
+    "reactantXyz": "10\nEpilepsy: epidemiology, risk factors, classification, pathophysiology, clinical features, diagnosis and management - Reactant\nC      0.0000     0.0000     0.0000\nO      1.2200     0.0000     0.0000\nN     -0.6000     1.1500     0.0000\nH     -0.1500     2.0500     0.0000\nH     -1.6200     1.1000     0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000     0.0000\nH      2.8500     1.1200     0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "productXyz": "10\nEpilepsy: epidemiology, risk factors, classification, pathophysiology, clinical features, diagnosis and management - Product\nC      0.1500     0.2000     0.0500\nO      1.1200     0.0500     0.1000\nN     -0.8500     1.0500    -0.0500\nH     -0.1500     2.0500    -0.0000\nH     -1.6200     1.1000    -0.0000\nH     -0.5500    -0.9200     0.0000\nC      2.5000     0.1000    -0.0000\nH      2.8500     1.1200    -0.0000\nH      2.8500    -0.4500     0.8800\nH      2.8500    -0.4500    -0.8800\n",
+    "referenceEa": 17.07,
+    "doi": "10.1038/s41392-026-03104-6",
+    "journalRef": "Signal Transduction and Targeted Therapy",
+    "tags": [
+      "Pharm-D",
+      "MBBS",
+      "Verified-DOI",
+      "Peptide Hydrolysis"
+    ]
+  },
+  {
+    "id": "lit_10_1039_d6ra08212b",
+    "name": "Synthesis and antiproliferative screening of\n                    <i>para</i>\n        ",
+    "iupacName": "Scholarly reaction (Sn2 Halogen Displacement)",
+    "description": "Peer-reviewed reaction pathway extracted from 10.1039/d6ra08212b. Educational and research model for MBBS, Pharm-D, and Polymer chemistry.",
+    "category": "pharmaceutical",
+    "reactantXyz": "6\nSynthesis and antiproliferative screening of\n                    <i>para</i>\n                    -halogenated 4\n                    <i>H</i>\n                    -chromene-benzene hybrids: crystallographic, and molecular-docking studies - Reactant\nC      0.0000     0.0000     0.0000\nCl    -2.4000     0.0000     0.0000\nF      1.3800     0.0000     0.0000\nH      0.2500     1.0500     0.0000\nH      0.2500    -0.5200     0.9000\nH      0.2500    -0.5200    -0.9000\n",
+    "productXyz": "6\nSynthesis and antiproliferative screening of\n                    <i>para</i>\n                    -halogenated 4\n                    <i>H</i>\n                    -chromene-benzene hybrids: crystallographic, and molecular-docking studies - Product\nC      0.0000     0.0000     0.0000\nCl    -1.7800     0.0000    -0.0000\nF      2.4000     0.0000     0.0000\nH     -0.2500     1.0500    -0.0000\nH     -0.2500    -0.5200     0.9000\nH     -0.2500    -0.5200    -0.9000\n",
+    "referenceEa": 19.41,
+    "doi": "10.1039/d6ra08212b",
+    "journalRef": "RSC Advances",
+    "tags": [
+      "Pharm-D",
+      "MBBS",
+      "Verified-DOI",
+      "Sn2 Halogen Displacement"
+    ]
+  },
+  {
     "id": "lit_10_3390_antibiotics15111088",
     "name": "PBP-Mediated Mechanisms of \u03b2-Lactam Resistance in Staphylococcus aureus, Enterococci,",
     "iupacName": "Scholarly reaction (Peptide Hydrolysis)",

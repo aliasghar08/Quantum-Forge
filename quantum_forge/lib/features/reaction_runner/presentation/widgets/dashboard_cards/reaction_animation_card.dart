@@ -640,17 +640,23 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
 
             // ── Animation or Locked Placeholder ───────────────────
             if (widget.isUserSignedIn)
-              ReactionAnimationWidget(
-                trajectoryFrames: trajectoryFrames,
-                energyProfile: energyProfile.isEmpty ? null : energyProfile,
-                energyProfileEv: widget.status.energyProfileEv,
-                maxEnergyIndex: maxEnergyIndex,
-                frameRateOverride: _targetFps,
-                initialPlaybackSpeed: _targetSpeed,
-                dwellAtEndpoints: true,
-                dynamicBonding: !isMobile,
-                showBondNumbers: false,
-                autoRotate: true,
+              SizedBox(
+                height: 460,
+                width: double.infinity,
+                child: ClipRect(
+                  child: ReactionAnimationWidget(
+                    trajectoryFrames: trajectoryFrames,
+                    energyProfile: energyProfile.isEmpty ? null : energyProfile,
+                    energyProfileEv: widget.status.energyProfileEv,
+                    maxEnergyIndex: maxEnergyIndex,
+                    frameRateOverride: _targetFps,
+                    initialPlaybackSpeed: _targetSpeed,
+                    dwellAtEndpoints: true,
+                    dynamicBonding: !isMobile,
+                    showBondNumbers: false,
+                    autoRotate: true,
+                  ),
+                ),
               )
             else
               Padding(
