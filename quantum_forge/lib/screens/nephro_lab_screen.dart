@@ -65,7 +65,7 @@ class _NephroLabScreenState extends State<NephroLabScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
+    final size = MediaQuery.of(context).size;
     final isDesktop = kIsWeb || size.width >= 960;
     final v = _patientState.nephroVitals;
 

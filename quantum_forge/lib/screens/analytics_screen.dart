@@ -8,7 +8,9 @@ import 'package:quantum_forge/state/reaction_provider.dart';
 import 'package:quantum_forge/state/settings_provider.dart';
 import 'package:quantum_forge/core/algorithms/solvent_properties.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/kinetic_chart_widget.dart';
-import 'package:quantum_forge/core/simulations/reaction_md_simulation_view.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_animation_card.dart';
+import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
+import 'package:quantum_forge/features/reaction_library/data/reaction_preview_trajectory_generator.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -119,6 +121,31 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
     }
   }
 
+  ReactionStatusResponse _resolveEffectiveStatus(ReactionStatusResponse? reactionStatus) {
+    if (reactionStatus != null &&
+        reactionStatus.trajectoryFrames != null &&
+        reactionStatus.trajectoryFrames!.isNotEmpty) {
+      return reactionStatus;
+    }
+
+    final defaultTemplate = kReactionTemplates.first;
+    final fallbackFrames = ReactionPreviewTrajectoryGenerator.generateTrajectory(
+      defaultTemplate,
+      frameCount: 61,
+    );
+
+    return ReactionStatusResponse(
+      reactionId: 'preview-analytics-60',
+      state: ReactionState.completed,
+      message: 'Interactive 60 FPS trajectory simulation synced with analytics profile.',
+      reactionName: defaultTemplate.name,
+      progress: 1.0,
+      energyProfile: _cachedScaledProfile.isNotEmpty ? _cachedScaledProfile : _mockFrames,
+      trajectoryFrames: fallbackFrames,
+      maxEnergyIndex: fallbackFrames.length ~/ 2,
+      createdAt: DateTime.now(),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -169,8 +196,8 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                       const SizedBox(height: 24),
                       
                       // 3D MD Simulation & Reaction Trajectory (Shared with Main Workbench)
-                      ReactionMdSimulationView(
-                        energyProfile: _cachedScaledProfile,
+                      ReactionAnimationCard(
+                        status: _resolveEffectiveStatus(reactionStatus),
                         isUserSignedIn: _isUserSignedIn,
                         onSignInSuccess: () {
                           if (mounted) setState(() {});

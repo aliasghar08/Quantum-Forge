@@ -450,7 +450,6 @@
 
     animate() {
       this.animationId = requestAnimationFrame(() => this.animate());
-      if (typeof document !== 'undefined' && document.hidden) return;
 
       // 1. Dynamic Tidal Breathing Cycle
       const rr = this.vitals.setRespRate || 14;

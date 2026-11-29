@@ -56,10 +56,10 @@
   <title>Quantum Forge — Reaction Dynamics Workstation</title>
   <link rel="manifest" href="manifest.json">
 
-  <!-- Material Icons Font Preconnect & Non-Blocking Fallback -->
+  <!-- Material Icons Font Preconnect & Fallback -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined|Material+Icons+Round">
 
   <!-- AdSense omitted on /app/ to prevent Auto Ads over 3D WebGL canvases -->
 
@@ -92,72 +92,18 @@
   -->
   <script src="ngl/ngl.js"></script>
   <script src="ngl/quantum_forge_ngl.js"></script>
-
-  <!--
-    On-Demand Three.js & Secondary 3D Organ Engine Dynamic Script Loader.
-    Prevents 1.5MB+ of 3D engine scripts from blocking initial cold-start.
-    Loaded asynchronously on demand when secondary 3D clinical labs are opened.
-  -->
-  <script>
-    window.qfLoadedScripts = window.qfLoadedScripts || {};
-    window.qfLoadScript = function(src) {
-      if (window.qfLoadedScripts[src]) return window.qfLoadedScripts[src];
-      window.qfLoadedScripts[src] = new Promise(function(resolve, reject) {
-        var existing = document.querySelector('script[src="' + src + '"]');
-        if (existing) {
-          resolve();
-          return;
-        }
-        var s = document.createElement('script');
-        s.src = src;
-        s.async = true;
-        s.onload = function() { resolve(); };
-        s.onerror = function(err) {
-          delete window.qfLoadedScripts[src];
-          reject(err);
-        };
-        document.head.appendChild(s);
-      });
-      return window.qfLoadedScripts[src];
-    };
-
-    window.qfLoadThreeBase = function() {
-      return window.qfLoadScript('cardiac/three.min.js').then(function() {
-        return window.qfLoadScript('cardiac/OrbitControls.js');
-      });
-    };
-
-    window.qfLoadCardiacScripts = function() {
-      return window.qfLoadThreeBase().then(function() {
-        return window.qfLoadScript('cardiac/cardiocath_three_engine.js?v=2.6.0');
-      });
-    };
-
-    window.qfLoadNeuroScripts = function() {
-      return window.qfLoadThreeBase().then(function() {
-        return window.qfLoadScript('neuro/neurolab_three_engine.js?v=1.0.0');
-      });
-    };
-
-    window.qfLoadNephroScripts = function() {
-      return window.qfLoadThreeBase().then(function() {
-        return window.qfLoadScript('nephro/nephrolab_three_engine.js?v=2.1.0');
-      });
-    };
-
-    window.qfLoadPulmoScripts = function() {
-      return window.qfLoadThreeBase().then(function() {
-        return window.qfLoadScript('pulmo/pulmovent_three_engine.js?v=1.0.0');
-      });
-    };
-
-    window.qfLoadDentalScripts = function() {
-      return window.qfLoadThreeBase().then(function() {
-        return window.qfLoadScript('dental/dentolab_three_engine.js?v=1.0.0');
-      });
-    };
-  </script>
-
+  <!-- CardioCath 3D Three.js WebGL & Fluoroscopy Engine -->
+  <script src="cardiac/three.min.js"></script>
+  <script src="cardiac/OrbitControls.js"></script>
+  <script src="cardiac/cardiocath_three_engine.js?v=2.6.0"></script>
+  <!-- NeuroLab 3D Brain, Circle of Willis & Spinal Cord Three.js WebGL Engine -->
+  <script src="neuro/neurolab_three_engine.js?v=1.0.0"></script>
+  <!-- NephroLab 3D Glomerulus, Nephron & Juxtaglomerular Three.js WebGL Engine -->
+  <script src="nephro/nephrolab_three_engine.js?v=2.1.0"></script>
+  <!-- PulmoVent 3D Mechanical Ventilation, Acinus & ECMO Three.js WebGL Engine -->
+  <script src="pulmo/pulmovent_three_engine.js?v=1.0.0"></script>
+  <!-- DentoLab 3D Dental, Endodontic & Maxillofacial Three.js WebGL Engine -->
+  <script src="dental/dentolab_three_engine.js?v=1.0.0"></script>
   <!-- Passkey & WebAuthn Interop for Apple Keychain, Windows Hello, and Google Password Manager -->
   <script src="passkey_interop.js"></script>
 

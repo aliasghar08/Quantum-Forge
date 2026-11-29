@@ -51,9 +51,8 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
 
   Widget _buildCanvasSlotUnbounded(BoxConstraints constraints) {
     // Unbounded (e.g. Dashboard): dynamically give the canvas a reasonable height.
-    final screenSize = MediaQuery.sizeOf(context);
-    final screenH = screenSize.height;
-    final screenW = screenSize.width;
+    final screenH = MediaQuery.of(context).size.height;
+    final screenW = MediaQuery.of(context).size.width;
     final rawH = (!kIsWeb && screenW < 600) ? screenH * 0.40 : screenH * 0.75;
     final height = rawH.clamp(220.0, 300.0);
     return SizedBox(
@@ -306,7 +305,7 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  (!kIsWeb && MediaQuery.sizeOf(context).width < 500)
+                  (!kIsWeb && MediaQuery.of(context).size.width < 500)
                       ? '© Dart Nexus Lab'
                       : 'Quantum Forge — A Product of Dart Nexus Lab · eliasgharinnocent@yahoo.com',
                   style: const TextStyle(
@@ -325,7 +324,7 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
             top: 10,
             right: 10,
             bottom: 10,
-            width: (!kIsWeb && MediaQuery.sizeOf(context).width < 640) ? 200 : 240,
+            width: (!kIsWeb && MediaQuery.of(context).size.width < 640) ? 200 : 240,
             child: Material(
               type: MaterialType.transparency,
               child: _ViewerSettingsPanel(
@@ -357,6 +356,11 @@ class _Molecule2dFallbackPainter extends CustomPainter {
     if (atoms.isEmpty) return;
     final center = Offset(size.width / 2, size.height / 2);
     final paint = Paint()..isAntiAlias = true;
+    final bondPaint = Paint()
+      ..color = Colors.white24
+      ..strokeWidth = 2.0
+      ..strokeCap = StrokeCap.round;
+
     // 1. Center of mass (r_center)
     double avgX = 0, avgY = 0, avgZ = 0;
     for (final a in atoms) {
@@ -382,6 +386,7 @@ class _Molecule2dFallbackPainter extends CustomPainter {
     // 3. Dynamic bounding-sphere scaling: usableHalfExtent / maxRadius with 22% outer margin (0.78 inner)
     final usableHalfExtent = (size.shortestSide * 0.5) * 0.78;
     final scale = (usableHalfExtent / maxRadius).clamp(4.0, 120.0);
+    final atomRadius = (scale * 0.22).clamp(3.5, 8.0);
 
     Offset toScreen(Atom a) {
       return Offset(
@@ -390,12 +395,27 @@ class _Molecule2dFallbackPainter extends CustomPainter {
       );
     }
 
-    // Atomic Reaction Viewer mode: render purely CPK atomic spheres without bonds
+    for (int i = 0; i < atoms.length; i++) {
+      for (int j = i + 1; j < atoms.length; j++) {
+        final a = atoms[i];
+        final b = atoms[j];
+        final dx = a.x - b.x;
+        final dy = a.y - b.y;
+        final dz = a.z - b.z;
+        final dist = math.sqrt(dx * dx + dy * dy + dz * dz);
+        final idealDist = a.covalentRadius + b.covalentRadius;
+        if (dist <= idealDist * 1.35 || dist < 1.9) {
+          final p1 = toScreen(a);
+          final p2 = toScreen(b);
+          canvas.drawLine(p1, p2, bondPaint);
+        }
+      }
+    }
+
     for (final atom in atoms) {
       final pos = toScreen(atom);
       paint.color = _colorForElement(atom.symbol);
-      final sphereRadius = (atom.radius * scale * 0.48).clamp(4.0, 18.0);
-      canvas.drawCircle(pos, sphereRadius, paint);
+      canvas.drawCircle(pos, atomRadius, paint);
     }
   }
 

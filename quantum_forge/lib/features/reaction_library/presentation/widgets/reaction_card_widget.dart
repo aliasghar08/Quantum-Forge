@@ -3,7 +3,6 @@
 // Overflow-safe: no Expanded inside unbounded Column. All text is clamped.
 // ============================================================================
 
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:quantum_forge/screens/auth_screen.dart';
@@ -72,34 +71,10 @@ class ReactionCardWidget extends StatefulWidget {
 
 class _ReactionCardWidgetState extends State<ReactionCardWidget> {
   bool _isHovered = false;
-  Timer? _hoverTimer;
-
-  @override
-  void dispose() {
-    _hoverTimer?.cancel();
-    super.dispose();
-  }
 
   void _prefetchGeometry() {
     if (widget.template.reactantXyz.isEmpty) {
       FirestoreLibraryRepository().fetchReactionGeometry(widget.template.id);
-    }
-  }
-
-  void _onHoverEnter() {
-    setState(() => _isHovered = true);
-    _hoverTimer?.cancel();
-    _hoverTimer = Timer(const Duration(milliseconds: 120), () {
-      if (mounted && _isHovered) {
-        _prefetchGeometry();
-      }
-    });
-  }
-
-  void _onHoverExit() {
-    _hoverTimer?.cancel();
-    if (_isHovered) {
-      setState(() => _isHovered = false);
     }
   }
 
@@ -111,8 +86,11 @@ class _ReactionCardWidgetState extends State<ReactionCardWidget> {
     final isMobile = MediaQuery.sizeOf(context).width < 600;
 
     return MouseRegion(
-      onEnter: (_) => _onHoverEnter(),
-      onExit: (_) => _onHoverExit(),
+      onEnter: (_) {
+        _prefetchGeometry();
+        setState(() => _isHovered = true);
+      },
+      onExit: (_) => setState(() => _isHovered = false),
       cursor: SystemMouseCursors.click,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 250),
@@ -139,10 +117,7 @@ class _ReactionCardWidgetState extends State<ReactionCardWidget> {
             color: Colors.transparent,
             child: InkWell(
               borderRadius: BorderRadius.circular(16),
-              onTapDown: (_) {
-                _hoverTimer?.cancel();
-                _prefetchGeometry();
-              },
+              onTapDown: (_) => _prefetchGeometry(),
               onTap: () {
                 if (widget.onTap != null) {
                   widget.onTap!();

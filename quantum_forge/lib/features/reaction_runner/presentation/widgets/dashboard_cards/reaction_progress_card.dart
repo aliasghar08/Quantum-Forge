@@ -63,12 +63,12 @@ class _ReactionProgressCardState extends State<ReactionProgressCard>
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             // Animated Icon
-            FadeTransition(
-              opacity: _pulseAnimation,
-              child: AnimatedBuilder(
-                animation: _pulseAnimation,
-                builder: (context, child) {
-                  return Container(
+            AnimatedBuilder(
+              animation: _pulseAnimation,
+              builder: (context, child) {
+                return Opacity(
+                  opacity: _pulseAnimation.value,
+                  child: Container(
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
@@ -88,9 +88,9 @@ class _ReactionProgressCardState extends State<ReactionProgressCard>
                       size: 64,
                       color: activeColor,
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
             const SizedBox(height: 32),
 

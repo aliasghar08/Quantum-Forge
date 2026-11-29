@@ -79,33 +79,24 @@ class _LibraryGridState extends State<LibraryGrid>
   }
 
   Widget _buildCard(ReactionTemplate item, int globalIndex) {
-    if (globalIndex >= _maxAnimated) {
-      return RepaintBoundary(
-        child: ReactionCardWidget(
-          key: ValueKey(item.id),
-          template: item,
-          onLoad: () => widget.onTemplateSelected(item),
-        ),
-      );
-    }
     final entrance = _entranceFor(globalIndex);
-    return FadeTransition(
-      opacity: entrance,
-      child: AnimatedBuilder(
-        animation: entrance,
-        builder: (context, child) => Transform.translate(
+    return AnimatedBuilder(
+      animation: entrance,
+      builder: (context, child) => Opacity(
+        opacity: entrance.value.clamp(0.0, 1.0),
+        child: Transform.translate(
           offset: Offset(0, 20 * (1 - entrance.value)),
           child: Transform.scale(
             scale: 0.94 + 0.06 * entrance.value,
             child: child,
           ),
         ),
-        child: RepaintBoundary(
-          child: ReactionCardWidget(
-            key: ValueKey(item.id),
-            template: item,
-            onLoad: () => widget.onTemplateSelected(item),
-          ),
+      ),
+      child: RepaintBoundary(
+        child: ReactionCardWidget(
+          key: ValueKey(item.id),
+          template: item,
+          onLoad: () => widget.onTemplateSelected(item),
         ),
       ),
     );

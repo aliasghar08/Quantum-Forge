@@ -2267,7 +2267,6 @@
       const render = () => {
         if (this.isDisposed) return;
         requestAnimationFrame(render);
-        if (typeof document !== 'undefined' && document.hidden) return;
 
         if (this.controls) {
           this.controls.update();
@@ -3278,7 +3277,6 @@
       const render = () => {
         if (this.isDisposed) return;
         requestAnimationFrame(render);
-        if (typeof document !== 'undefined' && document.hidden) return;
 
         const now = performance.now();
         const delta = now - lastFrameTime;

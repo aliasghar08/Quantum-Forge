@@ -52,7 +52,7 @@ import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dash
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/glass_card.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_status_card.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_error_card.dart';
-import 'package:quantum_forge/core/simulations/reaction_md_simulation_view.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_animation_card.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/dft_workflow_card.dart';
 import 'package:quantum_forge/screens/method_validation_screen.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_progress_card.dart';
@@ -792,7 +792,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: ListenableBuilder(
         listenable: _viewModel,
         builder: (context, _) {
-        final isMobile = !kIsWeb && MediaQuery.sizeOf(context).width < 650;
+        final isMobile = !kIsWeb && MediaQuery.of(context).size.width < 650;
         return Scaffold(
           backgroundColor: palette.scaffold,
           drawer: ProfessionalDrawer(
@@ -943,7 +943,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // Bottom navigation for mobile (< 600px)
           bottomNavigationBar: LayoutBuilder(
             builder: (context, constraints) {
-              if (kIsWeb || MediaQuery.sizeOf(context).width >= 600) return const SizedBox.shrink();
+              if (kIsWeb || MediaQuery.of(context).size.width >= 600) return const SizedBox.shrink();
               return Container(
                 decoration: BoxDecoration(
                   color: palette.drawer,
@@ -1931,7 +1931,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _buildHeaderTitle(QuantumTheme palette) {
     final hasTemplate = _viewModel.activeTemplate != null;
-    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    final isSmall = MediaQuery.of(context).size.width < 360;
     return Container(
       padding: EdgeInsets.symmetric(horizontal: isSmall ? 10 : 16, vertical: 12),
       decoration: BoxDecoration(
@@ -2201,7 +2201,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final isRunning = isLoading ||
         status.state == ReactionState.optimizing ||
         status.state == ReactionState.pending;
-    final isSmall = MediaQuery.sizeOf(context).width < 360;
+    final isSmall = MediaQuery.of(context).size.width < 360;
     return Tooltip(
       message: _isUserSignedIn
           ? 'Launch transition state search simulation'
@@ -3896,8 +3896,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
               const SizedBox(height: 16),
             ],
 
-            // Reaction animation view (standardized single MD simulation class)
-            ReactionMdSimulationView(
+            // Reaction animation card (extracted widget)
+            ReactionAnimationCard(
               status: status,
               isUserSignedIn: _isUserSignedIn,
               onSignInRequested: () => _redirectToAuth(

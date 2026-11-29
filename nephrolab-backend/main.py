@@ -10,7 +10,6 @@ SaMD 7-Pillar Compliant — Educational & Scientific In-Silico Simulation Only.
 from typing import Optional, List
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.middleware.gzip import GZipMiddleware
 from pydantic import BaseModel, Field
 
 import renal_solver
@@ -21,7 +20,6 @@ app = FastAPI(
     description="Dedicated microservice for renal hemodynamics, CRT telemetry, and dialysis kinetics.",
 )
 
-app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],

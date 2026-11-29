@@ -50,8 +50,8 @@ rules_version = '2';
 // Description: Curated pharmacological and clinical medication pathways with SaMD safety bounds.
 // Fields:
 //   - name: string (required, 1-200 chars) - Medication title
-//   - reactant_xyz or reactantXyz: string (optional, 1-500,000 chars) - Reactant Cartesian coordinates
-//   - product_xyz or productXyz: string (optional, 1-500,000 chars) - Product Cartesian coordinates
+//   - reactant_xyz or reactantXyz: string (required, 1-500,000 chars) - Reactant Cartesian coordinates
+//   - product_xyz or productXyz: string (required, 1-500,000 chars) - Product Cartesian coordinates
 //   - ts_xyz or tsXyz: string (optional, max 500,000 chars) - Transition state Cartesian coordinates
 //   - pharmacology_profile: map (optional) - ADME/PK/PD and receptor binding profile
 //   - verifiedSources: list of strings (optional, max 100 items) - Peer-reviewed citation links
@@ -60,21 +60,6 @@ rules_version = '2';
 //   - is_mbbs, is_pharm_d, is_dvm: bool (optional) - Clinical curriculum flags
 //   - citation_count, reference_ea, referenceEa: number (optional) - Numerical metrics
 //   - category, description, doi, journal_ref, journalRef, slug, id: string (optional) - Metadata strings
-//
-// Collection: library_xyz/{docId}
-// Document ID: Matches templateId or medicationId
-// Description: Companion collection for vertically partitioned 3D coordinates.
-// Fields:
-//   - id: string (optional, max 100 chars)
-//   - reactant_xyz, reactantXyz, ts_xyz, tsXyz, product_xyz, productXyz, catalyst_xyz, catalystXyz: string (optional, max 500,000 chars)
-//   - created_at, updated_at: timestamp (optional)
-//
-// Collection: _metadata/{docId}
-// Document ID: Metadata document identifier (e.g. 'library_stats')
-// Description: Materialized aggregate rollups and counter metrics.
-// Fields:
-//   - total_reactions, total_medications, combined_total, by_category, by_curriculum, updated_at
-//
 
 //
 // Collection: shared_reactions/{shareId}
@@ -164,7 +149,7 @@ service cloud.firestore {
 
     // Validates reaction library template structure, constraints, and bounds
     function isValidTemplate(data) {
-      return data.keys().hasAll(['name']) &&
+      return data.keys().hasAll(['name', 'reactantXyz', 'productXyz']) &&
         data.keys().hasOnly([
           'name', 'reactantXyz', 'productXyz', 'iupacName', 'description',
           'category', 'referenceEa', 'reference_ea', 'doi', 'journalRef',
@@ -178,8 +163,8 @@ service cloud.firestore {
           'is_pharm_d', 'is_dvm', 'verifiedSources'
         ]) &&
         data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
-        (!('reactantXyz' in data) || (data.reactantXyz is string && data.reactantXyz.size() <= 500000)) &&
-        (!('productXyz' in data) || (data.productXyz is string && data.productXyz.size() <= 500000)) &&
+        data.reactantXyz is string && data.reactantXyz.size() > 0 && data.reactantXyz.size() <= 500000 &&
+        data.productXyz is string && data.productXyz.size() > 0 && data.productXyz.size() <= 500000 &&
         (!('slug' in data) || (data.slug is string && data.slug.size() <= 200)) &&
         (!('pharmacology_profile' in data) || data.pharmacology_profile is map) &&
         (!('iupacName' in data) || (data.iupacName is string && data.iupacName.size() <= 500)) &&
@@ -229,6 +214,10 @@ service cloud.firestore {
           'slug', 'search_tokens', 'is_mbbs', 'is_pharm_d', 'is_dvm', 'status'
         ]) &&
         ('name' in data && data.name is string && data.name.size() > 0 && data.name.size() <= 200) &&
+        ((('reactant_xyz' in data) && data.reactant_xyz is string && data.reactant_xyz.size() > 0 && data.reactant_xyz.size() <= 500000) ||
+         (('reactantXyz' in data) && data.reactantXyz is string && data.reactantXyz.size() > 0 && data.reactantXyz.size() <= 500000)) &&
+        ((('product_xyz' in data) && data.product_xyz is string && data.product_xyz.size() > 0 && data.product_xyz.size() <= 500000) ||
+         (('productXyz' in data) && data.productXyz is string && data.productXyz.size() > 0 && data.productXyz.size() <= 500000)) &&
         (!('id' in data) || (data.id is string && data.id.size() <= 100)) &&
         (!('reactant_xyz' in data) || (data.reactant_xyz is string && data.reactant_xyz.size() <= 500000)) &&
         (!('reactantXyz' in data) || (data.reactantXyz is string && data.reactantXyz.size() <= 500000)) &&
@@ -260,26 +249,6 @@ service cloud.firestore {
         (!('is_pharm_d' in data) || data.is_pharm_d is bool) &&
         (!('is_dvm' in data) || data.is_dvm is bool) &&
         (!('status' in data) || data.status is map);
-    }
-
-    // Validates vertically partitioned 3D coordinate documents in library_xyz
-    function isValidLibraryXyz(data) {
-      return data.keys().hasOnly([
-          'id', 'reactant_xyz', 'reactantXyz', 'ts_xyz', 'tsXyz',
-          'product_xyz', 'productXyz', 'catalyst_xyz', 'catalystXyz',
-          'created_at', 'updated_at'
-        ]) &&
-        (!('id' in data) || (data.id is string && data.id.size() <= 100)) &&
-        (!('reactant_xyz' in data) || (data.reactant_xyz is string && data.reactant_xyz.size() <= 500000)) &&
-        (!('reactantXyz' in data) || (data.reactantXyz is string && data.reactantXyz.size() <= 500000)) &&
-        (!('ts_xyz' in data) || (data.ts_xyz is string && data.ts_xyz.size() <= 500000)) &&
-        (!('tsXyz' in data) || (data.tsXyz is string && data.tsXyz.size() <= 500000)) &&
-        (!('product_xyz' in data) || (data.product_xyz is string && data.product_xyz.size() <= 500000)) &&
-        (!('productXyz' in data) || (data.productXyz is string && data.productXyz.size() <= 500000)) &&
-        (!('catalyst_xyz' in data) || (data.catalyst_xyz is string && data.catalyst_xyz.size() <= 500000)) &&
-        (!('catalystXyz' in data) || (data.catalystXyz is string && data.catalystXyz.size() <= 500000)) &&
-        (!('created_at' in data) || data.created_at is timestamp) &&
-        (!('updated_at' in data) || data.updated_at is timestamp);
     }
 
     // ===============================================================
@@ -338,29 +307,6 @@ service cloud.firestore {
                        (!('id' in resource.data) || !('id' in request.resource.data) || request.resource.data.id == resource.data.id) &&
                        (!('created_at' in resource.data) || !('created_at' in request.resource.data) || request.resource.data.created_at == resource.data.created_at);
       allow delete: if isSharedReactionAuthor() || isAdmin();
-    }
-
-    // Companion collection for vertically partitioned 3D coordinates.
-    // Readable by everyone for on-demand lazy coordinate loading.
-    // Creation and update require valid schema and size bounds.
-    // Deletions are restricted strictly to administrators.
-    match /library_xyz/{docId} {
-      allow read: if true;
-      allow create, update: if isValidLibraryXyz(request.resource.data);
-      allow delete: if isAdmin();
-    }
-
-    // Materialized aggregate rollups and counters (e.g. _metadata/library_stats).
-    // Readable by everyone.
-    // Creation and update permitted for atomic aggregations with valid keys, or administrators.
-    // Deletions are restricted strictly to administrators.
-    match /_metadata/{docId} {
-      allow read: if true;
-      allow create, update: if request.resource.data.keys().hasOnly([
-                              'total_reactions', 'total_medications', 'combined_total',
-                              'by_category', 'by_curriculum', 'updated_at'
-                            ]) || isAdmin();
-      allow delete: if isAdmin();
     }
   }
 }

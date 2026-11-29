@@ -23,7 +23,7 @@ class PharmacogenomicsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = ThemeNotifier.paletteOf(context);
-    final isMobile = !kIsWeb && MediaQuery.sizeOf(context).width < 640;
+    final isMobile = !kIsWeb && MediaQuery.of(context).size.width < 640;
 
     return Scaffold(
       backgroundColor: palette.scaffold,

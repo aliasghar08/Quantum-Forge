@@ -794,7 +794,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
           final reaction = _reactions[index];
           final template = _templateFromReaction(reaction);
 
-          final card = RepaintBoundary(
+          return StaggeredAnimationListItem(
+            index: index,
             child: ReactionCardWidget(
               key: ValueKey(reaction.reactionId),
               template: template,
@@ -805,14 +806,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
               onDelete: () => _deleteReaction(reaction.reactionId),
             ),
           );
-
-          if (index < 24) {
-            return StaggeredAnimationListItem(
-              index: index,
-              child: card,
-            );
-          }
-          return card;
         },
       ),
     );

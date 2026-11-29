@@ -188,7 +188,7 @@ class _NeuroLabScreenState extends State<NeuroLabScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isMobile = !kIsWeb && MediaQuery.sizeOf(context).width < 960;
+    final isMobile = !kIsWeb && MediaQuery.of(context).size.width < 960;
     return Scaffold(
       backgroundColor: const Color(0xFF030508),
       body: SafeArea(

@@ -1445,7 +1445,6 @@
 
     animate() {
       this.animationId = requestAnimationFrame(this.animate);
-      if (typeof document !== 'undefined' && document.hidden) return;
 
       // Smooth camera interpolation
       this.currentZoom += (this.targetZoom - this.currentZoom) * 0.1;
@@ -1574,29 +1573,8 @@
 
     dispose() {
       if (this.animationId) cancelAnimationFrame(this.animationId);
-      if (this.scene) {
-        this.scene.traverse((obj) => {
-          if (obj.geometry) {
-            try { obj.geometry.dispose(); } catch (_) {}
-          }
-          if (obj.material) {
-            try {
-              if (Array.isArray(obj.material)) {
-                obj.material.forEach((m) => m.dispose());
-              } else {
-                obj.material.dispose();
-              }
-            } catch (_) {}
-          }
-        });
-      }
-      if (this.renderer) {
-        if (this.renderer.domElement && this.renderer.domElement.parentNode) {
-          this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
-        }
-        try {
-          this.renderer.dispose();
-        } catch (_) {}
+      if (this.renderer && this.renderer.domElement && this.renderer.domElement.parentNode) {
+        this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
       }
       this.scene = null;
       this.camera = null;

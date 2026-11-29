@@ -94,14 +94,13 @@ class ReactionAnimationWidget extends StatefulWidget {
     this.energyProfileEv,
     this.maxEnergyIndex,
     this.frameRateOverride,
-    this.initialPlaybackSpeed = 0.5,
+    this.initialPlaybackSpeed = 1.0,
     this.dwellAtEndpoints = false,
-    this.displayType = AvogadroDisplayType.vanDerWaals,
+    this.displayType = AvogadroDisplayType.ballAndStick,
     this.dynamicBonding = true,
     this.showBondNumbers = false,
     this.autoRotate = true,
     this.compactMode = false,
-    this.autoPlay = true,
     this.pdbUrl,
     this.dcdUrl,
     this.mdFrameCount,
@@ -153,9 +152,6 @@ class ReactionAnimationWidget extends StatefulWidget {
   /// On by default since all intensive MLIP/MD compute is handled by remote
   /// Google Cloud servers, freeing client hardware for smooth 3D presentation.
   final bool autoRotate;
-
-  /// Whether playback starts immediately. Defaults to true.
-  final bool autoPlay;
 
   /// Optional remote PDB topology for MD.
   final String? pdbUrl;
@@ -247,7 +243,7 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
   int _direction = 1;
   int _dwellRemaining = 0;
   AnimationLoopMode _loopMode = AnimationLoopMode.forward;
-  AvogadroDisplayType _displayType = AvogadroDisplayType.vanDerWaals;
+  AvogadroDisplayType _displayType = AvogadroDisplayType.ballAndStick;
 
   /// Element palette. Avogadro's own table is the default; the Jmol/CPK table
   /// NGL calls `'element'` is selectable so the two can be compared side by side
@@ -323,7 +319,6 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
     _dynamicBonding = widget.dynamicBonding;
     _showBondNumbers = widget.showBondNumbers;
     _autoRotate = widget.autoRotate;
-    _playing = widget.autoPlay;
     _playbackSpeed = widget.initialPlaybackSpeed;
     if (widget.frameRateOverride != null) {
       _frameRate = widget.frameRateOverride!.clamp(
@@ -347,21 +342,9 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
     super.didUpdateWidget(old);
     didUpdateCount++;
 
-    if (old.autoPlay != widget.autoPlay) {
-      if (widget.autoPlay && !_playing) {
-        _play();
-      } else if (!widget.autoPlay && _playing) {
-        _pause();
-      }
-    }
-
     if (old.initialPlaybackSpeed != widget.initialPlaybackSpeed) {
       _playbackSpeed = widget.initialPlaybackSpeed;
       if (_playing) _restartTicker();
-    }
-
-    if (old.displayType != widget.displayType) {
-      _setDisplayType(widget.displayType);
     }
 
     // Current behaviour uses identity, which is over-eager: a parent that

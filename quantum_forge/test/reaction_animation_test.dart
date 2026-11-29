@@ -24,6 +24,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/molecular_viewer_widget.dart';
 import 'package:quantum_forge/core/widgets/visualizations/bond_energy_spectrum_widget.dart';
 import 'package:quantum_forge/core/utils/molecular.dart';
 
@@ -169,8 +170,9 @@ void main() {
       expect(spinValue(tester, 'qf-start-spinbox'), 1);
       expect(spinValue(tester, 'qf-end-spinbox'), 3);
 
-      // Atomic Viewer mode: CPK sphere representation indicator
-      expect(find.text('Atomic Viewer'), findsOneWidget);
+      // Ball and Stick is Avogadro's default display type and the only one
+      // enabled out of the box.
+      expect(find.text('Ball and Stick'), findsOneWidget);
 
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
@@ -750,13 +752,72 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('verifies direct ReactionAnimationWidget rendered with zero MolecularViewerWidget instances', (tester) async {
-    await pumpAnimation(tester);
-    await pause(tester);
+  testWidgets('supports trackpad and phone pinch-to-zoom and double-tap reset on MolecularViewerWidget', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 400,
+            height: 400,
+            child: MolecularViewerWidget(
+              currentXyzData: _frame1,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
 
-    expect(find.byType(ReactionAnimationWidget), findsOneWidget);
-    // Verifies clean atomic view has no fallback molecular viewer
-    expect(find.text('Reaction Mechanism'), findsNothing);
+    final canvasFinder = find.byType(CustomPaint).first;
+    expect(canvasFinder, findsOneWidget);
+    final location = tester.getCenter(canvasFinder);
+
+    // 1. Trackpad pinch on MolecularViewerWidget
+    final panZoomUpdate = PointerPanZoomUpdateEvent(
+      position: location,
+      scale: 1.5,
+      timeStamp: Duration.zero,
+    );
+    tester.binding.handlePointerEvent(panZoomUpdate);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    // 2. Trackpad scroll on MolecularViewerWidget
+    final scrollEvent = PointerScrollEvent(
+      position: location,
+      scrollDelta: const Offset(0, -50),
+      timeStamp: Duration.zero,
+    );
+    tester.binding.handlePointerEvent(scrollEvent);
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    // 3. Two-finger touch pinch on phone screen
+    final gesture1 = await tester.startGesture(location - const Offset(15, 0));
+    final gesture2 = await tester.startGesture(location + const Offset(15, 0));
+    await tester.pump();
+
+    await gesture1.moveBy(const Offset(-40, 0));
+    await gesture2.moveBy(const Offset(40, 0));
+    await tester.pump();
+
+    await gesture1.up();
+    await gesture2.up();
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+
+    // 4. Double-tap to reset view
+    await tester.tap(canvasFinder);
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(canvasFinder);
+    await tester.pump(const Duration(milliseconds: 100));
+
+    final err = tester.takeException();
+    if (err is FlutterError) {
+      // ignore: avoid_print
+      print(err.toStringDeep());
+    }
+    expect(err, isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

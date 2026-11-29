@@ -220,35 +220,51 @@ extension _ReactionAnimationHeaderExt on _ReactionAnimationWidgetState {
     }
 
   Widget _displayTypePicker() {
-    return Container(
-      key: const Key('qf-display-type'),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: const Color(0xFF00E676).withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF00E676).withValues(alpha: 0.3)),
-      ),
-      child: const Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(
-            Icons.blur_on_rounded,
-            size: 13,
-            color: Color(0xFF00E676),
-          ),
-          SizedBox(width: 5),
-          Text(
-            'Atomic Viewer',
-            style: TextStyle(
-              color: Color(0xFF00E676),
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
+      return PopupMenuButton<AvogadroDisplayType>(
+        key: const Key('qf-display-type'),
+        tooltip: 'Display type (Avogadro)',
+        color: const Color(0xFF1B1B22),
+        onSelected: (type) {
+          _claimKeyboard();
+          _setDisplayType(type);
+        },
+        itemBuilder: (context) => [
+          for (final type in AvogadroDisplayType.values)
+            CheckedPopupMenuItem<AvogadroDisplayType>(
+              value: type,
+              checked: type == _displayType,
+              child: Text(
+                type.label,
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
             ),
-          ),
         ],
-      ),
-    );
-  }
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.05),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(
+                Icons.category_outlined,
+                size: 13,
+                color: Colors.white54,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                _displayType.label,
+                style: const TextStyle(color: Colors.white70, fontSize: 11),
+              ),
+              const Icon(Icons.arrow_drop_down, size: 16, color: Colors.white38),
+            ],
+          ),
+        ),
+      );
+    }
 
   Widget _palettePicker() {
       return PopupMenuButton<NglPalette>(

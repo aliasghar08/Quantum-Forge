@@ -1,4 +1,6 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import '../../../../core/widgets/quantum_forge_logo.dart';
 
 /// Animated number display for the library header.
@@ -343,12 +345,18 @@ class LibraryHeader extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 320),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
-              color: const Color(0x400F172A),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
+              color: (kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android))
+                  ? Colors.black.withValues(alpha: 0.35)
+                  : Colors.transparent,
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(12),
-              child: _buildTextField(),
+              child: (!(kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android)))
+                  ? BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+                      child: _buildTextField(),
+                    )
+                  : _buildTextField(),
             ),
           ),
           if (onAutoGenerate != null)

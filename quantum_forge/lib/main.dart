@@ -25,23 +25,21 @@ import 'package:quantum_forge/core/services/session_state_service.dart';
 import 'package:quantum_forge/core/services/feedback_service.dart';
 import 'package:quantum_forge/core/widgets/floating_copyright_watermark.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/left_nav_rail.dart';
-import 'package:quantum_forge/screens/cardio_cath_screen.dart' deferred as cardio;
-import 'package:quantum_forge/screens/neuro_lab_screen.dart' deferred as neuro;
-import 'package:quantum_forge/screens/nephro_lab_screen.dart' deferred as nephro;
-import 'package:quantum_forge/screens/pulmo_vent_screen.dart' deferred as pulmo;
-import 'package:quantum_forge/screens/dental_screen.dart' deferred as dental;
-import 'package:quantum_forge/screens/ward_rounds_screen.dart' deferred as ward;
-import 'package:quantum_forge/screens/pharmacogenomics_screen.dart' deferred as pgx;
-import 'package:quantum_forge/screens/osce_sandbox_screen.dart' deferred as osce;
-import 'package:quantum_forge/screens/ddi_split_screen.dart' deferred as ddi;
+import 'package:quantum_forge/screens/cardio_cath_screen.dart';
+import 'package:quantum_forge/screens/neuro_lab_screen.dart';
+import 'package:quantum_forge/screens/nephro_lab_screen.dart';
+import 'package:quantum_forge/screens/pulmo_vent_screen.dart';
+import 'package:quantum_forge/screens/dental_screen.dart';
+import 'package:quantum_forge/screens/ward_rounds_screen.dart';
+import 'package:quantum_forge/screens/pharmacogenomics_screen.dart';
+import 'package:quantum_forge/screens/osce_sandbox_screen.dart';
+import 'package:quantum_forge/screens/ddi_split_screen.dart';
 import 'package:quantum_forge/screens/auth_screen.dart';
 import 'package:quantum_forge/screens/template_detail_screen.dart';
-import 'package:quantum_forge/features/organ_articles/presentation/organ_structure_article_screen.dart' deferred as organ_article;
+import 'package:quantum_forge/features/organ_articles/presentation/organ_structure_article_screen.dart';
 import 'package:quantum_forge/features/reaction_library/data/medical_reaction_templates.dart';
 import 'package:quantum_forge/core/services/app_route_observer.dart';
 import 'package:quantum_forge/core/performance/adaptive_quality_governor.dart';
-import 'package:quantum_forge/core/widgets/deferred_widget.dart';
-import 'package:quantum_forge/core/services/js_loader_service.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -338,116 +336,47 @@ class _QuantumForgeAppState extends State<QuantumForgeApp> {
                 if (path == '/ward' || path == 'ward' || path == '/wardrounds' || path == 'wardrounds') {
                   final caseParam = uri?.queryParameters['case'];
                   final caseIdx = caseParam != null ? int.tryParse(caseParam) : null;
-                  return MaterialPageRoute<void>(
-                    settings: routeSettings,
-                    builder: (_) => DeferredWidget(
-                      title: 'Inpatient Clinical Ward Rounds & POCUS',
-                      loader: ward.loadLibrary,
-                      builder: () => ward.WardRoundsScreen(initialCaseIndex: caseIdx),
-                    ),
+                  return WardRoundsScreen.route(
+                    initialCaseIndex: caseIdx,
                   );
                 }
                 if (path == '/cardiac' || path == 'cardiac' || path == '/cardio' || path == 'cardio' || path == '/cardiocath' || path == 'cardiocath' || path == '/cardio-cath' || path == 'cardio-cath') {
-                  final scenario = uri?.queryParameters['scenario'];
-                  return MaterialPageRoute<void>(
-                    settings: routeSettings,
-                    builder: (_) => DeferredWidget(
-                      title: 'CardioCath 3D: Coronary Angiography & Hemodynamics',
-                      loader: () async {
-                        await JsLoaderService.loadCardiacScripts();
-                        await cardio.loadLibrary();
-                      },
-                      builder: () => cardio.CardioCathScreen(initialScenarioId: scenario),
-                    ),
+                  return CardioCathScreen.route(
+                    initialScenarioId: uri?.queryParameters['scenario'],
                   );
                 }
                 if (path == '/neuro' || path == 'neuro' || path == '/neurolab' || path == 'neurolab' || path == '/neuro-lab' || path == 'neuro-lab') {
                   final room = uri?.queryParameters['room'];
                   final scenario = uri?.queryParameters['scenario'] ?? (room != null ? 'room_$room' : null);
-                  return MaterialPageRoute<void>(
-                    settings: routeSettings,
-                    builder: (_) => DeferredWidget(
-                      title: 'NeuroLab 3D: Neurovascular & Stroke Suite',
-                      loader: () async {
-                        await JsLoaderService.loadNeuroScripts();
-                        await neuro.loadLibrary();
-                      },
-                      builder: () => neuro.NeuroLabScreen(initialScenarioId: scenario),
-                    ),
+                  return NeuroLabScreen.route(
+                    initialScenarioId: scenario,
                   );
                 }
                 if (path == '/nephro' || path == 'nephro' || path == '/nephrolab' || path == 'nephrolab' || path == '/nephro-lab' || path == 'nephro-lab') {
-                  final situation = uri?.queryParameters['situation'];
-                  return MaterialPageRoute<void>(
-                    settings: routeSettings,
-                    builder: (_) => DeferredWidget(
-                      title: 'NephroLab 3D: Glomerular Filtration & Acid-Base Simulator',
-                      loader: () async {
-                        await JsLoaderService.loadNephroScripts();
-                        await nephro.loadLibrary();
-                      },
-                      builder: () => nephro.NephroLabScreen(initialSituationId: situation),
-                    ),
+                  return NephroLabScreen.route(
+                    initialSituationId: uri?.queryParameters['situation'],
                   );
                 }
                 if (path == '/pulmo' || path == 'pulmo' || path == '/pulmovent' || path == 'pulmovent' || path == '/pulmo-vent' || path == 'pulmo-vent') {
-                  final situation = uri?.queryParameters['situation'];
-                  return MaterialPageRoute<void>(
-                    settings: routeSettings,
-                    builder: (_) => DeferredWidget(
-                      title: 'PulmoVent 3D: Mechanical Ventilation & Gas Exchange',
-                      loader: () async {
-                        await JsLoaderService.loadPulmoScripts();
-                        await pulmo.loadLibrary();
-                      },
-                      builder: () => pulmo.PulmoVentScreen(initialSituationId: situation),
-                    ),
+                  return PulmoVentScreen.route(
+                    initialSituationId: uri?.queryParameters['situation'],
                   );
                 }
                 if (path == '/dental' || path == 'dental' || path == '/dentolab' || path == 'dentolab' || path == '/dentolab-3d' || path == 'dentolab-3d') {
-                  final caseId = uri?.queryParameters['case'];
-                  return MaterialPageRoute<void>(
-                    settings: routeSettings,
-                    builder: (_) => DeferredWidget(
-                      title: 'DentoLab 3D: Endodontic & Maxillofacial Workstation',
-                      loader: () async {
-                        await JsLoaderService.loadDentalScripts();
-                        await dental.loadLibrary();
-                      },
-                      builder: () => dental.DentalScreen(initialCaseId: caseId),
-                    ),
+                  return DentalScreen.route(
+                    initialCaseId: uri?.queryParameters['case'],
                   );
                 }
                 if (path == '/pharmacogenomics' || path == 'pharmacogenomics') {
-                  return MaterialPageRoute<void>(
-                    settings: routeSettings,
-                    builder: (_) => DeferredWidget(
-                      title: 'Pharmacogenomics: Mechanistic Digital Twin',
-                      loader: pgx.loadLibrary,
-                      builder: () => pgx.PharmacogenomicsScreen(),
-                    ),
-                  );
+                  return PharmacogenomicsScreen.route();
                 }
                 if (path == '/osce' || path == 'osce') {
-                  final scenario = uri?.queryParameters['scenario'];
-                  return MaterialPageRoute<void>(
-                    settings: routeSettings,
-                    builder: (_) => DeferredWidget(
-                      title: 'OSCE Clinical Exam & Simulation Sandbox',
-                      loader: osce.loadLibrary,
-                      builder: () => osce.OsceSandboxScreen(initialScenarioId: scenario),
-                    ),
+                  return OsceSandboxScreen.route(
+                    initialScenarioId: uri?.queryParameters['scenario'],
                   );
                 }
                 if (path == '/ddi' || path == 'ddi') {
-                  return MaterialPageRoute<void>(
-                    settings: routeSettings,
-                    builder: (_) => DeferredWidget(
-                      title: 'Clinical Drug-Drug Interaction Split Suite',
-                      loader: ddi.loadLibrary,
-                      builder: () => ddi.DdiSplitScreen(),
-                    ),
-                  );
+                  return DdiSplitScreen.route();
                 }
                 if (path == '/organ-article' || path == 'organ-article') {
                   final id = uri?.queryParameters['id'] ?? 'lmca';
@@ -457,21 +386,14 @@ class _QuantumForgeAppState extends State<QuantumForgeApp> {
                   final blood = uri?.queryParameters['blood'];
                   final nerve = uri?.queryParameters['nerve'];
                   final pearl = uri?.queryParameters['pearl'];
-                  return MaterialPageRoute<void>(
-                    settings: routeSettings,
-                    builder: (_) => DeferredWidget(
-                      title: name,
-                      loader: organ_article.loadLibrary,
-                      builder: () => organ_article.OrganStructureArticleScreen(
-                        structureId: id,
-                        structureName: name,
-                        organSystem: system,
-                        latinName: latin,
-                        bloodSupply: blood,
-                        innervation: nerve,
-                        contextPearl: pearl,
-                      ),
-                    ),
+                  return OrganStructureArticleScreen.route(
+                    structureId: id,
+                    structureName: name,
+                    organSystem: system,
+                    latinName: latin,
+                    bloodSupply: blood,
+                    innervation: nerve,
+                    contextPearl: pearl,
                   );
                 }
                 if (path == '/auth' || path == 'auth' || path == '/login' || path == 'login') {

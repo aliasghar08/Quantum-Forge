@@ -44,20 +44,11 @@
         ]
       },
       {
-        "source": "/app/@(index.html|flutter_service_worker.js|flutter_bootstrap.js|version.json)",
+        "source": "/app/@(index.html|flutter_service_worker.js|main.dart.js|flutter.js|flutter_bootstrap.js|version.json)",
         "headers": [
           {
             "key": "Cache-Control",
             "value": "no-cache, no-store, must-revalidate"
-          }
-        ]
-      },
-      {
-        "source": "/app/@(main.dart.js|flutter.js)",
-        "headers": [
-          {
-            "key": "Cache-Control",
-            "value": "public, max-age=0, must-revalidate"
           }
         ]
       },
@@ -151,13 +142,6 @@
       },
       {
         "source": "/api/tx1/**",
-        "run": {
-          "serviceId": "tx1-fastapi-backend",
-          "region": "us-central1"
-        }
-      },
-      {
-        "source": "/api/pharmacogenomics/**",
         "run": {
           "serviceId": "tx1-fastapi-backend",
           "region": "us-central1"

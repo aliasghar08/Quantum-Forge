@@ -671,7 +671,7 @@ class CardioCathScreenState extends State<CardioCathScreen>
   @override
   Widget build(BuildContext context) {
     final palette = ThemeNotifier.paletteOf(context);
-    final screenWidth = MediaQuery.sizeOf(context).width;
+    final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = kIsWeb || screenWidth >= 960;
     final isMobile = !kIsWeb && screenWidth < 700;
     final hemo = _hemoResult;
@@ -1026,26 +1026,24 @@ class CardioCathScreenState extends State<CardioCathScreen>
             const SizedBox(height: 10),
 
             // ── Primary Default View: 5-Channel Hospital Bedside Monitor & Telemetry Strip (Centerpiece) ─────
-            RepaintBoundary(
-              child: CardiacHemodynamicEcgStrip(
-                scenario: _activeScenario,
-                cardiacPhase: _cardiacAnimController.value,
-                bpm: _bpm,
-                onBpmChanged: _updateBpm,
-                masterVitals: _masterVitals,
-                activeTerritory: _activeTerritory,
-                onTerritoryChanged: (t) => setState(() => _activeTerritory = t),
-                isRevascularized: _isRevascularized,
-                wireType: _wireType,
-                catheterType: _catheterType,
-                complication: _complication,
-                iabpActive: _iabpActive,
-                ffrValue: hemo.ffr,
-                ifrValue: hemo.ifr,
-                wssDynes: hemo.peakWssDynes,
-                initialRhythm: _oscilloscopeRhythm,
-                onRhythmChanged: (r) => setState(() => _oscilloscopeRhythm = r),
-              ),
+            CardiacHemodynamicEcgStrip(
+              scenario: _activeScenario,
+              cardiacPhase: _cardiacAnimController.value,
+              bpm: _bpm,
+              onBpmChanged: _updateBpm,
+              masterVitals: _masterVitals,
+              activeTerritory: _activeTerritory,
+              onTerritoryChanged: (t) => setState(() => _activeTerritory = t),
+              isRevascularized: _isRevascularized,
+              wireType: _wireType,
+              catheterType: _catheterType,
+              complication: _complication,
+              iabpActive: _iabpActive,
+              ffrValue: hemo.ffr,
+              ifrValue: hemo.ifr,
+              wssDynes: hemo.peakWssDynes,
+              initialRhythm: _oscilloscopeRhythm,
+              onRhythmChanged: (r) => setState(() => _oscilloscopeRhythm = r),
             ),
 
             const SizedBox(height: 12),

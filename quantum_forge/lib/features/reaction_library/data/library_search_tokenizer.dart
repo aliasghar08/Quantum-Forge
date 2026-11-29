@@ -241,13 +241,21 @@ class LibrarySearchTokenizer {
     final cleanQ = rawQuery.trim().toLowerCase();
     if (cleanQ.isEmpty) return true;
 
-    // 1. Exact string / partial substring across pre-computed search corpus
-    if (template.searchCorpus.contains(cleanQ)) return true;
+    final nameLower = template.name.toLowerCase();
+    final iupacLower = template.iupacName.toLowerCase();
+    final subfieldLower = template.subfield.toLowerCase();
+    final descLower = template.description.toLowerCase();
+    final catLower = (template.defaultCatalystName ?? '').toLowerCase();
+    final doiLower = template.doi.toLowerCase();
+    final tagsJoined = template.tags.join(' ').toLowerCase();
+    final idLower = template.id.toLowerCase();
+
+    // 1. Exact string / partial substring across all primary fields
+    final corpus = '$nameLower $iupacLower $subfieldLower $descLower $catLower $doiLower $tagsJoined $idLower';
+    if (corpus.contains(cleanQ)) return true;
 
     // 2. Ordered letter subsequence matching on name, IUPAC, or tags (>= 3 chars)
     if (cleanQ.length >= 3) {
-      final nameLower = template.name.toLowerCase();
-      final iupacLower = template.iupacName.toLowerCase();
       if (isSubsequence(cleanQ, nameLower) || isSubsequence(cleanQ, iupacLower)) {
         return true;
       }
@@ -256,7 +264,6 @@ class LibrarySearchTokenizer {
       }
     }
 
-    final corpus = template.searchCorpus;
     final queryWords = extractQueryWords(cleanQ, filterStopWords: false);
     if (queryWords.isEmpty) return false;
 

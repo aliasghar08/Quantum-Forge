@@ -6,7 +6,6 @@ import 'package:quantum_forge/screens/reaction_workspace_screen.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/views/reaction_workspace/mobile/reaction_workspace_mobile_view.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/views/reaction_workspace/desktop/reaction_workspace_desktop_view.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
-import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
 
 void main() {
   group('ReactionWorkspaceViewModel Tests', () {
@@ -107,7 +106,6 @@ void main() {
 
       expect(find.byType(ReactionWorkspaceDesktopView), findsOneWidget);
       expect(find.byType(ReactionWorkspaceMobileView), findsNothing);
-      expect(find.byType(ReactionAnimationWidget), findsWidgets);
       expect(find.text('Quantum Controls'), findsOneWidget);
       expect(find.text('Arrhenius Reaction Dynamics & Rate Prediction'), findsOneWidget);
     });

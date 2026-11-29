@@ -150,17 +150,6 @@ class ReactionTemplate {
 
   String get effectiveLiteratureDoi => literatureDoi ?? doi;
 
-  static final Expando<String> _corpusExpando = Expando<String>();
-
-  /// Pre-computed lowercase search corpus string for high-speed candidate filtering.
-  String get searchCorpus {
-    final cached = _corpusExpando[this];
-    if (cached != null) return cached;
-    final built = '${name.toLowerCase()} ${iupacName.toLowerCase()} ${subfield.toLowerCase()} ${description.toLowerCase()} ${(defaultCatalystName ?? '').toLowerCase()} ${doi.toLowerCase()} ${tags.join(' ').toLowerCase()} ${id.toLowerCase()}';
-    _corpusExpando[this] = built;
-    return built;
-  }
-
   /// Clean URL-safe slug generated from the reaction name or id (e.g. "aspirin-synthesis").
   String get slug => toSlug(name.isNotEmpty ? name : id);
 

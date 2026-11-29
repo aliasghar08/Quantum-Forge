@@ -112,7 +112,7 @@ class _PulmoVentScreenState extends State<PulmoVentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
+    final size = MediaQuery.of(context).size;
     final isDesktop = kIsWeb || size.width >= 960;
     final pulmoVitals = _patientState.pulmoVitals;
 

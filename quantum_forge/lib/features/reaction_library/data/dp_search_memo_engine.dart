@@ -18,22 +18,6 @@ import 'package:quantum_forge/features/reaction_library/data/library_search_toke
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/library_filter_bar.dart';
 
-class _ParseHotIndexArgs {
-  final String jsonString;
-  final int maxHot;
-  const _ParseHotIndexArgs(this.jsonString, this.maxHot);
-}
-
-List<ReactionTemplate> _parseHotIndexWorker(_ParseHotIndexArgs args) {
-  final list = jsonDecode(args.jsonString) as List<dynamic>;
-  final limited = list.take(args.maxHot);
-  return limited.map((item) {
-    final m = item as Map<String, dynamic>;
-    final id = m['id'] as String? ?? 'hot-${m['slug'] ?? ""}';
-    return ReactionTemplate.fromJson(m, id);
-  }).toList();
-}
-
 /// Unique state key encoding query string and active filter constraints.
 class SearchStateKey {
   final String normalizedQuery;
@@ -80,13 +64,11 @@ class SearchStateKey {
     return SearchStateKey._(normalizedQuery: sub, filterSignature: filterSignature);
   }
 
-  static final RegExp _catFilterRegex = RegExp(r'cat:[^|]+');
-
   SearchStateKey withCategory(ReactionCategory? newCat) {
     return SearchStateKey._(
       normalizedQuery: normalizedQuery,
       filterSignature: filterSignature.replaceAll(
-        _catFilterRegex,
+        RegExp(r'cat:[^|]+'),
         'cat:${newCat?.name ?? "all"}',
       ),
     );
@@ -170,7 +152,6 @@ class SingleFlightCoalescer {
 
 /// L1 In-Memory Dynamic Programming Memoization Table with LRU eviction.
 class DPSearchMemoTable {
-  static final RegExp _catMatchRegex = RegExp(r'cat:([a-zA-Z0-9_]+)');
   int maxCapacity;
   final LinkedHashMap<SearchStateKey, MemoizedSearchNode> _table =
       LinkedHashMap<SearchStateKey, MemoizedSearchNode>();
@@ -269,7 +250,7 @@ class DPSearchMemoTable {
       filtered = filtered.where((t) => !t.isMedication).toList();
     }
     // Category check
-    final catMatch = _catMatchRegex.firstMatch(filterSig);
+    final catMatch = RegExp(r'cat:([a-zA-Z0-9_]+)').firstMatch(filterSig);
     if (catMatch != null && catMatch.group(1) != 'all') {
       final catName = catMatch.group(1)!;
       filtered = filtered.where((t) => t.category.name == catName).toList();
@@ -502,12 +483,15 @@ class DPSearchMemoEngine {
       }
 
       if (jsonString != null && jsonString.isNotEmpty) {
+        final list = jsonDecode(jsonString) as List<dynamic>;
         final maxHot = AdaptiveQualityGovernor.instance.currentBudget.maxHotIndexItems;
-        _l3SeedCatalog = await compute(
-          _parseHotIndexWorker,
-          _ParseHotIndexArgs(jsonString, maxHot),
-        );
-        debugPrint('[DPSearchMemoEngine] Successfully hydrated ${_l3SeedCatalog.length} templates from L3 CDN Hot Index via background isolate.');
+        final limited = list.take(maxHot);
+        _l3SeedCatalog = limited.map((item) {
+          final m = item as Map<String, dynamic>;
+          final id = m['id'] as String? ?? 'hot-${m['slug'] ?? ""}';
+          return ReactionTemplate.fromJson(m, id);
+        }).toList();
+        debugPrint('[DPSearchMemoEngine] Successfully hydrated ${_l3SeedCatalog.length} templates from L3 CDN Hot Index.');
       } else {
         // Fallback: seed from local medical and veterinary JSON assets
         final localList = <ReactionTemplate>[];

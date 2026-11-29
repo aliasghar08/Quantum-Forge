@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:quantum_forge/core/simulations/reaction_md_simulation_view.dart';
+import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
 
 /// Modal dialog that renders an active Molecular Dynamics (Hybrid ML/MM)
 /// simulation trajectory using the 3D viewer.
@@ -62,7 +62,7 @@ class MdSimulationDialog extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ReactionMdSimulationView(
+              child: ReactionAnimationWidget(
                 trajectoryFrames: const [],
                 pdbUrl: pdbUrl,
                 dcdUrl: dcdUrl,
