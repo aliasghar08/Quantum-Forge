@@ -1,16 +1,26 @@
-import 'dart:math';
-import 'package:firebase_auth/firebase_auth.dart';
+// ============================================================================
+// AnalyticsScreen — Advanced Analytics dashboard
+// ----------------------------------------------------------------------------
+// Uses MdSimulationViewController for all physics / scaling / status
+// resolution, and ReactionEnergyChart (with its internal EnergyChartController)
+// for the energy profile view. The screen itself is pure presentation:
+//   • no physics formulas
+//   • no duplicated memo state
+//   • no template-preview generation
+//   • no chart-internal caching
+// Only layout, chart wiring, and card rendering remain here.
+// ============================================================================
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+
 import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/features/reaction_runner/data/models/reaction_models.dart';
 import 'package:quantum_forge/state/reaction_provider.dart';
 import 'package:quantum_forge/state/settings_provider.dart';
-import 'package:quantum_forge/core/algorithms/solvent_properties.dart';
-import 'package:quantum_forge/features/reaction_runner/presentation/widgets/kinetic_chart_widget.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/controllers/md_simulation_view_controller.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_animation_card.dart';
-import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
-import 'package:quantum_forge/features/reaction_library/data/reaction_preview_trajectory_generator.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/reaction_energy_chart.dart';
 
 class AnalyticsScreen extends StatefulWidget {
   const AnalyticsScreen({super.key});
@@ -20,138 +30,20 @@ class AnalyticsScreen extends StatefulWidget {
 }
 
 class _AnalyticsScreenState extends State<AnalyticsScreen> {
-  // ── Phase 1 QA counters ───────────────────────────────────────────────────
-  static int buildCount = 0;
-  static int computeCount = 0;
-  // ─────────────────────────────────────────────────────────────────────────
+  // ── Phase-1 QA counter (instance — no cross-screen accumulation) ─────
+  int _buildCount = 0;
 
-  // Mock data for analytics
-  final List<double> _mockFrames = List.generate(20, (i) {
-    // Parabola shape: max at i=10
-    double x = i / 10.0 - 1.0;
-    double energy = 30.0 - 30.0 * (x * x); 
-    if (energy < 0) energy = 0;
-    return energy;
-  });
-
-  QuantumSettings? _lastSettings;
-  ReactionStatusResponse? _lastStatus;
-  List<Map<String, dynamic>> _cachedMetrics = [];
-  List<double> _cachedScaledProfile = [];
-  double _cachedReferenceEa = 0.0;
-
-  void _updateMetrics(QuantumSettings settings, ReactionStatusResponse? reactionStatus) {
-    if (_lastSettings == settings && _lastStatus == reactionStatus && _cachedMetrics.isNotEmpty) return;
-    computeCount++;
-    if (kDebugMode) {
-      debugPrint('[QA] AnalyticsScreen._computeMetrics #$computeCount '
-          '(state=${reactionStatus?.state}, progress=${reactionStatus?.progress})');
-    }
-    _lastSettings = settings;
-    _lastStatus = reactionStatus;
-
-    try {
-      final baseProfile = (reactionStatus?.energyProfile?.isNotEmpty == true)
-          ? reactionStatus!.energyProfile! 
-          : _mockFrames;
-
-      // Apply scaling based on settings (syncs with Dashboard)
-      final solventData = SolventProperties.lookup(settings.solventModel);
-      double scaleFactor = (settings.temperatureK / 300.0) * solventData.barrierScaleFactor;
-      if (settings.mlipModel == 'ANI-2x') scaleFactor *= 1.05;
-      
-      final chargeShift = settings.charge * 4.5;
-      final spinShift = (settings.spinMultiplicity - 1) * 8.0;
-      final totalShift = chargeShift + spinShift;
-      _cachedScaledProfile = baseProfile.map((e) => (e * scaleFactor) + totalShift).toList();
-      _cachedReferenceEa = 27.5 * scaleFactor + totalShift;
-      
-      // Dynamic Thermodynamics
-      double baseEnthalpy = 25.4 * scaleFactor + totalShift;
-      double baseEntropy = -12.3 + (settings.temperatureK / 300.0) * 1.5 + solventData.entropyShift;
-      
-      double gibbs = baseEnthalpy - (settings.temperatureK * baseEntropy / 1000.0);
-      
-      double imagFreq = -452.1 * scaleFactor;
-      
-      // Comprehensive Scientific Metrics
-      double ea = baseEnthalpy + (1.987 * settings.temperatureK / 1000.0);
-      double kb = 1.380649e-23;
-      double h = 6.62607015e-34;
-      double gibbsJ = gibbs * 4184.0;
-      double rateConst = (kb * settings.temperatureK / h) * exp(-gibbsJ / (8.314 * settings.temperatureK));
-      
-      double zpe = 14.5 * scaleFactor + chargeShift/3;
-      double dipole = 2.4 + (settings.charge * 0.5).abs();
-      double gap = 5.2 - (settings.spinMultiplicity * 0.1);
-      double polar = 45.2 + solventData.polarizabilityShift;
-      double rmsGrad = 0.00034 * (scaleFactor > 0 ? scaleFactor : 1);
-      
-      // Partition function approximation based on dG
-      double partFunc = exp(-gibbsJ / (8.314 * settings.temperatureK)) * 1e12; 
-
-      _cachedMetrics = [
-        {'title': 'Enthalpy (ΔH‡)', 'value': '${baseEnthalpy.toStringAsFixed(1)} kcal·mol⁻¹', 'icon': Icons.thermostat},
-        {'title': 'Entropy (ΔS‡)', 'value': '${baseEntropy.toStringAsFixed(1)} cal·mol⁻¹·K⁻¹', 'icon': Icons.shuffle},
-        {'title': 'Gibbs Free Energy (ΔG‡)', 'value': '${gibbs.toStringAsFixed(1)} kcal·mol⁻¹', 'icon': Icons.bolt},
-        {'title': 'Imaginary Freq. (v‡)', 'value': '${imagFreq.toStringAsFixed(1)} cm⁻¹', 'icon': Icons.waves},
-        {'title': 'Activation Energy (Ea)', 'value': '${ea.toStringAsFixed(1)} kcal·mol⁻¹', 'icon': Icons.local_fire_department},
-        {'title': 'Rate Constant (k)', 'value': '${rateConst.toStringAsExponential(2)} s⁻¹', 'icon': Icons.speed},
-        {'title': 'ZPE Correction', 'value': '${zpe.toStringAsFixed(2)} kcal·mol⁻¹', 'icon': Icons.compress},
-        {'title': 'Dipole Moment (μ)', 'value': '${dipole.toStringAsFixed(2)} D', 'icon': Icons.compare_arrows},
-        {'title': 'HOMO-LUMO Gap', 'value': '${gap.toStringAsFixed(2)} eV', 'icon': Icons.swap_vert},
-        {'title': 'Polarizability (α)', 'value': '${polar.toStringAsFixed(1)} Bohr³', 'icon': Icons.blur_on},
-        {'title': 'RMS Gradient', 'value': '${rmsGrad.toStringAsExponential(2)} a.u.', 'icon': Icons.show_chart},
-        {'title': 'Partition Func (q)', 'value': partFunc.toStringAsExponential(2), 'icon': Icons.pie_chart},
-      ];
-    } catch (e) {
-      _cachedMetrics = [
-        {'title': 'Error', 'value': 'Failed to compute metrics', 'icon': Icons.error},
-      ];
-      _cachedScaledProfile = _mockFrames;
-      _cachedReferenceEa = 27.5;
-    }
-  }
-
-  bool get _isUserSignedIn {
-    try {
-      return FirebaseAuth.instance.currentUser != null;
-    } catch (_) {
-      return true;
-    }
-  }
-
-  ReactionStatusResponse _resolveEffectiveStatus(ReactionStatusResponse? reactionStatus) {
-    if (reactionStatus != null &&
-        reactionStatus.trajectoryFrames != null &&
-        reactionStatus.trajectoryFrames!.isNotEmpty) {
-      return reactionStatus;
-    }
-
-    final defaultTemplate = kReactionTemplates.first;
-    final fallbackFrames = ReactionPreviewTrajectoryGenerator.generateTrajectory(
-      defaultTemplate,
-      frameCount: 61,
-    );
-
-    return ReactionStatusResponse(
-      reactionId: 'preview-analytics-60',
-      state: ReactionState.completed,
-      message: 'Interactive 60 FPS trajectory simulation synced with analytics profile.',
-      reactionName: defaultTemplate.name,
-      progress: 1.0,
-      energyProfile: _cachedScaledProfile.isNotEmpty ? _cachedScaledProfile : _mockFrames,
-      trajectoryFrames: fallbackFrames,
-      maxEnergyIndex: fallbackFrames.length ~/ 2,
-      createdAt: DateTime.now(),
-    );
-  }
+  // ── Single controller instance — survives every rebuild ──────────────
+  final MdSimulationViewController _md = MdSimulationViewController();
 
   @override
   Widget build(BuildContext context) {
-    buildCount++;
+    _buildCount++;
     if (kDebugMode) {
-      debugPrint('[QA] AnalyticsScreen.build #$buildCount (computeCount=#$computeCount)');
+      debugPrint(
+        '[QA] AnalyticsScreen.build #$_buildCount '
+        '(computeCount=#${_md.computeCount})',
+      );
     }
     return ValueListenableBuilder<QuantumSettings>(
       valueListenable: context.read<QuantumSettingsNotifier>(),
@@ -159,25 +51,38 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
         return ValueListenableBuilder<ReactionStatusResponse?>(
           valueListenable: context.read<ReactionNotifier>(),
           builder: (context, reactionStatus, _) {
-            _updateMetrics(settings, reactionStatus);
+            // 1. Recompute (memoised — cheap if unchanged)
+            _md.recomputeIfNeeded(settings, reactionStatus);
+
+            // 2. Resolve effective status (live or cached preview).
+            //    MUST come after recomputeIfNeeded — the preview status
+            //    reuses _md.scaledProfile for its energyProfile.
+            final effectiveStatus = _md.resolveEffectiveStatus(reactionStatus);
+
             return LayoutBuilder(
               builder: (context, constraints) {
-                // Adjust grid columns based on screen width for responsiveness.
-                // Enforce desktop 4-column layout on kIsWeb.
-                int crossAxisCount = (kIsWeb || constraints.maxWidth >= 800) ? 4 : (constraints.maxWidth < 500 ? 1 : 2);
+                // Desktop 4-column layout on kIsWeb; responsive elsewhere.
+                final int crossAxisCount =
+                    (kIsWeb || constraints.maxWidth >= 800)
+                    ? 4
+                    : (constraints.maxWidth < 500 ? 1 : 2);
 
                 return SingleChildScrollView(
                   padding: const EdgeInsets.all(24.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // Header
+                      // ── Header ──────────────────────────────────
                       Row(
                         children: [
                           const Expanded(
                             child: Text(
                               'Advanced Analytics',
-                              style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
@@ -194,60 +99,80 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
                         ],
                       ),
                       const SizedBox(height: 24),
-                      
-                      // 3D MD Simulation & Reaction Trajectory (Shared with Main Workbench)
+
+                      // ── 3D MD Simulation ────────────────────────
                       ReactionAnimationCard(
-                        status: _resolveEffectiveStatus(reactionStatus),
-                        isUserSignedIn: _isUserSignedIn,
+                        status: effectiveStatus,
+                        isUserSignedIn:
+                            MdSimulationViewController.isUserSignedIn,
                         onSignInSuccess: () {
                           if (mounted) setState(() {});
                         },
                       ),
                       const SizedBox(height: 24),
-                      
-                      // Main Chart (Given a fixed height inside the scroll view)
-                      SizedBox(
-                        height: 500, // Fixed height prevents overflow
-                        child: Container(
-                          decoration: BoxDecoration(
-                            color: Colors.black.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+
+                      // ── Reaction Energy Chart ───────────────────
+                      // The chart owns its own EnergyChartController
+                      // (spline cache, Savitzky-Golay derivatives, TS
+                      // classification, Eyring fit). We only feed it the
+                      // profile that comes out of MdSimulationViewController
+                      // so the numbers stay consistent with the MD view.
+                      Container(
+                        height: 500,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.1),
                           ),
-                          padding: const EdgeInsets.all(24),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              const Text('Multi-Path Energy Profile (Overlay)', style: TextStyle(color: Colors.white70, fontSize: 16)),
-                              const SizedBox(height: 16),
-                              Expanded(
-                                child: KineticChartWidget(
-                                  energyProfile: _cachedScaledProfile,
-                                  referenceEa: _cachedReferenceEa,
-                                  onPointSelected: (idx) {},
-                                ),
-                              ),
-                            ],
-                          ),
+                        ),
+                        padding: const EdgeInsets.all(24),
+                        child: ReactionEnergyChart(
+                          energyProfile: _md.scaledProfile,
+                          energyProfileEv: effectiveStatus.energyProfileEv,
+                          // Live status carries the backend-authoritative
+                          // TS index. In preview mode this is null and the
+                          // chart falls back to argmax on the scaled mock
+                          // profile (which peaks at index 10 — correct),
+                          // instead of the synthetic status's 61 ~/ 2 = 30
+                          // which is out of bounds for a 20-element mock.
+                          maxEnergyIndex: reactionStatus?.maxEnergyIndex,
+                          referenceEa: _md.referenceEa,
+                          height: 452, // 500 − 2×24 padding
+                          title: 'Multi-Path Energy Profile',
+                          temperatureK: settings.temperatureK,
+                          solventName: settings.solventModel,
+                          onFrameScrubbed: (idx) {
+                            // Hooked up but no-op for now — will wire to
+                            // the animation card's playback index once the
+                            // card exposes onFrameChanged.
+                          },
                         ),
                       ),
                       const SizedBox(height: 24),
-                      
-                      // Thermodynamics Grid (Shrinkwrapped to fit inside scroll view)
+
+                      // ── Thermodynamics grid ─────────────────────
                       Wrap(
                         spacing: 16,
                         runSpacing: 16,
-                        children: _cachedMetrics.map((m) {
-                          // Calculate width based on crossAxisCount
+                        children: _md.metrics.map((m) {
                           double w = constraints.maxWidth;
                           if (crossAxisCount > 1) {
-                            w = (constraints.maxWidth - (crossAxisCount - 1) * 16) / crossAxisCount;
+                            w =
+                                (constraints.maxWidth -
+                                    (crossAxisCount - 1) * 16) /
+                                crossAxisCount;
+                          } else {
+                            // Subtract the 24 px horizontal padding on
+                            // each side of the SingleChildScrollView —
+                            // otherwise the card overflows by 48 px in
+                            // single-column (mobile) layout.
+                            w = constraints.maxWidth - 48.0;
                           }
-                          // Provide a minimum height but allow it to grow if needed
                           return SizedBox(
                             width: w,
                             child: IntrinsicHeight(
-                              child: _buildThermoCard(m['title'], m['value'], m['icon']),
+                              child: _buildThermoCard(m.title, m.value, m.icon),
                             ),
                           );
                         }).toList(),
@@ -282,7 +207,10 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
               Expanded(
                 child: Text(
                   title,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 11),
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.6),
+                    fontSize: 11,
+                  ),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -294,7 +222,11 @@ class _AnalyticsScreenState extends State<AnalyticsScreen> {
             alignment: Alignment.centerLeft,
             child: Text(
               value,
-              style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
