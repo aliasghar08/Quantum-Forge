@@ -239,6 +239,7 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
   bool _playing = true; // deviation: Avogadro starts stopped
 
   Timer? _ticker;
+  Timer? _postLoadResetTimer;
   int _direction = 1;
   int _dwellRemaining = 0;
   AnimationLoopMode _loopMode = AnimationLoopMode.forward;
@@ -332,6 +333,7 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
   void dispose() {
     disposeCount++;
     _ticker?.cancel();
+    _postLoadResetTimer?.cancel();
     _playerFocus.dispose();
     super.dispose();
   }

@@ -32,10 +32,10 @@ enum TrajectoryPurpose {
     id: 'steadyMd',
     title: 'Steady MD Simulation',
     tag: 'Recommended (VMD / NGL Parity)',
-    description: 'Steady, smooth trajectory playback at 1x speed calibrated to major MD platforms (VMD, ChimeraX, NGL) for comfortable visual observation.',
+    description: 'Calm, steady trajectory playback at 0.5x speed (5 FPS) for comfortable visual observation of bond breaking and transition states.',
     frames: 61,
-    fps: 15,
-    speed: 1.0,
+    fps: 5,
+    speed: 0.5,
     icon: Icons.science_rounded,
     color: Color(0xFF00E676),
   ),
@@ -139,8 +139,8 @@ class ReactionAnimationCard extends StatefulWidget {
 class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
   TrajectoryPurpose _selectedPurpose = TrajectoryPurpose.steadyMd;
   int _targetFrames = 61;
-  int _targetFps = 15;
-  double _targetSpeed = 1.0;
+  int _targetFps = 5;
+  double _targetSpeed = 0.5;
   bool _showCustomControls = false;
 
   @override

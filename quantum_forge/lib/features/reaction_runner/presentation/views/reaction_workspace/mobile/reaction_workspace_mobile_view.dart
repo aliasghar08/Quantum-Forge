@@ -300,7 +300,7 @@ class ReactionWorkspaceMobileView extends StatelessWidget {
           trajectoryFrames: frames,
           energyProfile: energyProfile,
           maxEnergyIndex: ReactionPreviewTrajectoryGenerator.tsFrame,
-          frameRateOverride: ReactionPreviewTrajectoryGenerator.previewFps,
+          initialPlaybackSpeed: 0.5,
           dwellAtEndpoints: true,
           dynamicBonding: false,
           showBondNumbers: false,

@@ -85,6 +85,14 @@ extension _ReactionAnimationCoreExt on _ReactionAnimationWidgetState {
     if (frames.isNotEmpty) {
       _pushBondLabelsForFrame(0);
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _postLoadResetTimer?.cancel();
+      _postLoadResetTimer = Timer(const Duration(milliseconds: 120), () {
+        if (!mounted) return;
+        _viewerKey.currentState?.resetView();
+      });
+    });
   }
 
   int _resolveTransitionStateFrame(int frameCount) {
