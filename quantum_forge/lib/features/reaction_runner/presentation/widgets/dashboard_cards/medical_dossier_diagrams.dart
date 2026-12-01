@@ -2248,6 +2248,7 @@ class _AnatomicalClinicalInfographicDiagramState
                                   _rotationY = 0.0;
                                   _rotationX = -0.05;
                                 });
+                                _threeBridge?.resetCamera();
                               },
                             ),
                           ],
@@ -2269,6 +2270,33 @@ class _AnatomicalClinicalInfographicDiagramState
                             borderRadius: BorderRadius.circular(8),
                             child: Stack(
                               children: [
+                                Positioned.fill(
+                                  child: MouseRegion(
+                                    cursor: _isDragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onPanStart: (_) => setState(() => _isDragging = true),
+                                      onPanEnd: (_) => setState(() => _isDragging = false),
+                                      onPanCancel: () => setState(() => _isDragging = false),
+                                      onPanUpdate: (details) {
+                                        setState(() {
+                                          _rotationY += details.delta.dx * 0.012;
+                                          _rotationX = (_rotationX + details.delta.dy * 0.012).clamp(-0.55, 0.55);
+                                        });
+                                      },
+                                      onTapUp: (details) => _handleOrganTap(details.localPosition, viewWidth, viewHeight),
+                                      child: CustomPaint(
+                                        painter: _Anatomical3DMannequinPainter(
+                                          activeColor: active.color,
+                                          selectedOrganIndex: _selectedOrganIndex,
+                                          rotationY: _rotationY,
+                                          rotationX: _rotationX,
+                                          isDragging: _isDragging,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                                 if (OrganMapThreeBridge.isSupported)
                                   Positioned.fill(
                                     child: HtmlElementView(
@@ -2295,34 +2323,6 @@ class _AnatomicalClinicalInfographicDiagramState
                                           });
                                         }
                                       },
-                                    ),
-                                  )
-                                else
-                                  Positioned.fill(
-                                    child: MouseRegion(
-                                      cursor: _isDragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-                                      child: GestureDetector(
-                                        behavior: HitTestBehavior.opaque,
-                                        onPanStart: (_) => setState(() => _isDragging = true),
-                                        onPanEnd: (_) => setState(() => _isDragging = false),
-                                        onPanCancel: () => setState(() => _isDragging = false),
-                                        onPanUpdate: (details) {
-                                          setState(() {
-                                            _rotationY += details.delta.dx * 0.012;
-                                            _rotationX = (_rotationX + details.delta.dy * 0.012).clamp(-0.55, 0.55);
-                                          });
-                                        },
-                                        onTapUp: (details) => _handleOrganTap(details.localPosition, viewWidth, viewHeight),
-                                        child: CustomPaint(
-                                          painter: _Anatomical3DMannequinPainter(
-                                            activeColor: active.color,
-                                            selectedOrganIndex: _selectedOrganIndex,
-                                            rotationY: _rotationY,
-                                            rotationX: _rotationX,
-                                            isDragging: _isDragging,
-                                          ),
-                                        ),
-                                      ),
                                     ),
                                   ),
                                 // Top 3D PBR Mode + Tags + Fullscreen Bar

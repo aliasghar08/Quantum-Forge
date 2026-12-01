@@ -104,7 +104,7 @@
     this.onOrganSelected = null;
 
     // Self-contained spherical camera state (works with or without THREE.OrbitControls)
-    this.spherical = { theta: 0.05, phi: 1.48, radius: 5.8 };
+    this.spherical = { theta: 0.08, phi: 1.48, radius: 7.4 };
     this.lookAtTarget = null;
     this.targetCameraSpherical = null;
     this.targetLookAt = null;
@@ -159,7 +159,7 @@
     }
     var w = this.container ? this.container.clientWidth : 0;
     var h = this.container ? this.container.clientHeight : 0;
-    if ((!w || !h || w < 10 || h < 10) && attempt < 30) {
+    if ((!w || !h || w < 10 || h < 10) && attempt < 120) {
       var self = this;
       requestAnimationFrame(function () {
         self._initSceneWithRetry(attempt + 1);
@@ -172,8 +172,13 @@
   OrganMapThreeInstance.prototype._initScene = function () {
     if (!this.container || typeof THREE === 'undefined') return;
     var self = this;
-    var w = Math.max(this.container.clientWidth || 360, 200);
-    var h = Math.max(this.container.clientHeight || 360, 200);
+    this.container.style.position = 'relative';
+    this.container.style.width = '100%';
+    this.container.style.height = '100%';
+    this.container.style.minHeight = '400px';
+
+    var w = Math.max(this.container.clientWidth || 420, 240);
+    var h = Math.max(this.container.clientHeight || 460, 320);
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x0b1324);
@@ -183,14 +188,22 @@
     this.targetLookAt = new THREE.Vector3(0, 0.15, 0);
     this._syncCameraFromSpherical();
 
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
+    });
+    this.renderer.setClearColor(0x0b1324, 1);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
     this.renderer.setSize(w, h, false);
     this.renderer.localClippingEnabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.25;
+    this.renderer.toneMappingExposure = 1.28;
 
     this.container.innerHTML = '';
+    this.renderer.domElement.style.position = 'absolute';
+    this.renderer.domElement.style.inset = '0';
     this.renderer.domElement.style.width = '100%';
     this.renderer.domElement.style.height = '100%';
     this.renderer.domElement.style.display = 'block';
@@ -281,6 +294,13 @@
 
   OrganMapThreeInstance.prototype._registerOrgan = function (key, mesh, pos) {
     mesh.userData.organIndex = key;
+    mesh.renderOrder = 1;
+    mesh.traverse(function (child) {
+      if (child.isMesh) {
+        child.userData.organIndex = key;
+        child.renderOrder = 1;
+      }
+    });
     mesh.position.copy(pos);
     this.scene.add(mesh);
     this.organMeshes[key] = mesh;
@@ -288,18 +308,232 @@
     this.organSpring[key] = { dx: 0, dy: 0, dz: 0, vx: 0, vy: 0, vz: 0, pulseAmp: 0 };
   };
 
-  OrganMapThreeInstance.prototype._buildAnatomicalTwin = function () {
-    // Translucent thoracic ribcage/torso wireframe
-    var torsoGeo = new THREE.CylinderGeometry(1.32, 1.10, 4.1, 24, 1, true);
-    var torsoMat = new THREE.MeshBasicMaterial({
+  OrganMapThreeInstance.prototype._buildHumanBodyShell = function () {
+    var bodyGroup = new THREE.Group();
+
+    var shellMat = new THREE.MeshPhysicalMaterial({
       color: 0x38bdf8,
-      wireframe: true,
+      emissive: 0x0ea5e9,
+      emissiveIntensity: 0.22,
+      roughness: 0.22,
+      metalness: 0.05,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.2,
       transparent: true,
-      opacity: 0.11
+      opacity: 0.16,
+      depthWrite: false,
+      side: THREE.DoubleSide
     });
-    var torso = new THREE.Mesh(torsoGeo, torsoMat);
-    torso.position.set(0, -0.05, 0);
-    this.scene.add(torso);
+
+    // 1. Cranial Vault, Face Contour & Neck (y = +1.35 to +2.42)
+    var craniumGeo = new THREE.SphereGeometry(0.49, 28, 22);
+    craniumGeo.scale(0.92, 1.12, 1.05);
+    var cranium = new THREE.Mesh(craniumGeo, shellMat);
+    cranium.position.set(0, 2.00, 0.02);
+    cranium.renderOrder = 3;
+    bodyGroup.add(cranium);
+
+    var jawGeo = new THREE.CylinderGeometry(0.32, 0.22, 0.42, 24);
+    var jaw = new THREE.Mesh(jawGeo, shellMat);
+    jaw.position.set(0, 1.62, 0.08);
+    jaw.renderOrder = 3;
+    bodyGroup.add(jaw);
+
+    var neckGeo = new THREE.CylinderGeometry(0.21, 0.26, 0.44, 24);
+    var neck = new THREE.Mesh(neckGeo, shellMat);
+    neck.position.set(0, 1.36, 0.0);
+    neck.renderOrder = 3;
+    bodyGroup.add(neck);
+
+    // 2. Sculpted Human Torso Shell (LatheGeometry from pelvis y=-1.75 to shoulders y=+1.16)
+    var torsoPoints = [
+      new THREE.Vector2(0.01, -1.78),
+      new THREE.Vector2(0.86, -1.65),
+      new THREE.Vector2(0.92, -1.32),
+      new THREE.Vector2(0.78, -0.78),
+      new THREE.Vector2(0.84, -0.20),
+      new THREE.Vector2(0.98, 0.45),
+      new THREE.Vector2(1.06, 0.92),
+      new THREE.Vector2(0.76, 1.16),
+      new THREE.Vector2(0.26, 1.24)
+    ];
+    var torsoGeo = new THREE.LatheGeometry(torsoPoints, 36);
+    torsoGeo.scale(1.16, 1.0, 0.62);
+    var torsoShell = new THREE.Mesh(torsoGeo, shellMat);
+    torsoShell.renderOrder = 3;
+    bodyGroup.add(torsoShell);
+
+    // Deltoid / Shoulder Caps + Clavicle Arches
+    var shoulderGeo = new THREE.SphereGeometry(0.34, 20, 16);
+    [-1, 1].forEach(function (side) {
+      var cap = new THREE.Mesh(shoulderGeo, shellMat);
+      cap.scale.set(1.15, 0.95, 0.85);
+      cap.position.set(side * 1.12, 0.98, -0.02);
+      cap.renderOrder = 3;
+      bodyGroup.add(cap);
+
+      var clavCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.08, 1.12, 0.34),
+        new THREE.Vector3(side * 0.52, 1.16, 0.24),
+        new THREE.Vector3(side * 1.02, 1.06, 0.0)
+      ]);
+      var clavMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(clavCurve, 16, 0.032, 8, false),
+        new THREE.MeshStandardMaterial({
+          color: 0xbae6fd,
+          emissive: 0x38bdf8,
+          emissiveIntensity: 0.25,
+          transparent: true,
+          opacity: 0.36,
+          depthWrite: false
+        })
+      );
+      clavMesh.renderOrder = 2;
+      bodyGroup.add(clavMesh);
+    });
+
+    // 3. Thoracic Ribcage (10 pairs of costal arches + Sternum + Diaphragm Dome)
+    var boneMat = new THREE.MeshStandardMaterial({
+      color: 0xbae6fd,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.18,
+      roughness: 0.35,
+      transparent: true,
+      opacity: 0.32,
+      depthWrite: false
+    });
+
+    var sternumGeo = new THREE.CylinderGeometry(0.075, 0.055, 0.78, 12);
+    sternumGeo.scale(1.0, 1.0, 0.45);
+    var sternum = new THREE.Mesh(sternumGeo, boneMat);
+    sternum.position.set(0, 0.68, 0.52);
+    sternum.renderOrder = 2;
+    bodyGroup.add(sternum);
+
+    for (var r = 0; r < 10; r++) {
+      var frac = r / 9.0;
+      var ry = 1.02 - frac * 0.82;
+      var rx = 0.62 + Math.sin(frac * Math.PI * 0.82) * 0.36;
+      var rzFront = 0.48 + Math.sin(frac * Math.PI * 0.75) * 0.08;
+      var antEnd = r < 7 ? 0.08 : 0.28 + (r - 7) * 0.14;
+      [-1, 1].forEach(function (side) {
+        var ribCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.08, ry + 0.04, -0.44),
+          new THREE.Vector3(side * rx * 0.78, ry, -0.26),
+          new THREE.Vector3(side * rx, ry - 0.05, 0.06),
+          new THREE.Vector3(side * rx * 0.72, ry - 0.09, rzFront * 0.82),
+          new THREE.Vector3(side * antEnd, ry - 0.10, rzFront)
+        ]);
+        var ribMesh = new THREE.Mesh(
+          new THREE.TubeGeometry(ribCurve, 20, 0.022, 7, false),
+          boneMat
+        );
+        ribMesh.renderOrder = 2;
+        bodyGroup.add(ribMesh);
+      });
+    }
+
+    // Diaphragm Dome
+    var diaphGeo = new THREE.SphereGeometry(0.78, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.45);
+    diaphGeo.scale(1.05, 0.36, 0.62);
+    var diaphragm = new THREE.Mesh(diaphGeo, new THREE.MeshStandardMaterial({
+      color: 0xfb7185,
+      transparent: true,
+      opacity: 0.16,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    }));
+    diaphragm.position.set(0, 0.14, 0.02);
+    diaphragm.renderOrder = 2;
+    bodyGroup.add(diaphragm);
+
+    // 4. Spinal Column (C1–L5 vertebral segments)
+    var vertGeo = new THREE.CylinderGeometry(0.085, 0.09, 0.10, 12);
+    for (var v = 0; v < 18; v++) {
+      var vy = 1.42 - v * 0.155;
+      var vz = -0.46 + Math.sin(v * 0.32) * 0.06;
+      var vert = new THREE.Mesh(vertGeo, boneMat);
+      vert.position.set(0, vy, vz);
+      vert.renderOrder = 1;
+      bodyGroup.add(vert);
+    }
+
+    // 5. Pelvis (Iliac Wings + Pelvic Ring)
+    var iliacGeo = new THREE.TorusGeometry(0.32, 0.075, 10, 22, Math.PI * 1.15);
+    [-1, 1].forEach(function (side) {
+      var iliac = new THREE.Mesh(iliacGeo, boneMat);
+      iliac.position.set(side * 0.48, -1.32, -0.04);
+      iliac.rotation.set(0.35, side * 0.65, side * 0.45);
+      iliac.renderOrder = 2;
+      bodyGroup.add(iliac);
+    });
+
+    // 6. Systemic Major Vessels: Descending Aorta (crimson) & SVC/IVC (sapphire blue)
+    var aortaMat = new THREE.MeshStandardMaterial({
+      color: 0xef4444,
+      emissive: 0x991b1b,
+      emissiveIntensity: 0.35,
+      roughness: 0.28,
+      transparent: true,
+      opacity: 0.88
+    });
+    var aortaCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.02, 0.72, 0.18),
+      new THREE.Vector3(0.06, 0.96, 0.10),
+      new THREE.Vector3(0.05, 0.78, -0.16),
+      new THREE.Vector3(0.04, 0.12, -0.18),
+      new THREE.Vector3(0.03, -0.65, -0.15),
+      new THREE.Vector3(0.02, -1.25, -0.10)
+    ]);
+    var aorta = new THREE.Mesh(new THREE.TubeGeometry(aortaCurve, 32, 0.055, 10, false), aortaMat);
+    aorta.renderOrder = 1;
+    bodyGroup.add(aorta);
+
+    var venaMat = new THREE.MeshStandardMaterial({
+      color: 0x3b82f6,
+      emissive: 0x1d4ed8,
+      emissiveIntensity: 0.30,
+      roughness: 0.28,
+      transparent: true,
+      opacity: 0.85
+    });
+    var venaCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.14, 1.18, 0.06),
+      new THREE.Vector3(-0.14, 0.72, 0.10),
+      new THREE.Vector3(-0.12, 0.08, -0.06),
+      new THREE.Vector3(-0.11, -0.65, -0.08),
+      new THREE.Vector3(-0.10, -1.25, -0.06)
+    ]);
+    var vena = new THREE.Mesh(new THREE.TubeGeometry(venaCurve, 28, 0.052, 10, false), venaMat);
+    vena.renderOrder = 1;
+    bodyGroup.add(vena);
+
+    [-1, 1].forEach(function (side) {
+      var iliacArt = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0.02, -1.25, -0.10),
+        new THREE.Vector3(side * 0.24, -1.55, -0.04),
+        new THREE.Vector3(side * 0.36, -1.82, 0.02)
+      ]);
+      var artMesh = new THREE.Mesh(new THREE.TubeGeometry(iliacArt, 12, 0.036, 8, false), aortaMat);
+      artMesh.renderOrder = 1;
+      bodyGroup.add(artMesh);
+
+      var iliacVein = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.10, -1.25, -0.06),
+        new THREE.Vector3(side * 0.20, -1.55, -0.02),
+        new THREE.Vector3(side * 0.32, -1.82, 0.04)
+      ]);
+      var veinMesh = new THREE.Mesh(new THREE.TubeGeometry(iliacVein, 12, 0.034, 8, false), venaMat);
+      veinMesh.renderOrder = 1;
+      bodyGroup.add(veinMesh);
+    });
+
+    this.scene.add(bodyGroup);
+    this.humanBodyShell = bodyGroup;
+  };
+
+  OrganMapThreeInstance.prototype._buildAnatomicalTwin = function () {
+    this._buildHumanBodyShell();
 
     // 0: Brain
     var brainGroup = new THREE.Group();
@@ -577,20 +811,21 @@
       if (this.renderMode === 'translucent') {
         mat.wireframe = false;
         mat.transparent = true;
-        mat.opacity = 0.36;
-        mat.transmission = 0.78;
-        mat.ior = 1.36;
-        mat.clearcoat = 0.95;
+        mat.opacity = 0.42;
+        mat.depthWrite = false;
+        mat.roughness = 0.18;
+        mat.clearcoat = 0.92;
       } else if (this.renderMode === 'schematic') {
         mat.wireframe = true;
         mat.transparent = true;
         mat.opacity = 0.85;
-        mat.transmission = 0.0;
+        mat.depthWrite = true;
       } else {
         mat.wireframe = false;
         mat.transparent = false;
         mat.opacity = 1.0;
-        mat.transmission = 0.0;
+        mat.depthWrite = true;
+        mat.roughness = 0.28;
         mat.clearcoat = 0.90;
       }
       mat.needsUpdate = true;
@@ -624,7 +859,7 @@
 
   OrganMapThreeInstance.prototype.resetCamera = function () {
     this.targetLookAt = new THREE.Vector3(0, 0.15, 0);
-    this.targetCameraSpherical = { theta: 0.05, phi: 1.48, radius: 5.8 };
+    this.targetCameraSpherical = { theta: 0.08, phi: 1.48, radius: 7.4 };
   };
 
   OrganMapThreeInstance.prototype.updateTwinState = function (payload) {
