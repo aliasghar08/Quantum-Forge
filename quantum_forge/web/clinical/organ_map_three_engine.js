@@ -282,8 +282,6 @@
       metalness: 0.04,
       clearcoat: 0.90,
       clearcoatRoughness: 0.14,
-      sheen: 0.40,
-      sheenColor: new THREE.Color(0xffa6ae),
       clippingPlanes: [this.clipPlane],
       clipShadows: true,
       side: THREE.DoubleSide

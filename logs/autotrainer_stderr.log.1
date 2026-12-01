@@ -372763,3 +372763,475 @@ Traceback (most recent call last):
     cur.execute(sql, params)
 sqlite3.DatabaseError: database disk image is malformed
 [2026-12-01 23:42:06] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:42:35] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:42:35] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:42:35] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:42:35] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:42:35] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'HMG-CoA reductase statin mevaldyl intermediate transition state'
+[2026-12-01 23:42:35] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:42:35] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'levetiracetam synaptic vesicle protein SV2A binding kinetics'
+[2026-12-01 23:42:35] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=HMG-CoA%20reductase%20statin%20mevaldyl%20intermediate%20transition%20state&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:42:35] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'HMG-CoA reductase statin mevaldyl intermediate transition state'
+[2026-12-01 23:42:35] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=levodopa%20aromatic%20L-amino%20acid%20decarboxylase%20PLP%20mechanism%20DFT&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:42:35] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:42:35] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=levetiracetam%20synaptic%20vesicle%20protein%20SV2A%20binding%20kinetics&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:42:35] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'levetiracetam synaptic vesicle protein SV2A binding kinetics'
+[2026-12-01 23:42:36] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.crossref.org/works?query=levodopa%20aromatic%20L-amino%20acid%20decarboxylase%20PLP%20mechanism%20DFT&sort=published&order=desc&rows=2: HTTP Error 429: Too Many Requests
+[2026-12-01 23:42:36] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:42:36] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.crossref.org/works?query=levetiracetam%20synaptic%20vesicle%20protein%20SV2A%20binding%20kinetics&sort=published&order=desc&rows=2: HTTP Error 429: Too Many Requests
+[2026-12-01 23:42:36] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'HMG-CoA reductase statin mevaldyl intermediate transition state'
+[2026-12-01 23:42:36] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'levetiracetam synaptic vesicle protein SV2A binding kinetics'
+[2026-12-01 23:42:37] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:42:37] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:42:37] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:42:37] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:42:37] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:42:41] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:42:41] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:42:41] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:42:41] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:42:41] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:43:09] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:43:09] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:43:09] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:43:09] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:43:09] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:43:09] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'adenosine A1 purinergic receptor AV nodal conduction kinetics'
+[2026-12-01 23:43:09] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'N-acetylcysteine paracetamol NAPQI glutathione conjugation'
+[2026-12-01 23:43:09] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=adenosine%20A1%20purinergic%20receptor%20AV%20nodal%20conduction%20kinetics&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:43:09] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'adenosine A1 purinergic receptor AV nodal conduction kinetics'
+[2026-12-01 23:43:09] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=levodopa%20aromatic%20L-amino%20acid%20decarboxylase%20PLP%20mechanism%20DFT&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:43:09] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=N-acetylcysteine%20paracetamol%20NAPQI%20glutathione%20conjugation&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:43:09] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:43:10] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'N-acetylcysteine paracetamol NAPQI glutathione conjugation'
+[2026-12-01 23:43:10] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.crossref.org/works?query=N-acetylcysteine%20paracetamol%20NAPQI%20glutathione%20conjugation&sort=published&order=desc&rows=2: HTTP Error 429: Too Many Requests
+[2026-12-01 23:43:10] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'N-acetylcysteine paracetamol NAPQI glutathione conjugation'
+[2026-12-01 23:43:11] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'adenosine A1 purinergic receptor AV nodal conduction kinetics'
+[2026-12-01 23:43:11] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:43:16] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:43:16] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:43:16] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:43:16] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:43:16] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:43:20] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:43:20] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:43:20] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:43:20] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:43:20] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:43:48] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:43:48] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:43:48] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:43:48] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:43:48] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:43:48] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'atropine muscarinic acetylcholine receptor M2 antagonism'
+[2026-12-01 23:43:48] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=levodopa%20aromatic%20L-amino%20acid%20decarboxylase%20PLP%20mechanism%20DFT&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:43:48] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:43:48] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'SGLT2 inhibitor dapagliflozin cardiovascular renal mechanism DFT'
+[2026-12-01 23:43:49] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=atropine%20muscarinic%20acetylcholine%20receptor%20M2%20antagonism&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:43:49] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'atropine muscarinic acetylcholine receptor M2 antagonism'
+[2026-12-01 23:43:49] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=SGLT2%20inhibitor%20dapagliflozin%20cardiovascular%20renal%20mechanism%20DFT&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:43:49] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'SGLT2 inhibitor dapagliflozin cardiovascular renal mechanism DFT'
+[2026-12-01 23:43:50] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:43:50] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'atropine muscarinic acetylcholine receptor M2 antagonism'
+[2026-12-01 23:43:50] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'SGLT2 inhibitor dapagliflozin cardiovascular renal mechanism DFT'
+[2026-12-01 23:43:51] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:43:51] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:43:51] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:43:51] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:43:51] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:43:52] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:43:52] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:43:52] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:43:52] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:43:52] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:44:20] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:44:20] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:44:20] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:44:20] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:44:20] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:44:20] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'vasopressin V2 receptor antagonist tolvaptan aquaresis mechanism'
+[2026-12-01 23:44:20] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'clopidogrel P2Y12 receptor active thiol metabolite disulfide formation'
+[2026-12-01 23:44:21] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=levodopa%20aromatic%20L-amino%20acid%20decarboxylase%20PLP%20mechanism%20DFT&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:44:21] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:44:21] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=vasopressin%20V2%20receptor%20antagonist%20tolvaptan%20aquaresis%20mechanism&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:44:21] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'vasopressin V2 receptor antagonist tolvaptan aquaresis mechanism'
+[2026-12-01 23:44:21] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=clopidogrel%20P2Y12%20receptor%20active%20thiol%20metabolite%20disulfide%20formation&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:44:21] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'clopidogrel P2Y12 receptor active thiol metabolite disulfide formation'
+[2026-12-01 23:44:22] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'levodopa aromatic L-amino acid decarboxylase PLP mechanism DFT'
+[2026-12-01 23:44:22] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.crossref.org/works?query=vasopressin%20V2%20receptor%20antagonist%20tolvaptan%20aquaresis%20mechanism&sort=published&order=desc&rows=2: HTTP Error 429: Too Many Requests
+[2026-12-01 23:44:22] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'vasopressin V2 receptor antagonist tolvaptan aquaresis mechanism'
+[2026-12-01 23:44:22] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'clopidogrel P2Y12 receptor active thiol metabolite disulfide formation'
+[2026-12-01 23:44:29] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:44:29] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:44:29] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:44:29] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:44:29] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:44:32] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:44:32] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:44:32] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:44:32] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:44:32] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:45:00] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:45:00] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:45:00] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:45:00] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:45:00] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'N-acetylcysteine paracetamol NAPQI glutathione conjugation'
+[2026-12-01 23:45:01] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'adenosine A1 purinergic receptor AV nodal conduction kinetics'
+[2026-12-01 23:45:01] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'cytochrome P450 CYP2D6 CYP2C9 drug metabolism oxidation mechanism DFT'
+[2026-12-01 23:45:01] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=N-acetylcysteine%20paracetamol%20NAPQI%20glutathione%20conjugation&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:45:01] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'N-acetylcysteine paracetamol NAPQI glutathione conjugation'
+[2026-12-01 23:45:01] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=adenosine%20A1%20purinergic%20receptor%20AV%20nodal%20conduction%20kinetics&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:45:01] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'adenosine A1 purinergic receptor AV nodal conduction kinetics'
+[2026-12-01 23:45:02] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=cytochrome%20P450%20CYP2D6%20CYP2C9%20drug%20metabolism%20oxidation%20mechanism%20DFT&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:45:02] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'cytochrome P450 CYP2D6 CYP2C9 drug metabolism oxidation mechanism DFT'
+[2026-12-01 23:45:03] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.crossref.org/works?query=cytochrome%20P450%20CYP2D6%20CYP2C9%20drug%20metabolism%20oxidation%20mechanism%20DFT&sort=published&order=desc&rows=2: HTTP Error 429: Too Many Requests
+[2026-12-01 23:45:03] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'cytochrome P450 CYP2D6 CYP2C9 drug metabolism oxidation mechanism DFT'
+[2026-12-01 23:45:04] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'adenosine A1 purinergic receptor AV nodal conduction kinetics'
+[2026-12-01 23:45:04] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'N-acetylcysteine paracetamol NAPQI glutathione conjugation'
+[2026-12-01 23:45:09] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:45:09] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:45:09] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:45:09] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:45:09] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:45:12] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:45:12] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:45:12] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:45:12] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:45:12] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:45:40] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:45:40] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:45:40] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:45:40] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:45:40] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'donepezil central acetylcholinesterase inhibition crystal structure'
+[2026-12-01 23:45:41] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'amiodarone potassium channel hERG block arrhythmia transition state'
+[2026-12-01 23:45:41] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'renal proximal tubule organic anion transporter OAT1 clearance'
+[2026-12-01 23:45:41] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=donepezil%20central%20acetylcholinesterase%20inhibition%20crystal%20structure&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:45:41] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'donepezil central acetylcholinesterase inhibition crystal structure'
+[2026-12-01 23:45:41] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=amiodarone%20potassium%20channel%20hERG%20block%20arrhythmia%20transition%20state&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:45:41] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'amiodarone potassium channel hERG block arrhythmia transition state'
+[2026-12-01 23:45:41] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=renal%20proximal%20tubule%20organic%20anion%20transporter%20OAT1%20clearance&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:45:41] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'renal proximal tubule organic anion transporter OAT1 clearance'
+[2026-12-01 23:45:42] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'donepezil central acetylcholinesterase inhibition crystal structure'
+[2026-12-01 23:45:42] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'renal proximal tubule organic anion transporter OAT1 clearance'
+[2026-12-01 23:45:43] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'amiodarone potassium channel hERG block arrhythmia transition state'
+[2026-12-01 23:45:44] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:45:44] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:45:44] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:45:44] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:45:44] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:45:48] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:45:48] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:45:48] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:45:48] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:45:48] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:46:16] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:46:16] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:46:16] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:46:16] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:46:16] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'GLP-1 receptor agonist semaglutide incretin degradation DPP-4'
+[2026-12-01 23:46:16] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'levetiracetam synaptic vesicle protein SV2A binding kinetics'
+[2026-12-01 23:46:16] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'renal proximal tubule organic anion transporter OAT1 clearance'
+[2026-12-01 23:46:16] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=GLP-1%20receptor%20agonist%20semaglutide%20incretin%20degradation%20DPP-4&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:46:16] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'GLP-1 receptor agonist semaglutide incretin degradation DPP-4'
+[2026-12-01 23:46:16] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=renal%20proximal%20tubule%20organic%20anion%20transporter%20OAT1%20clearance&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:46:16] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'renal proximal tubule organic anion transporter OAT1 clearance'
+[2026-12-01 23:46:17] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=levetiracetam%20synaptic%20vesicle%20protein%20SV2A%20binding%20kinetics&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:46:17] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'levetiracetam synaptic vesicle protein SV2A binding kinetics'
+[2026-12-01 23:46:17] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.crossref.org/works?query=levetiracetam%20synaptic%20vesicle%20protein%20SV2A%20binding%20kinetics&sort=published&order=desc&rows=2: HTTP Error 429: Too Many Requests
+[2026-12-01 23:46:17] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'levetiracetam synaptic vesicle protein SV2A binding kinetics'
+[2026-12-01 23:46:18] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'renal proximal tubule organic anion transporter OAT1 clearance'
+[2026-12-01 23:46:19] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'GLP-1 receptor agonist semaglutide incretin degradation DPP-4'
+[2026-12-01 23:46:19] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:46:19] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:46:19] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:46:19] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:46:19] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:46:23] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:46:23] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:46:23] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:46:23] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:46:23] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:46:51] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:46:51] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:46:51] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:46:51] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:46:51] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'amiodarone potassium channel hERG block arrhythmia transition state'
+[2026-12-01 23:46:51] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'atropine muscarinic acetylcholine receptor M2 antagonism'
+[2026-12-01 23:46:51] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'calcimimetic cinacalcet calcium sensing receptor parathyroid'
+[2026-12-01 23:46:51] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=amiodarone%20potassium%20channel%20hERG%20block%20arrhythmia%20transition%20state&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:46:51] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'amiodarone potassium channel hERG block arrhythmia transition state'
+[2026-12-01 23:46:51] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=calcimimetic%20cinacalcet%20calcium%20sensing%20receptor%20parathyroid&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:46:51] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'calcimimetic cinacalcet calcium sensing receptor parathyroid'
+[2026-12-01 23:46:52] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=atropine%20muscarinic%20acetylcholine%20receptor%20M2%20antagonism&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:46:52] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'atropine muscarinic acetylcholine receptor M2 antagonism'
+[2026-12-01 23:46:52] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.crossref.org/works?query=atropine%20muscarinic%20acetylcholine%20receptor%20M2%20antagonism&sort=published&order=desc&rows=2: HTTP Error 429: Too Many Requests
+[2026-12-01 23:46:52] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'atropine muscarinic acetylcholine receptor M2 antagonism'
+[2026-12-01 23:46:53] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'calcimimetic cinacalcet calcium sensing receptor parathyroid'
+[2026-12-01 23:46:53] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'amiodarone potassium channel hERG block arrhythmia transition state'
+[2026-12-01 23:46:59] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:46:59] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:46:59] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:46:59] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:46:59] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:47:02] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:47:02] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:47:02] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:47:02] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:47:02] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:47:30] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:47:30] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:47:30] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:47:30] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:47:30] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'fluoroquinolone ciprofloxacin bacterial DNA gyrase cleavage complex'
+[2026-12-01 23:47:31] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'cephalosporin ceftriaxone penicillin binding protein acylation'
+[2026-12-01 23:47:31] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'donepezil central acetylcholinesterase inhibition crystal structure'
+[2026-12-01 23:47:31] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=fluoroquinolone%20ciprofloxacin%20bacterial%20DNA%20gyrase%20cleavage%20complex&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:47:31] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'fluoroquinolone ciprofloxacin bacterial DNA gyrase cleavage complex'
+[2026-12-01 23:47:31] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=cephalosporin%20ceftriaxone%20penicillin%20binding%20protein%20acylation&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:47:31] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'cephalosporin ceftriaxone penicillin binding protein acylation'
+[2026-12-01 23:47:31] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=donepezil%20central%20acetylcholinesterase%20inhibition%20crystal%20structure&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:47:31] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'donepezil central acetylcholinesterase inhibition crystal structure'
+[2026-12-01 23:47:32] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.crossref.org/works?query=cephalosporin%20ceftriaxone%20penicillin%20binding%20protein%20acylation&sort=published&order=desc&rows=2: HTTP Error 429: Too Many Requests
+[2026-12-01 23:47:32] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'cephalosporin ceftriaxone penicillin binding protein acylation'
+[2026-12-01 23:47:32] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'fluoroquinolone ciprofloxacin bacterial DNA gyrase cleavage complex'
+[2026-12-01 23:47:32] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'donepezil central acetylcholinesterase inhibition crystal structure'
+[2026-12-01 23:47:39] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:47:39] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:47:39] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:47:39] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:47:39] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:47:40] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:47:40] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:47:40] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:47:40] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:47:40] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:48:08] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:48:08] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:48:08] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:48:08] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:48:08] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'PCSK9 inhibitor LDL receptor recycling kinetics'
+[2026-12-01 23:48:08] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'levetiracetam synaptic vesicle protein SV2A binding kinetics'
+[2026-12-01 23:48:08] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'donepezil central acetylcholinesterase inhibition crystal structure'
+[2026-12-01 23:48:09] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=PCSK9%20inhibitor%20LDL%20receptor%20recycling%20kinetics&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:48:09] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'PCSK9 inhibitor LDL receptor recycling kinetics'
+[2026-12-01 23:48:09] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=levetiracetam%20synaptic%20vesicle%20protein%20SV2A%20binding%20kinetics&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:48:09] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'levetiracetam synaptic vesicle protein SV2A binding kinetics'
+[2026-12-01 23:48:09] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=donepezil%20central%20acetylcholinesterase%20inhibition%20crystal%20structure&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:48:09] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'donepezil central acetylcholinesterase inhibition crystal structure'
+[2026-12-01 23:48:09] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.crossref.org/works?query=levetiracetam%20synaptic%20vesicle%20protein%20SV2A%20binding%20kinetics&sort=published&order=desc&rows=2: HTTP Error 429: Too Many Requests
+[2026-12-01 23:48:09] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'levetiracetam synaptic vesicle protein SV2A binding kinetics'
+[2026-12-01 23:48:10] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'PCSK9 inhibitor LDL receptor recycling kinetics'
+[2026-12-01 23:48:12] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'donepezil central acetylcholinesterase inhibition crystal structure'
+[2026-12-01 23:48:18] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:48:18] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:48:18] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:48:18] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:48:18] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:48:19] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:48:19] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:48:19] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:48:19] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:48:19] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
+[2026-12-01 23:48:47] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:48:47] [INFO] AutoSupervisor: 🚀 Starting Autonomous Research & Training Cycle
+[2026-12-01 23:48:47] [INFO] AutoSupervisor: Device acceleration: mps
+[2026-12-01 23:48:47] [INFO] AutoSupervisor: =======================================================
+[2026-12-01 23:48:47] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'organophosphate sarin soman acetylcholinesterase phosphorylation'
+[2026-12-01 23:48:47] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'loop diuretic furosemide NKCC2 cotransporter renal kinetics'
+[2026-12-01 23:48:47] [INFO] LiteratureHarvester: Polling OpenAlex for recent reaction dynamics papers: 'cephalosporin ceftriaxone penicillin binding protein acylation'
+[2026-12-01 23:48:47] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=organophosphate%20sarin%20soman%20acetylcholinesterase%20phosphorylation&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:48:47] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'organophosphate sarin soman acetylcholinesterase phosphorylation'
+[2026-12-01 23:48:47] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=loop%20diuretic%20furosemide%20NKCC2%20cotransporter%20renal%20kinetics&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:48:47] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'loop diuretic furosemide NKCC2 cotransporter renal kinetics'
+[2026-12-01 23:48:47] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.openalex.org/works?search=cephalosporin%20ceftriaxone%20penicillin%20binding%20protein%20acylation&sort=publication_date:desc&per_page=2&mailto=aliasgharinnocent@yahoo.com: HTTP Error 429: Too Many Requests
+[2026-12-01 23:48:47] [INFO] LiteratureHarvester: Polling CrossRef for chemical kinetics research: 'cephalosporin ceftriaxone penicillin binding protein acylation'
+[2026-12-01 23:48:48] [WARNING] LiteratureHarvester: HTTP fetch failed for https://api.crossref.org/works?query=cephalosporin%20ceftriaxone%20penicillin%20binding%20protein%20acylation&sort=published&order=desc&rows=2: HTTP Error 429: Too Many Requests
+[2026-12-01 23:48:48] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'cephalosporin ceftriaxone penicillin binding protein acylation'
+[2026-12-01 23:48:48] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'loop diuretic furosemide NKCC2 cotransporter renal kinetics'
+[2026-12-01 23:48:49] [INFO] LiteratureHarvester: Polling Europe PMC for physician-prescribed clinical pharmacology: 'organophosphate sarin soman acetylcholinesterase phosphorylation'
+[2026-12-01 23:48:54] [INFO] LiteratureHarvester: Polling complete. 0 new research publications registered.
+[2026-12-01 23:48:54] [INFO] AutoSupervisor: Found 8 pending research papers to ingest.
+[2026-12-01 23:48:54] [INFO] DataIngester: Ingesting research paper: 10.1007/s40279-026-02584-4 ('Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management')
+[2026-12-01 23:48:54] [INFO] DataIngester: Constructing 'peptide_hydrolysis' mechanism pathway for 'Insights into Channelopathies and Sport: The Genotype-Positive/Phenotype-Negative Athlete from Molecular Diagnosis to Management'...
+[2026-12-01 23:48:54] [INFO] DataIngester: Generated 16 physically verified frames (peptide_hydrolysis archetype) for DOI 10.1007/s40279-026-02584-4
+[2026-12-01 23:48:57] [INFO] ScholarlyVerifier: 🎉 Published authentic reaction 'lit_10_1007_s40279-026-02584-4' to Firestore /library!
+[2026-12-01 23:48:57] [INFO] DataIngester: ✨ Successfully verified and published reaction lit_10_1007_s40279-026-02584-4 to Firestore /library!
+[2026-12-01 23:48:57] [ERROR] LiteratureHarvester: LedgerWriter error executing '
+            INSERT INTO extracted_structures (doi, system_name, num_atoms, elements, num_frames, energy_unit, extxyz_path, has_ts)
+            VALUES (?, ?, ?, ?, ?, 'eV', ?, 1)
+            ': database disk image is malformed
+[2026-12-01 23:48:57] [ERROR] AutoSupervisor: Error in autonomous cycle: database disk image is malformed
+Traceback (most recent call last):
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 219, in start_loop
+    self.run_cycle()
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/daemon.py", line 151, in run_cycle
+    extxyz_path = self.ingester.ingest_paper(paper)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/data_ingester.py", line 356, in ingest_paper
+    self.writer.submit(
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 125, in submit
+    raise result_box["error"]
+  File "/Users/aliasghar08/development/Quantum Forge Repo/Quantum-Forge/scripts/autonomous_trainer/literature_harvester.py", line 100, in run
+    cur.execute(sql, params)
+sqlite3.DatabaseError: database disk image is malformed
+[2026-12-01 23:48:57] [INFO] AutoSupervisor: Cycle finished. Next check in 28 seconds (~0.47 minutes).
