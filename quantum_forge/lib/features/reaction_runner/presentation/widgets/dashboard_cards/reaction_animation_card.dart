@@ -338,54 +338,50 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: TrajectoryPurpose.values.map((purpose) {
-                          final isSelected = _selectedPurpose == purpose;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: InkWell(
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: TrajectoryPurpose.values.map((purpose) {
+                        final isSelected = _selectedPurpose == purpose;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => _selectPurpose(purpose),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? purpose.color.withValues(alpha: 0.20)
+                                  : Colors.white.withValues(alpha: 0.05),
                               borderRadius: BorderRadius.circular(8),
-                              onTap: () => _selectPurpose(purpose),
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: isSelected
-                                      ? purpose.color.withValues(alpha: 0.20)
-                                      : Colors.white.withValues(alpha: 0.05),
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: isSelected
-                                        ? purpose.color
-                                        : Colors.white.withValues(alpha: 0.12),
-                                    width: isSelected ? 1.5 : 1.0,
-                                  ),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      purpose.icon,
-                                      size: 14,
-                                      color: isSelected ? purpose.color : Colors.white70,
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Text(
-                                      purpose.title,
-                                      style: TextStyle(
-                                        color: isSelected ? Colors.white : Colors.white70,
-                                        fontSize: 12,
-                                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              border: Border.all(
+                                color: isSelected
+                                    ? purpose.color
+                                    : Colors.white.withValues(alpha: 0.12),
+                                width: isSelected ? 1.5 : 1.0,
                               ),
                             ),
-                          );
-                        }).toList(),
-                      ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  purpose.icon,
+                                  size: 14,
+                                  color: isSelected ? purpose.color : Colors.white70,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  purpose.title,
+                                  style: TextStyle(
+                                    color: isSelected ? Colors.white : Colors.white70,
+                                    fontSize: 12,
+                                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }).toList(),
                     ),
                     const SizedBox(height: 6),
 

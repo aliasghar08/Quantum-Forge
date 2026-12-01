@@ -954,11 +954,23 @@ void main() {
       expect(find.byType(ReactionAnimationWidget), findsOneWidget);
       expect(find.byType(ClipRect), findsWidgets);
 
-      // Verify readout is locked to 38px height
-      final readoutFinder = find.byWidgetPredicate(
-        (w) => w is SizedBox && w.height == 38.0,
-      );
-      expect(readoutFinder, findsOneWidget);
+      // Verify readout uses non-scrolling Wrap without horizontal SingleChildScrollView
+      // in the animation header, player, or readout bars.
+      expect(find.byType(Wrap), findsWidgets);
+      final nonSpectrumHorizontalScroll = find.byWidgetPredicate((w) {
+        if (w is! SingleChildScrollView || w.scrollDirection != Axis.horizontal) {
+          return false;
+        }
+        return true;
+      });
+      final spectrumCount = find
+          .descendant(
+            of: find.byType(BondEnergySpectrumWidget),
+            matching: nonSpectrumHorizontalScroll,
+          )
+          .evaluate()
+          .length;
+      expect(nonSpectrumHorizontalScroll.evaluate().length, spectrumCount);
 
       // Verify bond energy spectrum is locked to 240px height
       final bondSpectrumFinder = find.byWidgetPredicate(

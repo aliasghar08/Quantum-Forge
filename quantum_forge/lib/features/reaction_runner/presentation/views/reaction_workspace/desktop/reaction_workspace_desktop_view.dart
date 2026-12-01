@@ -20,194 +20,201 @@ class ReactionWorkspaceDesktopView extends StatelessWidget {
     return Container(
       color: const Color(0xFF0D1117),
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Main Center Workspace (flex: 7)
-          Expanded(
-            flex: 7,
-            child: SingleChildScrollView(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Desktop Header Row
-                  Row(
+      child: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Dedicated Full-Width Row for the 3D Reaction Animation Window
+            SizedBox(
+              width: double.infinity,
+              child: _buildReactionViewerCard(vm),
+            ),
+            const SizedBox(height: 20),
+
+            // Multi-Column Workspace Panels Below
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Main Center Workspace (flex: 7)
+                Expanded(
+                  flex: 7,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.cyanAccent.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Icon(
-                          Icons.blur_on,
-                          color: Colors.cyanAccent,
-                          size: 26,
-                        ),
-                      ),
-                      const SizedBox(width: 14),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+                      // Desktop Header Row
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.cyanAccent.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Icon(
+                              Icons.blur_on,
+                              color: Colors.cyanAccent,
+                              size: 26,
+                            ),
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text(
-                                  vm.reactionTitle,
-                                  style: const TextStyle(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                    letterSpacing: -0.5,
-                                  ),
+                                Row(
+                                  children: [
+                                    Text(
+                                      vm.reactionTitle,
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                        letterSpacing: -0.5,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.teal.withValues(alpha: 0.2),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(
+                                          color: Colors.tealAccent.withValues(alpha: 0.3),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        'TEMPLATE',
+                                        style: TextStyle(
+                                          color: Colors.tealAccent,
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                                const SizedBox(width: 12),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: Colors.teal.withValues(alpha: 0.2),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: Colors.tealAccent.withValues(alpha: 0.3),
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'TEMPLATE',
-                                    style: TextStyle(
-                                      color: Colors.tealAccent,
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  vm.reactionSubtitle,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontStyle: FontStyle.italic,
+                                    color: Colors.grey.shade400,
                                   ),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 3),
-                            Text(
-                              vm.reactionSubtitle,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontStyle: FontStyle.italic,
-                                color: Colors.grey.shade400,
+                          ),
+                          const SizedBox(width: 16),
+                          ElevatedButton.icon(
+                            onPressed: vm.isCalculating ? null : vm.executeTsSearch,
+                            icon: Icon(
+                              vm.isSignedIn ? Icons.science_outlined : Icons.lock_outline,
+                              size: 17,
+                            ),
+                            label: Text(
+                              vm.isCalculating
+                                  ? 'Calculating...'
+                                  : (vm.isSignedIn
+                                      ? 'Execute TS Search'
+                                      : 'Execute TS Search (Sign In)'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
                               ),
                             ),
-                          ],
-                        ),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: Colors.cyanAccent.shade700,
+                              foregroundColor: Colors.black,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 14,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(width: 16),
-                      ElevatedButton.icon(
-                        onPressed: vm.isCalculating ? null : vm.executeTsSearch,
-                        icon: Icon(
-                          vm.isSignedIn ? Icons.science_outlined : Icons.lock_outline,
-                          size: 17,
-                        ),
-                        label: Text(
-                          vm.isCalculating
-                              ? 'Calculating...'
-                              : (vm.isSignedIn
-                                  ? 'Execute TS Search'
-                                  : 'Execute TS Search (Sign In)'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.cyanAccent.shade700,
-                          foregroundColor: Colors.black,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 20,
-                            vertical: 14,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
+                      const SizedBox(height: 20),
+
+                      // Status & Model Accuracy Overview Banner
+                      _buildStatusOverviewCard(),
+                      const SizedBox(height: 16),
+
+                      // Domain-of-Applicability (DoA) Advisory
+                      DomainOfApplicabilityAdvisoryWidget(
+                        chemicalName: vm.reactionTitle,
+                        molecularFormula: vm.reactionSubtitle,
+                        spinMultiplicity: int.tryParse(vm.spinMultiplicity.replaceAll(RegExp(r'[^0-9]'), '')) ?? 1,
                       ),
+                      const SizedBox(height: 10),
+
+                      // Export Actions Wrap
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          const Text(
+                            'Export Actions:',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.grey,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          _exportButton(
+                            Icons.file_download_outlined,
+                            'Export .xyz',
+                            () => vm.exportFile('xyz'),
+                          ),
+                          _exportButton(
+                            Icons.folder_zip_outlined,
+                            'Bundle .zip',
+                            () => vm.exportFile('zip'),
+                          ),
+                          _exportButton(
+                            Icons.science_outlined,
+                            'Trajectory',
+                            () => vm.exportFile('trajectory'),
+                          ),
+                          _exportButton(
+                            Icons.cloud_upload_outlined,
+                            'Save to Cloud',
+                            () => vm.exportFile('firebase'),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+
+                      // Arrhenius Plot Card
+                      _buildArrheniusPlotCard(vm),
+                      const SizedBox(height: 20),
+
+                      // Comprehensive Thermodynamic Properties Grid
+                      _buildThermodynamicsGrid(vm),
+                      const SizedBox(height: 32),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                ),
 
-                  // Status & Model Accuracy Overview Banner
-                  _buildStatusOverviewCard(),
-                  const SizedBox(height: 16),
+                const SizedBox(width: 24),
 
-                  // 3D Reaction Animation Viewer (Bounded 460px with ClipRect)
-                  _buildReactionViewerCard(vm),
-                  const SizedBox(height: 16),
-
-                  // Domain-of-Applicability (DoA) Advisory
-                  DomainOfApplicabilityAdvisoryWidget(
-                    chemicalName: vm.reactionTitle,
-                    molecularFormula: vm.reactionSubtitle,
-                    spinMultiplicity: int.tryParse(vm.spinMultiplicity.replaceAll(RegExp(r'[^0-9]'), '')) ?? 1,
-                  ),
-                  const SizedBox(height: 10),
-
-                  // Export Actions Wrap
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      const Text(
-                        'Export Actions:',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.grey,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      _exportButton(
-                        Icons.file_download_outlined,
-                        'Export .xyz',
-                        () => vm.exportFile('xyz'),
-                      ),
-                      _exportButton(
-                        Icons.folder_zip_outlined,
-                        'Bundle .zip',
-                        () => vm.exportFile('zip'),
-                      ),
-                      _exportButton(
-                        Icons.science_outlined,
-                        'Trajectory',
-                        () => vm.exportFile('trajectory'),
-                      ),
-                      _exportButton(
-                        Icons.cloud_upload_outlined,
-                        'Save to Cloud',
-                        () => vm.exportFile('firebase'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 20),
-
-                  // Arrhenius Plot Card
-                  _buildArrheniusPlotCard(vm),
-                  const SizedBox(height: 20),
-
-                  // Comprehensive Thermodynamic Properties Grid
-                  _buildThermodynamicsGrid(vm),
-                  const SizedBox(height: 32),
-                ],
-              ),
+                // Right Desktop Quantum Controls Rail (flex: 3)
+                Expanded(
+                  flex: 3,
+                  child: _buildQuantumControlsRail(context, vm, palette),
+                ),
+              ],
             ),
-          ),
-
-          const SizedBox(width: 24),
-
-          // Right Desktop Quantum Controls Rail (flex: 3)
-          Expanded(
-            flex: 3,
-            child: SingleChildScrollView(
-              child: _buildQuantumControlsRail(context, vm, palette),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
