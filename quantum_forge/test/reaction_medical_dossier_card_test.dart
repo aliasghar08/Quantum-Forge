@@ -409,6 +409,43 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('SM-2 Mastery: 1/'), findsOneWidget);
     });
+
+    testWidgets('3D Multi-Organ Physics Twin supports PBR mode switching, organ tags toggle, and Full-Screen 3D Theater launch/dismissal', (tester) async {
+      tester.view.physicalSize = const Size(1280, 1024);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(wrapDossier(buildSemaglutideProfile()));
+      await tester.pumpAndSettle();
+
+      // Verify 3D Organ PBR Mode chips & Tags toggle
+      expect(find.text('🥩 Tissue'), findsOneWidget);
+      expect(find.text('💎 Glass'), findsOneWidget);
+      expect(find.text('📐 Schematic'), findsOneWidget);
+      expect(find.text('🏷️ Tags'), findsOneWidget);
+      expect(find.text('Open 3D Organ Lab ↗'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('💎 Glass'));
+      await tester.tap(find.text('💎 Glass'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('🏷️ Tags'));
+      await tester.pumpAndSettle();
+
+      // Launch Full-Screen 3D Multi-Organ Theater
+      final fullscreenBtn = find.byIcon(Icons.fullscreen_rounded).first;
+      await tester.ensureVisible(fullscreenBtn);
+      await tester.tap(fullscreenBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('3D MULTI-ORGAN PHYSICS THEATER'), findsOneWidget);
+      expect(find.text('Launch 3D Organ Workstation ↗'), findsOneWidget);
+
+      // Close Theater
+      await tester.tap(find.byTooltip('Close Theater (Esc)'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('3D MULTI-ORGAN PHYSICS THEATER'), findsNothing);
+    });
   });
 }
 

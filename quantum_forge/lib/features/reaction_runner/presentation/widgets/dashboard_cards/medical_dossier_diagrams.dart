@@ -2,6 +2,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:quantum_forge/core/services/url_service.dart';
 import 'package:quantum_forge/features/pharmacopeia/data/medicine_pharmacology_profile.dart';
+import 'package:quantum_forge/screens/cardio_cath_screen.dart';
+import 'package:quantum_forge/screens/nephro_lab_screen.dart';
+import 'package:quantum_forge/screens/neuro_lab_screen.dart';
+import 'package:quantum_forge/screens/pulmo_vent_screen.dart';
+import 'organ_map_3d_theater_dialog.dart';
+import 'organ_map_three_engine.dart';
 
 // ============================================================================
 // Medical & Biochemical Vector Diagrams for Clinical Dossier
@@ -1749,6 +1755,7 @@ class AnatomicalClinicalInfographicDiagram extends StatefulWidget {
   final int? externalSelectedOrganIndex;
   final ValueChanged<int>? onOrganSelected;
   final List<int> highlightedOrgans;
+  final Map<String, dynamic> twinState;
 
   const AnatomicalClinicalInfographicDiagram({
     super.key,
@@ -1758,6 +1765,7 @@ class AnatomicalClinicalInfographicDiagram extends StatefulWidget {
     this.externalSelectedOrganIndex,
     this.onOrganSelected,
     this.highlightedOrgans = const [],
+    this.twinState = const {},
   });
 
   @override
@@ -1771,6 +1779,22 @@ class _AnatomicalClinicalInfographicDiagramState
   double _rotationY = 0.0;
   double _rotationX = -0.05;
   bool _isDragging = false;
+  String _renderMode = 'photorealistic';
+  double _cutawayDepth = 0.0;
+  bool _showTags = true;
+  OrganMapThreeBridge? _threeBridge;
+
+  @override
+  void initState() {
+    super.initState();
+    OrganMapThreeBridge.ensureViewFactory();
+  }
+
+  @override
+  void dispose() {
+    _threeBridge?.dispose();
+    super.dispose();
+  }
 
   @override
   void didUpdateWidget(covariant AnatomicalClinicalInfographicDiagram oldWidget) {
@@ -1778,7 +1802,13 @@ class _AnatomicalClinicalInfographicDiagramState
     if (widget.externalSelectedOrganIndex != null &&
         widget.externalSelectedOrganIndex != oldWidget.externalSelectedOrganIndex) {
       _selectedOrganIndex = widget.externalSelectedOrganIndex!;
+      _threeBridge?.focusOrgan(_selectedOrganIndex);
     }
+    _threeBridge?.updateTwinState({
+      ...widget.twinState,
+      'selectedOrgan': _selectedOrganIndex,
+      'highlightedOrgans': widget.highlightedOrgans,
+    });
   }
 
   void _handleOrganTap(Offset localPos, double viewWidth, double viewHeight) {
@@ -2034,6 +2064,7 @@ class _AnatomicalClinicalInfographicDiagramState
                     borderRadius: BorderRadius.circular(8),
                     onTap: () {
                       setState(() => _selectedOrganIndex = idx);
+                      _threeBridge?.focusOrgan(idx);
                       widget.onOrganSelected?.call(idx);
                     },
                     child: Container(
@@ -2238,78 +2269,243 @@ class _AnatomicalClinicalInfographicDiagramState
                         return SizedBox(
                           height: viewHeight,
                           width: double.infinity,
-                          child: MouseRegion(
-                            cursor: _isDragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onPanStart: (_) => setState(() => _isDragging = true),
-                              onPanEnd: (_) => setState(() => _isDragging = false),
-                              onPanCancel: () => setState(() => _isDragging = false),
-                              onPanUpdate: (details) {
-                                setState(() {
-                                  _rotationY += details.delta.dx * 0.012;
-                                  _rotationX = (_rotationX + details.delta.dy * 0.012).clamp(-0.55, 0.55);
-                                });
-                              },
-                              onTapUp: (details) => _handleOrganTap(details.localPosition, viewWidth, viewHeight),
-                              child: ClipRRect(
-                                borderRadius: BorderRadius.circular(8),
-                                child: Stack(
-                                  children: [
-                                    Positioned.fill(
-                                      child: CustomPaint(
-                                        painter: _Anatomical3DMannequinPainter(
-                                          activeColor: active.color,
-                                          selectedOrganIndex: _selectedOrganIndex,
-                                          rotationY: _rotationY,
-                                          rotationX: _rotationX,
-                                          isDragging: _isDragging,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Stack(
+                              children: [
+                                if (OrganMapThreeBridge.isSupported)
+                                  Positioned.fill(
+                                    child: HtmlElementView(
+                                      viewType: OrganMapThreeBridge.viewType,
+                                      onPlatformViewCreated: (viewId) {
+                                        final bridge = OrganMapThreeBridge.forView(viewId);
+                                        _threeBridge = bridge;
+                                        if (bridge != null) {
+                                          bridge.onOrganSelected = (idx) {
+                                            if (mounted) {
+                                              setState(() => _selectedOrganIndex = idx);
+                                              widget.onOrganSelected?.call(idx);
+                                            }
+                                          };
+                                          Future<void>.delayed(const Duration(milliseconds: 120), () {
+                                            bridge.setRenderMode(_renderMode);
+                                            bridge.setShowTags(_showTags);
+                                            bridge.setCutawayDepth(_cutawayDepth);
+                                            bridge.updateTwinState({
+                                              ...widget.twinState,
+                                              'selectedOrgan': _selectedOrganIndex,
+                                              'highlightedOrgans': widget.highlightedOrgans,
+                                            });
+                                          });
+                                        }
+                                      },
+                                    ),
+                                  )
+                                else
+                                  Positioned.fill(
+                                    child: MouseRegion(
+                                      cursor: _isDragging ? SystemMouseCursors.grabbing : SystemMouseCursors.grab,
+                                      child: GestureDetector(
+                                        behavior: HitTestBehavior.opaque,
+                                        onPanStart: (_) => setState(() => _isDragging = true),
+                                        onPanEnd: (_) => setState(() => _isDragging = false),
+                                        onPanCancel: () => setState(() => _isDragging = false),
+                                        onPanUpdate: (details) {
+                                          setState(() {
+                                            _rotationY += details.delta.dx * 0.012;
+                                            _rotationX = (_rotationX + details.delta.dy * 0.012).clamp(-0.55, 0.55);
+                                          });
+                                        },
+                                        onTapUp: (details) => _handleOrganTap(details.localPosition, viewWidth, viewHeight),
+                                        child: CustomPaint(
+                                          painter: _Anatomical3DMannequinPainter(
+                                            activeColor: active.color,
+                                            selectedOrganIndex: _selectedOrganIndex,
+                                            rotationY: _rotationY,
+                                            rotationX: _rotationX,
+                                            isDragging: _isDragging,
+                                          ),
                                         ),
                                       ),
                                     ),
-                                    // Floating hint at bottom of 3D canvas
-                                    Positioned(
-                                      bottom: 8,
-                                      left: 12,
-                                      right: 12,
-                                      child: Center(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3.5),
-                                          decoration: BoxDecoration(
-                                            color: Colors.black.withValues(alpha: 0.65),
-                                            borderRadius: BorderRadius.circular(12),
-                                            border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
-                                          ),
-                                          child: Row(
-                                            mainAxisSize: MainAxisSize.min,
-                                            children: [
-                                              Icon(Icons.threed_rotation_rounded, color: active.color, size: 12),
-                                              const SizedBox(width: 5),
-                                              Flexible(
-                                                child: Text(
-                                                  'Drag to orbit 360° · Tap node to inspect',
-                                                  style: TextStyle(
-                                                    color: Colors.white.withValues(alpha: 0.85),
-                                                    fontSize: 9.5,
-                                                    fontWeight: FontWeight.w600,
+                                  ),
+                                // Top 3D PBR Mode + Tags + Fullscreen Bar
+                                Positioned(
+                                  top: 8,
+                                  left: 8,
+                                  right: 8,
+                                  child: Wrap(
+                                    spacing: 4,
+                                    runSpacing: 4,
+                                    alignment: WrapAlignment.spaceBetween,
+                                    children: [
+                                      Wrap(
+                                        spacing: 4,
+                                        children: [
+                                          for (final m in const [
+                                            ('photorealistic', '🥩 Tissue'),
+                                            ('translucent', '💎 Glass'),
+                                            ('schematic', '📐 Schematic'),
+                                          ])
+                                            InkWell(
+                                              borderRadius: BorderRadius.circular(5),
+                                              onTap: () {
+                                                setState(() => _renderMode = m.$1);
+                                                _threeBridge?.setRenderMode(m.$1);
+                                              },
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                                decoration: BoxDecoration(
+                                                  color: _renderMode == m.$1
+                                                      ? const Color(0xFF00E5FF).withValues(alpha: 0.28)
+                                                      : Colors.black.withValues(alpha: 0.65),
+                                                  borderRadius: BorderRadius.circular(5),
+                                                  border: Border.all(
+                                                    color: _renderMode == m.$1 ? const Color(0xFF00E5FF) : Colors.white24,
                                                   ),
-                                                  overflow: TextOverflow.ellipsis,
                                                 ),
+                                                child: Text(m.$2, style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700)),
                                               ),
-                                            ],
+                                            ),
+                                        ],
+                                      ),
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          InkWell(
+                                            borderRadius: BorderRadius.circular(5),
+                                            onTap: () {
+                                              setState(() => _showTags = !_showTags);
+                                              _threeBridge?.setShowTags(_showTags);
+                                            },
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: _showTags
+                                                    ? const Color(0xFF00E676).withValues(alpha: 0.22)
+                                                    : Colors.black.withValues(alpha: 0.65),
+                                                borderRadius: BorderRadius.circular(5),
+                                                border: Border.all(color: _showTags ? const Color(0xFF00E676) : Colors.white24),
+                                              ),
+                                              child: const Text('🏷️ Tags', style: TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700)),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 4),
+                                          InkWell(
+                                            borderRadius: BorderRadius.circular(5),
+                                            onTap: () => OrganMap3dTheaterDialog.open(
+                                              context,
+                                              medicineName: widget.medicineName,
+                                              organProfiles: profiles,
+                                              initialSelectedOrgan: safeIdx,
+                                              highlightedOrgans: widget.highlightedOrgans,
+                                              initialTwinState: widget.twinState,
+                                            ),
+                                            child: Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: Colors.black.withValues(alpha: 0.72),
+                                                borderRadius: BorderRadius.circular(5),
+                                                border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.6)),
+                                              ),
+                                              child: const Icon(Icons.fullscreen_rounded, color: Color(0xFF00E5FF), size: 14),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                // Bottom Zoom + Cutaway Controls
+                                Positioned(
+                                  bottom: 8,
+                                  left: 10,
+                                  right: 10,
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    decoration: BoxDecoration(
+                                      color: Colors.black.withValues(alpha: 0.68),
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: Colors.white12),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        InkWell(
+                                          onTap: () => _threeBridge?.zoomBy(0.84),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(3),
+                                            child: Icon(Icons.zoom_in_rounded, color: Colors.white70, size: 15),
                                           ),
                                         ),
-                                      ),
+                                        InkWell(
+                                          onTap: () => _threeBridge?.zoomBy(1.18),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(3),
+                                            child: Icon(Icons.zoom_out_rounded, color: Colors.white70, size: 15),
+                                          ),
+                                        ),
+                                        InkWell(
+                                          onTap: () => _threeBridge?.resetCamera(),
+                                          child: const Padding(
+                                            padding: EdgeInsets.all(3),
+                                            child: Icon(Icons.center_focus_strong_rounded, color: Color(0xFF00E5FF), size: 14),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        const Text('Cut:', style: TextStyle(color: Colors.white60, fontSize: 9.5)),
+                                        Expanded(
+                                          child: SliderTheme(
+                                            data: SliderTheme.of(context).copyWith(
+                                              trackHeight: 2,
+                                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
+                                              overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+                                            ),
+                                            child: Slider(
+                                              value: _cutawayDepth,
+                                              min: 0.0,
+                                              max: 1.0,
+                                              onChanged: (v) {
+                                                setState(() => _cutawayDepth = v);
+                                                _threeBridge?.setCutawayDepth(v);
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
+                              ],
                             ),
                           ),
                         );
                       },
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          final screen = switch (safeIdx) {
+                            0 => const NeuroLabScreen(),
+                            3 => const CardioCathScreen(),
+                            4 => const NephroLabScreen(),
+                            _ => const PulmoVentScreen(),
+                          };
+                          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+                        },
+                        icon: const Icon(Icons.open_in_new_rounded, size: 13),
+                        label: const Text('Open 3D Organ Lab ↗', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF00E5FF),
+                          side: const BorderSide(color: Color(0xFF00E5FF)),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
 
                     // Active Selected Organ Card
                     Container(

@@ -25,6 +25,7 @@ import 'package:quantum_forge/features/education/presentation/widgets/study_card
 import '../domain_of_applicability_advisory_widget.dart';
 import 'dossier_drug_twin_resolver.dart';
 import 'medical_dossier_diagrams.dart';
+import 'organ_map_3d_theater_dialog.dart';
 import 'research_ui.dart';
 
 class ReactionMedicalDossierCard extends StatefulWidget {
@@ -770,7 +771,7 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
         ),
         const SizedBox(height: 14),
 
-        // Dynamic Anatomical Silhouette & Clinical Poster
+        // Dynamic Three.js WebGL Multi-Organ Physics Twin & Clinical Poster
         AnatomicalClinicalInfographicDiagram(
           palette: palette,
           medicineName: p.genericName,
@@ -778,6 +779,18 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           highlightedOrgans: _highlightedOrgans,
           externalSelectedOrganIndex:
               _highlightedOrgans.isNotEmpty ? _highlightedOrgans.first : null,
+          twinState: {
+            'occupancy': _receptorOccupancy,
+            'egfr': _pkEgfrMlMin,
+            'dose': _pkDoseMultiplier,
+            'cyp': _pkCypPhenotype,
+            'hepatic': _pkHepaticChildPugh,
+            'species': _pkSpecies,
+            'toxicAlert': p.blackBoxWarning.isNotEmpty && !_antidoteAdministered,
+            'antidoteActive': _antidoteAdministered,
+            'heartRate': (_activeVitalsSnapshot?.hrBpm ?? 74).toDouble(),
+            'respiratoryRate': (_activeVitalsSnapshot?.rrBpm ?? 16).toDouble(),
+          },
         ),
         const SizedBox(height: 14),
 
@@ -3083,6 +3096,23 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                   ],
                 ),
               ],
+            ),
+          ),
+          IconButton(
+            tooltip: 'Open Full-Screen 3D Organ Theater',
+            icon: const Icon(Icons.fullscreen_rounded, color: Color(0xFF00E5FF)),
+            onPressed: () => OrganMap3dTheaterDialog.open(
+              context,
+              medicineName: p.genericName,
+              organProfiles: twin.organProfiles,
+              initialSelectedOrgan: _highlightedOrgans.isNotEmpty ? _highlightedOrgans.first : 1,
+              highlightedOrgans: _highlightedOrgans,
+              initialTwinState: {
+                'occupancy': _receptorOccupancy,
+                'egfr': _pkEgfrMlMin,
+                'dose': _pkDoseMultiplier,
+                'antidoteActive': _antidoteAdministered,
+              },
             ),
           ),
         ],
