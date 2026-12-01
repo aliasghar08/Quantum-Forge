@@ -259,7 +259,8 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
                                 maxEnergyIndex: (widget.initialEnergyProfile != null && widget.initialEnergyProfile!.isNotEmpty)
                                     ? widget.initialEnergyProfile!.indexOf(widget.initialEnergyProfile!.reduce(math.max))
                                     : (_trajectoryBundle?.tsFrame ?? _tsFrame),
-                                frameRateOverride: _previewFps,
+                                initialPlaybackSpeed: 0.5,
+                                dwellAtEndpoints: true,
                               ),
               ),
             ),
@@ -1114,14 +1115,6 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
   /// frame. Passing this to the animation widget as `maxEnergyIndex` makes the
   /// readout's "TS frame" line agree with the profile.
   static const int _tsFrame = _previewFrames ~/ 2;
-
-  /// Playback rate for the preview.
-  ///
-  /// Four frames per second makes a full pass about thirty seconds — long
-  /// enough to read the mechanism, short enough not to be tedious. Slower
-  /// than Avogadro's 5 FPS default because the preview is meant to be read
-  /// rather than skimmed.
-  static const int _previewFps = 4;
 
   /// Radial distance, in ångström, that a phantom atom is displaced from its
   /// matched partner's position.

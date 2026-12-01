@@ -58,7 +58,7 @@ class EnergyProfileCard extends StatelessWidget {
             ),
           ),
           SizedBox(
-            height: 280,
+            height: 320,
             child: KineticChartWidget(
               energyProfile: energyProfile,
               referenceEa: referenceEa,

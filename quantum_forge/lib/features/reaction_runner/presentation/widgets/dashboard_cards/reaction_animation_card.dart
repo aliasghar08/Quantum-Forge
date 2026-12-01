@@ -89,8 +89,8 @@ enum TrajectoryPurpose {
     tag: 'User Defined',
     description: 'Fine-tune the exact frame count (10–121 frames), playback rate (5–60 FPS), and speed.',
     frames: 61,
-    fps: 15,
-    speed: 1.0,
+    fps: 5,
+    speed: 0.5,
     icon: Icons.tune_rounded,
     color: Color(0xFF26A69A),
   );
@@ -565,7 +565,7 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
                         ),
                         Wrap(
                           spacing: 4,
-                          children: [10, 15, 24, 30, 60].map((fps) {
+                          children: [5, 10, 15, 24, 30, 60].map((fps) {
                             final isSel = _targetFps == fps;
                             return InkWell(
                               borderRadius: BorderRadius.circular(4),

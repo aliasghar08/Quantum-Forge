@@ -284,8 +284,8 @@ class ReactionWorkspaceMobileView extends StatelessWidget {
       (t) => t.id == 'ozonolysis',
       orElse: () => kReactionTemplates.first,
     );
-    final frames = ReactionPreviewTrajectoryGenerator.generateTrajectory(template);
-    final energyProfile = ReactionPreviewTrajectoryGenerator.generateEnergyProfile(template.referenceEa);
+    final frames = ReactionPreviewTrajectoryGenerator.generateTrajectory(template, frameCount: 61);
+    final energyProfile = ReactionPreviewTrajectoryGenerator.generateEnergyProfile(template.referenceEa, frameCount: 61);
 
     return Container(
       width: double.infinity,
@@ -299,7 +299,7 @@ class ReactionWorkspaceMobileView extends StatelessWidget {
         child: ReactionAnimationWidget(
           trajectoryFrames: frames,
           energyProfile: energyProfile,
-          maxEnergyIndex: ReactionPreviewTrajectoryGenerator.tsFrame,
+          maxEnergyIndex: frames.length ~/ 2,
           initialPlaybackSpeed: 0.5,
           dwellAtEndpoints: true,
           dynamicBonding: false,

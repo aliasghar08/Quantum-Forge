@@ -77,7 +77,7 @@ class _EnergyGraphStrip extends StatelessWidget {
   /// Strip height. Tuned to sit unobtrusively below the bond-energies panel
   /// and above the timeline slider — 34 px is enough for a readable curve,
   /// a baseline, and the TS marker without stealing space from the canvas.
-  static const double _height = 34;
+  static const double _height = 140;
 
   /// Pixels of horizontal padding inside the strip's own coordinate space.
   /// Shared with the painters (see their `_leftPad`/`_rightPad` constants) so
@@ -363,7 +363,7 @@ extension _EnergyGraphIntegration on _ReactionAnimationWidgetState {
       return const SizedBox.shrink();
     }
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+      padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
       child: RepaintBoundary(
         child: _EnergyGraphStrip(
           profile: profile,

@@ -39,7 +39,7 @@ class BondEnergySpectrumWidget extends StatefulWidget {
   const BondEnergySpectrumWidget({
     super.key,
     required this.bonds,
-    this.height = 240,
+    this.height = 300,
   });
 
   @override

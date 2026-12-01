@@ -972,9 +972,9 @@ void main() {
           .length;
       expect(nonSpectrumHorizontalScroll.evaluate().length, spectrumCount);
 
-      // Verify bond energy spectrum is locked to 240px height
+      // Verify bond energy spectrum is locked to 300px height
       final bondSpectrumFinder = find.byWidgetPredicate(
-        (w) => w is BondEnergySpectrumWidget && w.height == 240.0,
+        (w) => w is BondEnergySpectrumWidget && w.height == 300.0,
       );
       expect(bondSpectrumFinder, findsOneWidget);
     } finally {
