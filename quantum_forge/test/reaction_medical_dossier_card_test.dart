@@ -257,5 +257,158 @@ void main() {
     // Aspirin should not be selected in the active card
     expect(find.text('❤️ Aspirin (Acetylsalicylic Acid)'), findsNothing);
   });
+
+  group('Living Drug Twin Interactive Upgrades', () {
+    MedicinePharmacologyProfile buildSemaglutideProfile() {
+      return const MedicinePharmacologyProfile(
+        id: 'pharma-semaglutide',
+        genericName: 'Semaglutide',
+        iupacName: 'GLP-1 (7-37) Aib8 Arg34 Lys26-(C18-diacid) analog',
+        brandNames: ['Ozempic', 'Wegovy', 'Rybelsus'],
+        targetDisciplines: [TargetDiscipline.mbbs, TargetDiscipline.pharmD],
+        specialty: PharmacologicalSpecialty.cardiology,
+        chemicalClass: 'GLP-1 Receptor Agonist (Incretin Mimetic)',
+        engagementType: TargetEngagementType.nonCovalentReceptorBinding,
+        therapeuticIndications:
+            '• Type 2 Diabetes Mellitus (T2DM)\n• Cardiovascular Risk Reduction\n• Chronic Weight Management',
+        clinicalStaging: '0.25 mg SC weekly x4w -> 0.5 mg -> 1.0–2.4 mg SC weekly.',
+        sourceAndOrigin: 'Engineered from native human GLP-1 (7-37) incretin hormone.',
+        discoveryHistory: 'Developed to resist DPP-4 cleavage and bind serum albumin.',
+        syntheticRoute: 'Native GLP-1 -> Aib8 DPP-4 shield -> C18 fatty diacid tether',
+        molecularTarget: 'Glucagon-like Peptide-1 Receptor (GLP-1R)',
+        pdbAccession: '7KI0',
+        modeOfAction: 'Binds GLP-1R extracellular domain -> Gs coupling -> cAMP/PKA insulinotropic cascade.',
+        downstreamSignaling: 'Glucose-dependent insulin secretion, glucagon suppression, delayed gastric emptying.',
+        absorptionAndDistribution: 'SC bioavailability ~89%; >99% albumin bound via C18 fatty diacid.',
+        metabolismAndElimination: 'Proteolytic cleavage of peptide backbone and beta-oxidation of fatty diacid; renal & fecal excretion.',
+        eliminationHalfLifeHours: 168.0,
+        comparativeSpeciesPharmacology: 'Primarily human clinical therapy; monitor GI motility.',
+        transitionStateDescription: 'Induced-fit GPCR TM6 outward swing stabilizing Gs alpha subunit.',
+        activationBarrierKcalMol: 14.5,
+        catalyticResidues: 'Arg-380, Glu-364, Tyr-152',
+        activeSitePocketResidues: 'Arg-380, Glu-364, Tyr-152',
+        bindingFreeEnergyDeltaGKcalMol: -12.4,
+        bindingAffinityKiOrIc50: 'EC50 = 6.2 pM',
+        associatedReactionId: 'med-semaglutide-01',
+        contraindications: 'Personal or family history of medullary thyroid carcinoma (MTC) or MEN2.',
+        adverseEffectsAndToxicity: 'Nausea, vomiting, delayed gastric emptying, acute pancreatitis risk.',
+        blackBoxWarning: 'Risk of Thyroid C-Cell Tumors (MTC) observed in rodent studies.',
+        antidoteAndRescue: 'No specific antidote; supportive IV crystalloids, ondansetron, and dextrose if hypoglycemic.',
+        clinicalGuidelines: ['ADA Standards of Care in Diabetes'],
+        primaryDoi: '10.1056/NEJMoa1607141',
+        pubmedId: '27633186',
+        highYieldExamPearls: [
+          'Aib8 substitution prevents DPP-4 degradation while C18 diacid enables weekly dosing.',
+          'Contraindicated in MEN2 and medullary thyroid carcinoma.',
+        ],
+      );
+    }
+
+    Widget wrapDossier(MedicinePharmacologyProfile profile) {
+      return MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => ThemeNotifier()),
+        ],
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ReactionMedicalDossierCard(profile: profile),
+            ),
+          ),
+        ),
+      );
+    }
+
+    testWidgets('Semaglutide Tab 6 never leaks Salicylate or Feline APAP and supports 1-tap antidote rescue', (tester) async {
+      tester.view.physicalSize = const Size(1280, 1024);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(wrapDossier(buildSemaglutideProfile()));
+      await tester.pumpAndSettle();
+
+      // Verify Cognitive Depth Switcher & Ask This Drug bar
+      expect(find.text('Foundational'), findsOneWidget);
+      expect(find.text('Clinical / USMLE'), findsOneWidget);
+      expect(find.text('Quantum / Research'), findsOneWidget);
+      await tester.tap(find.text('Mechanism & target?'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Mechanism & Target'), findsOneWidget);
+
+      // Switch to Toxicology & Rescue Tab
+      final toxTab = find.text('Toxicology & Rescue');
+      await tester.ensureVisible(toxTab);
+      await tester.tap(toxTab);
+      await tester.pumpAndSettle();
+
+      // Must NOT leak Salicylate or Feline APAP OSCE
+      expect(find.textContaining('BIPHASIC ACID-BASE TOXICOLOGY'), findsNothing);
+      expect(find.textContaining('FELINE'), findsNothing);
+      expect(find.textContaining('GLP-1 AGONIST GI MOTILITY'), findsOneWidget);
+
+      // 1-Tap Antidote Rescue
+      final rescueBtn = find.text('Simulate Antidote Rescue');
+      await tester.ensureVisible(rescueBtn);
+      await tester.tap(rescueBtn);
+      await tester.pumpAndSettle();
+      expect(find.text('RESCUE ACTIVE'), findsOneWidget);
+      expect(find.text('Reset Crisis'), findsOneWidget);
+    });
+
+    testWidgets('Tab 4 PK simulator recalculates across CYP450/Species, Tab 5 Alanine scan shifts barrier, Tab 7 Blur-to-Reveal works', (tester) async {
+      tester.view.physicalSize = const Size(1280, 1024);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      await tester.pumpWidget(wrapDossier(kClinicalPharmacopeiaDatabase.first));
+      await tester.pumpAndSettle();
+
+      // Tab 4: ADME & Species PK Simulator
+      final admeTab = find.text('ADME & Species');
+      await tester.ensureVisible(admeTab);
+      await tester.tap(admeTab);
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('48h PLASMA CONCENTRATION'), findsOneWidget);
+      await tester.tap(find.text('Feline'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('PM'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Feline (PM)'), findsOneWidget);
+
+      // Tab 5: Quantum TS & In-Silico Alanine Scanning
+      final tsTab = find.text('Quantum TS & Residues');
+      await tester.ensureVisible(tsTab);
+      await tester.tap(tsTab);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Ser-530'), findsOneWidget);
+      await tester.tap(find.text('Ser-530'));
+      await tester.pumpAndSettle();
+      expect(find.text('Ser-530 → Ala (Mutant)'), findsOneWidget);
+      expect(find.textContaining('+3.4 Ala Scan'), findsOneWidget);
+
+      // Tab 7: Blur-to-Reveal Study Mode
+      final evidenceTab = find.text('Evidence & Pearls');
+      await tester.ensureVisible(evidenceTab);
+      await tester.tap(evidenceTab);
+      await tester.pumpAndSettle();
+
+      final blurToggle = find.text('Blur-to-Reveal Study Mode');
+      await tester.ensureVisible(blurToggle);
+      await tester.tap(blurToggle);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Tap to reveal board exam pearl'), findsWidgets);
+
+      await tester.tap(find.textContaining('Tap to reveal board exam pearl').first);
+      await tester.pumpAndSettle();
+      expect(find.text('Good'), findsOneWidget);
+      await tester.tap(find.text('Good'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('SM-2 Mastery: 1/'), findsOneWidget);
+    });
+  });
 }
 

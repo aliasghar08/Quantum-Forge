@@ -217,41 +217,156 @@ Widget _buildDiagramRepositoryTag(VerifiedRepositoryType type) {
 
 /// 1. Biochemical Cascade & Enzyme Inhibition Cycle
 /// Visualizes the Arachidonic Acid cascade and the precise site of Aspirin block.
+/// Shared specification types for 100% drug-dynamic dossier diagrams.
+@immutable
+class CascadeNodeSpec {
+  final String title;
+  final String subtitle;
+  final String desc;
+  final Color color;
+  final IconData icon;
+
+  const CascadeNodeSpec({
+    required this.title,
+    required this.subtitle,
+    required this.desc,
+    required this.color,
+    required this.icon,
+  });
+}
+
+@immutable
+class AdmeStageSpec {
+  final String step;
+  final String organ;
+  final IconData icon;
+  final Color color;
+  final String data;
+
+  const AdmeStageSpec({
+    required this.step,
+    required this.organ,
+    required this.icon,
+    required this.color,
+    required this.data,
+  });
+}
+
+@immutable
+class ToxicologyStageSpec {
+  final String step;
+  final String title;
+  final String detail;
+  final Color color;
+  final IconData icon;
+
+  const ToxicologyStageSpec({
+    required this.step,
+    required this.title,
+    required this.detail,
+    required this.color,
+    required this.icon,
+  });
+}
+
+@immutable
+class SynthesisStepSpec {
+  final String era;
+  final String name;
+  final String detail;
+  final String stabilityNote;
+  final String halfLifeDelta;
+  final Color color;
+  final IconData icon;
+
+  const SynthesisStepSpec({
+    required this.era,
+    required this.name,
+    required this.detail,
+    required this.stabilityNote,
+    required this.halfLifeDelta,
+    required this.color,
+    required this.icon,
+  });
+}
+
+@immutable
+class OrganProfileSpec {
+  final String organ;
+  final String badge;
+  final Color color;
+  final IconData icon;
+  final String primarySign;
+  final String pathophysiology;
+  final String clinicalManagement;
+  final String citation;
+  final String doi;
+
+  const OrganProfileSpec({
+    required this.organ,
+    required this.badge,
+    required this.color,
+    required this.icon,
+    required this.primarySign,
+    required this.pathophysiology,
+    required this.clinicalManagement,
+    required this.citation,
+    required this.doi,
+  });
+}
+
 class BiochemicalCascadeCycleDiagram extends StatefulWidget {
   final dynamic palette;
   final bool isAspirin;
-  const BiochemicalCascadeCycleDiagram({super.key, required this.palette, this.isAspirin = true});
+  final List<CascadeNodeSpec>? customNodes;
+  final String? drugName;
+  final double receptorOccupancy;
+  final String? secondMessengerName;
+  final String? primaryReference;
+  final List<DiagramSourceCitation>? citations;
+
+  const BiochemicalCascadeCycleDiagram({
+    super.key,
+    required this.palette,
+    this.isAspirin = true,
+    this.customNodes,
+    this.drugName,
+    this.receptorOccupancy = 0.75,
+    this.secondMessengerName,
+    this.primaryReference,
+    this.citations,
+  });
 
   @override
   State<BiochemicalCascadeCycleDiagram> createState() => _BiochemicalCascadeCycleDiagramState();
 }
 
 class _BiochemicalCascadeCycleDiagramState extends State<BiochemicalCascadeCycleDiagram> {
-  int _selectedNode = 2; // Default to COX enzyme block
+  int _selectedNode = 2; // Default to target block
 
-  final List<({String title, String subtitle, String desc, Color color, IconData icon})> _nodes = [
-    (
+  final List<CascadeNodeSpec> _defaultNodes = const [
+    CascadeNodeSpec(
       title: 'Membrane Phospholipids',
       subtitle: 'Cellular Lipid Bilayer',
       desc: 'Cleaved by Phospholipase A₂ (PLA₂) in response to inflammatory, physical, or chemical stimuli.',
       color: Color(0xFF4FC3F7),
       icon: Icons.layers_rounded,
     ),
-    (
+    CascadeNodeSpec(
       title: 'Arachidonic Acid (AA)',
       subtitle: '20-Carbon Polyunsaturated Fatty Acid',
       desc: 'Free substrate released into the cytosol, directed into the hydrophobic core of cyclooxygenase enzymes.',
       color: Color(0xFFFFB74D),
       icon: Icons.grain_rounded,
     ),
-    (
+    CascadeNodeSpec(
       title: 'COX-1 & COX-2 Enzymes',
       subtitle: '🛑 DRUG TARGET: IRREVERSIBLE INHIBITION',
       desc: 'Aspirin enters the hydrophobic tunnel and covalently transfers acetyl to Ser-530 (COX-1) & Ser-516 (COX-2), sterically blocking AA from catalytic Tyr-385.',
       color: Color(0xFFFF5252),
       icon: Icons.block_flipped,
     ),
-    (
+    CascadeNodeSpec(
       title: 'PGG₂ / PGH₂ Intermediates',
       subtitle: 'Cyclic Endoperoxides',
       desc: 'Unstable endoperoxide intermediates normally converted by downstream cell-specific synthases.',
@@ -262,7 +377,12 @@ class _BiochemicalCascadeCycleDiagramState extends State<BiochemicalCascadeCycle
 
   @override
   Widget build(BuildContext context) {
-    final active = _nodes[_selectedNode];
+    final nodes = (widget.customNodes != null && widget.customNodes!.isNotEmpty)
+        ? widget.customNodes!
+        : _defaultNodes;
+    final safeIdx = _selectedNode.clamp(0, nodes.length - 1);
+    final active = nodes[safeIdx];
+    final occPct = (widget.receptorOccupancy.clamp(0.0, 1.0) * 100).round();
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -320,9 +440,9 @@ class _BiochemicalCascadeCycleDiagramState extends State<BiochemicalCascadeCycle
                 spacing: 8,
                 runSpacing: 8,
                 crossAxisAlignment: WrapCrossAlignment.center,
-                children: List.generate(_nodes.length, (i) {
-                  final node = _nodes[i];
-                  final isSelected = _selectedNode == i;
+                children: List.generate(nodes.length, (i) {
+                  final node = nodes[i];
+                  final isSelected = safeIdx == i;
                   return Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -368,7 +488,7 @@ class _BiochemicalCascadeCycleDiagramState extends State<BiochemicalCascadeCycle
                           ),
                         ),
                       ),
-                      if (i < _nodes.length - 1 && !isNarrow) ...[
+                      if (i < nodes.length - 1 && !isNarrow) ...[
                         const SizedBox(width: 4),
                         const Icon(Icons.arrow_forward_rounded, color: Colors.white38, size: 14),
                       ],
@@ -381,33 +501,44 @@ class _BiochemicalCascadeCycleDiagramState extends State<BiochemicalCascadeCycle
 
           const SizedBox(height: 12),
 
-          // ── Three Divergent Terminal Branches ──────────────────────────────
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _buildBranchPill(
-                title: 'Platelet TXA₂ Pathway',
-                status: 'BLOCKED (8-10 Days)',
-                icon: Icons.bloodtype_rounded,
-                color: Colors.redAccent,
-                effect: 'Anti-thrombotic: Blocks platelet aggregation for platelet lifespan.',
-              ),
-              _buildBranchPill(
-                title: 'Endothelial PGI₂ Pathway',
-                status: 'PRESERVED / RECOVERABLE',
-                icon: Icons.favorite_rounded,
-                color: const Color(0xFF00E676),
-                effect: 'Vasodilation & anti-aggregation restored via nucleated endothelial resynthesis.',
-              ),
-              _buildBranchPill(
-                title: 'Inflammatory PGE₂ / PGF₂ₐ',
-                status: 'SUPPRESSED',
-                icon: Icons.local_fire_department_rounded,
-                color: const Color(0xFFFFB300),
-                effect: 'Analgesia, antipyresis, and reduction of peripheral hyperalgesia.',
-              ),
-            ],
+          // ── Live Second-Messenger Occupancy Meter ──────────────────────────
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.25)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      widget.secondMessengerName ?? 'Downstream Second-Messenger Coupling',
+                      style: const TextStyle(color: Color(0xFF00E5FF), fontSize: 10.5, fontWeight: FontWeight.w700),
+                    ),
+                    Text(
+                      'Occupancy: $occPct%',
+                      style: const TextStyle(color: Color(0xFF00E676), fontSize: 10.5, fontFamily: 'monospace', fontWeight: FontWeight.w800),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 5),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(4),
+                  child: LinearProgressIndicator(
+                    value: widget.receptorOccupancy.clamp(0.0, 1.0),
+                    minHeight: 6,
+                    backgroundColor: Colors.white12,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      occPct >= 80 ? const Color(0xFF00E676) : const Color(0xFF00E5FF),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
 
           const SizedBox(height: 12),
@@ -455,63 +586,16 @@ class _BiochemicalCascadeCycleDiagramState extends State<BiochemicalCascadeCycle
             ),
           ),
           const SizedBox(height: 12),
-          const VerificationSourceFooter(
-            primaryReference: 'Picot et al., Nature 1994 (COX-1 3D Architecture)',
-            citations: [
-              DiagramSourceCitation(label: 'Nature 1994', type: 'DOI', identifier: '10.1038/367243a0'),
-              DiagramSourceCitation(label: 'RCSB Protein Data Bank', type: 'PDB', identifier: '1PTH'),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBranchPill({
-    required String title,
-    required String status,
-    required IconData icon,
-    required Color color,
-    required String effect,
-  }) {
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 320),
-      padding: const EdgeInsets.all(9),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 14, color: color),
-              const SizedBox(width: 6),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w800),
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
-                decoration: BoxDecoration(
-                  color: color.withValues(alpha: 0.2),
-                  borderRadius: BorderRadius.circular(4),
-                ),
-                child: Text(
-                  status,
-                  style: TextStyle(color: color, fontSize: 8.5, fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            effect,
-            style: const TextStyle(color: Colors.white70, fontSize: 10.5, height: 1.35),
+          VerificationSourceFooter(
+            primaryReference: widget.primaryReference ??
+                (widget.drugName != null
+                    ? '${widget.drugName} Mechanistic Pharmacology'
+                    : 'Picot et al., Nature 1994 (COX-1 3D Architecture)'),
+            citations: widget.citations ??
+                const [
+                  DiagramSourceCitation(label: 'Nature 1994', type: 'DOI', identifier: '10.1038/367243a0'),
+                  DiagramSourceCitation(label: 'RCSB Protein Data Bank', type: 'PDB', identifier: '1PTH'),
+                ],
           ),
         ],
       ),
@@ -525,16 +609,80 @@ class _BiochemicalCascadeCycleDiagramState extends State<BiochemicalCascadeCycle
 class PkPlasmaCurveDiagram extends StatelessWidget {
   final dynamic palette;
   final double halfLifeHours;
-  const PkPlasmaCurveDiagram({super.key, required this.palette, this.halfLifeHours = 0.33});
+  final double doseMultiplier;
+  final double egfrMlMin;
+  final String hepaticChildPugh;
+  final String cypPhenotype;
+  final String species;
+  final double mec;
+  final double mtc;
+  final double cMaxBase;
+  final double tMaxHours;
+  final String unit;
+  final String? drugName;
+  final String? primaryReference;
+  final List<DiagramSourceCitation>? citations;
+
+  const PkPlasmaCurveDiagram({
+    super.key,
+    required this.palette,
+    this.halfLifeHours = 0.33,
+    this.doseMultiplier = 1.0,
+    this.egfrMlMin = 95.0,
+    this.hepaticChildPugh = 'A',
+    this.cypPhenotype = 'EM',
+    this.species = 'Human',
+    this.mec = 50.0,
+    this.mtc = 300.0,
+    this.cMaxBase = 180.0,
+    this.tMaxHours = 1.0,
+    this.unit = 'mg/L',
+    this.drugName,
+    this.primaryReference,
+    this.citations,
+  });
+
+  double get effectiveClearanceScale {
+    final renalFactor = (egfrMlMin / 95.0).clamp(0.2, 1.35);
+    final hepaticFactor = switch (hepaticChildPugh) {
+      'B' => 0.68,
+      'C' => 0.42,
+      _ => 1.0,
+    };
+    final cypFactor = switch (cypPhenotype) {
+      'PM' => 0.38,
+      'IM' => 0.72,
+      'UM' => 1.65,
+      _ => 1.0,
+    };
+    final speciesFactor = switch (species) {
+      'Feline' => 0.35,
+      'Canine' => 0.85,
+      'Equine' => 1.15,
+      _ => 1.0,
+    };
+    return (renalFactor * 0.4 + hepaticFactor * 0.3 + cypFactor * 0.3) * speciesFactor;
+  }
+
+  double get effectiveHalfLife => (halfLifeHours / effectiveClearanceScale).clamp(0.1, 320.0);
+  double get effectiveCmax => cMaxBase * doseMultiplier * (1.0 / effectiveClearanceScale.clamp(0.45, 1.8));
+  double get effectiveTmax => (tMaxHours / (effectiveClearanceScale.clamp(0.5, 1.6))).clamp(0.25, 24.0);
 
   @override
   Widget build(BuildContext context) {
+    final cMaxEff = effectiveCmax;
+    final tHalfEff = effectiveHalfLife;
+    final isToxic = cMaxEff > mtc;
+    final isSubtherapeutic = cMaxEff < mec;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A).withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFF9100).withValues(alpha: 0.35)),
+        border: Border.all(
+          color: (isToxic ? Colors.redAccent : const Color(0xFFFF9100)).withValues(alpha: 0.45),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -550,27 +698,43 @@ class PkPlasmaCurveDiagram extends StatelessWidget {
                 child: const Icon(Icons.show_chart_rounded, color: Color(0xFFFF9100), size: 16),
               ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'PHARMACOKINETIC PLASMA CONCENTRATION (Cp vs TIME) PROFILE',
-                  style: TextStyle(
+                  '48h PLASMA CONCENTRATION (Cp vs TIME) • $species ($cypPhenotype)',
+                  style: const TextStyle(
                     color: Color(0xFFFF9100),
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
+                    letterSpacing: 0.4,
                   ),
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF00E676).withValues(alpha: 0.18),
+                  color: (isToxic
+                          ? Colors.redAccent
+                          : (isSubtherapeutic ? Colors.amber : const Color(0xFF00E676)))
+                      .withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: const Color(0xFF00E676).withValues(alpha: 0.6)),
+                  border: Border.all(
+                    color: (isToxic
+                            ? Colors.redAccent
+                            : (isSubtherapeutic ? Colors.amber : const Color(0xFF00E676)))
+                        .withValues(alpha: 0.6),
+                  ),
                 ),
-                child: const Text(
-                  'THERAPEUTIC WINDOW',
-                  style: TextStyle(color: Color(0xFF00E676), fontSize: 9, fontWeight: FontWeight.w800),
+                child: Text(
+                  isToxic
+                      ? 'EXCEEDS MTC (TOXIC)'
+                      : (isSubtherapeutic ? 'BELOW MEC' : 'THERAPEUTIC WINDOW'),
+                  style: TextStyle(
+                    color: isToxic
+                        ? Colors.redAccent
+                        : (isSubtherapeutic ? Colors.amber : const Color(0xFF00E676)),
+                    fontSize: 9,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
@@ -579,10 +743,17 @@ class PkPlasmaCurveDiagram extends StatelessWidget {
 
           // ── PK Canvas Curve ────────────────────────────────────────────────
           SizedBox(
-            height: 150,
+            height: 155,
             width: double.infinity,
             child: CustomPaint(
-              painter: _PkCurvePainter(),
+              painter: _PkCurvePainter(
+                cMax: cMaxEff,
+                tMaxHours: effectiveTmax,
+                halfLifeHours: tHalfEff,
+                mec: mec,
+                mtc: mtc,
+                unit: unit,
+              ),
             ),
           ),
 
@@ -593,19 +764,19 @@ class PkPlasmaCurveDiagram extends StatelessWidget {
             spacing: 12,
             runSpacing: 6,
             children: [
-              _buildLegendDot(const Color(0xFFFF5252), 'MTC (Toxic Threshold: > 300 mg/L)'),
-              _buildLegendDot(const Color(0xFF00E676), 'Optimal Antiplatelet Zone (150–300 mg/L)'),
-              _buildLegendDot(const Color(0xFFFFB300), 'MEC (Analgesic Threshold: ~50 mg/L)'),
-              _buildLegendDot(const Color(0xFF00E5FF), 'Tmax ≈ 20–30 min (Rapid Absorption)'),
+              _buildLegendDot(const Color(0xFFFF5252), 'MTC: ${mtc.toStringAsFixed(1)} $unit'),
+              _buildLegendDot(const Color(0xFF00E676), 'Therapeutic Window (${mec.toStringAsFixed(1)}–${mtc.toStringAsFixed(1)} $unit)'),
+              _buildLegendDot(const Color(0xFFFFB300), 'MEC: ${mec.toStringAsFixed(1)} $unit'),
+              _buildLegendDot(const Color(0xFF00E5FF), 'Cmax: ${cMaxEff.toStringAsFixed(1)} $unit · t½: ${tHalfEff.toStringAsFixed(1)}h'),
             ],
           ),
           const SizedBox(height: 12),
-          const VerificationSourceFooter(
-            primaryReference: 'Goodman & Gilman’s Pharmacological Basis (14th Ed.)',
-            citations: [
-              DiagramSourceCitation(label: 'Bateman PK Model', type: 'PMID', identifier: '11015641'),
-              DiagramSourceCitation(label: 'Salicylate Clearance', type: 'DOI', identifier: '10.1056/NEJMra052711'),
-            ],
+          VerificationSourceFooter(
+            primaryReference: primaryReference ?? 'Goodman & Gilman’s Pharmacological Basis (14th Ed.)',
+            citations: citations ??
+                const [
+                  DiagramSourceCitation(label: 'Bateman PK Model', type: 'PMID', identifier: '11015641'),
+                ],
           ),
         ],
       ),
@@ -625,159 +796,219 @@ class PkPlasmaCurveDiagram extends StatelessWidget {
 }
 
 class _PkCurvePainter extends CustomPainter {
+  final double cMax;
+  final double tMaxHours;
+  final double halfLifeHours;
+  final double mec;
+  final double mtc;
+  final String unit;
+
+  const _PkCurvePainter({
+    required this.cMax,
+    required this.tMaxHours,
+    required this.halfLifeHours,
+    required this.mec,
+    required this.mtc,
+    required this.unit,
+  });
+
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width;
     final h = size.height;
+    const left = 38.0;
+    final right = w - 10.0;
+    const top = 10.0;
+    final bottom = h * 0.88;
+    final plotW = (right - left).clamp(1.0, double.infinity);
+    final plotH = (bottom - top).clamp(1.0, double.infinity);
+
+    final yScaleMax = math.max(mtc * 1.25, cMax * 1.15).clamp(1.0, double.infinity);
+    double yFor(double cp) => bottom - ((cp / yScaleMax).clamp(0.0, 1.0) * plotH);
 
     // Background Grid
     final gridPaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.08)
       ..strokeWidth = 1.0;
-    for (double y = 0.2; y <= 0.8; y += 0.2) {
-      canvas.drawLine(Offset(35, h * y), Offset(w - 10, h * y), gridPaint);
+    for (double frac = 0.25; frac <= 0.75; frac += 0.25) {
+      canvas.drawLine(Offset(left, top + plotH * frac), Offset(right, top + plotH * frac), gridPaint);
     }
+
+    final yMtc = yFor(mtc);
+    final yMec = yFor(mec);
 
     // Shaded Therapeutic Window Band
     final windowPaint = Paint()
       ..color = const Color(0xFF00E676).withValues(alpha: 0.12)
       ..style = PaintingStyle.fill;
-    canvas.drawRect(Rect.fromLTRB(35, h * 0.35, w - 10, h * 0.70), windowPaint);
+    canvas.drawRect(Rect.fromLTRB(left, yMtc, right, yMec), windowPaint);
 
-    // MTC Toxic Threshold Line (Red Dashed)
+    // MTC Toxic Threshold Line (Red)
     final mtcPaint = Paint()
-      ..color = Colors.redAccent.withValues(alpha: 0.6)
+      ..color = Colors.redAccent.withValues(alpha: 0.7)
       ..strokeWidth = 1.2
       ..style = PaintingStyle.stroke;
-    canvas.drawLine(Offset(35, h * 0.25), Offset(w - 10, h * 0.25), mtcPaint);
+    canvas.drawLine(Offset(left, yMtc), Offset(right, yMtc), mtcPaint);
 
     // MEC Line (Yellow)
     final mecPaint = Paint()
-      ..color = Colors.amber.withValues(alpha: 0.6)
+      ..color = Colors.amber.withValues(alpha: 0.7)
       ..strokeWidth = 1.0
       ..style = PaintingStyle.stroke;
-    canvas.drawLine(Offset(35, h * 0.70), Offset(w - 10, h * 0.70), mecPaint);
+    canvas.drawLine(Offset(left, yMec), Offset(right, yMec), mecPaint);
 
-    // PK Plasma Curve (Biphasic Bateman Curve)
+    // 48-hour Bateman PK Curve
+    final ke = math.ln2 / halfLifeHours.clamp(0.2, 320.0);
+    final ka = math.max(ke * 2.2, 1.0 / tMaxHours.clamp(0.25, 24.0));
+    double rawBateman(double t) {
+      if (t <= 0) return 0.0;
+      return (math.exp(-ke * t) - math.exp(-ka * t)).abs();
+    }
+
+    double peakRaw = 0.0001;
+    for (int i = 1; i <= 96; i++) {
+      final v = rawBateman(i * 0.5);
+      if (v > peakRaw) peakRaw = v;
+    }
+
     final curvePath = Path();
-    curvePath.moveTo(35, h * 0.88);
+    Offset peakPt = Offset(left, bottom);
+    double maxYFound = bottom;
 
-    // Absorption to Cmax (~20% width)
-    final cMaxX = 35 + (w - 45) * 0.22;
-    final cMaxY = h * 0.32;
-    curvePath.cubicTo(
-      35 + (cMaxX - 35) * 0.4,
-      h * 0.85,
-      35 + (cMaxX - 35) * 0.8,
-      cMaxY + 5,
-      cMaxX,
-      cMaxY,
-    );
-
-    // Elimination curve (Exponential decay)
-    curvePath.cubicTo(
-      cMaxX + (w - cMaxX) * 0.25,
-      cMaxY + (h * 0.88 - cMaxY) * 0.45,
-      cMaxX + (w - cMaxX) * 0.60,
-      cMaxY + (h * 0.88 - cMaxY) * 0.80,
-      w - 10,
-      h * 0.85,
-    );
-
-    // Stroke PK Curve
-    final curvePaint = Paint()
-      ..color = const Color(0xFF00E5FF)
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(curvePath, curvePaint);
+    const steps = 64;
+    for (int i = 0; i <= steps; i++) {
+      final frac = i / steps;
+      final tHours = frac * 48.0;
+      final cp = (rawBateman(tHours) / peakRaw) * cMax;
+      final px = left + frac * plotW;
+      final py = yFor(cp);
+      if (i == 0) {
+        curvePath.moveTo(px, py);
+      } else {
+        curvePath.lineTo(px, py);
+      }
+      if (py < maxYFound) {
+        maxYFound = py;
+        peakPt = Offset(px, py);
+      }
+    }
 
     // Fill underneath curve
     final fillPath = Path.from(curvePath)
-      ..lineTo(w - 10, h * 0.88)
-      ..lineTo(35, h * 0.88)
+      ..lineTo(right, bottom)
+      ..lineTo(left, bottom)
       ..close();
+    final curveColor = cMax > mtc
+        ? Colors.redAccent
+        : (cMax < mec ? Colors.amber : const Color(0xFF00E5FF));
     final fillPaint = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          const Color(0xFF00E5FF).withValues(alpha: 0.35),
-          const Color(0xFF00E5FF).withValues(alpha: 0.0),
+          curveColor.withValues(alpha: 0.35),
+          curveColor.withValues(alpha: 0.0),
         ],
-      ).createShader(Rect.fromLTRB(35, cMaxY, w - 10, h * 0.88));
+      ).createShader(Rect.fromLTRB(left, top, right, bottom));
     canvas.drawPath(fillPath, fillPaint);
 
+    // Stroke PK Curve
+    final curvePaint = Paint()
+      ..color = curveColor
+      ..strokeWidth = 2.5
+      ..style = PaintingStyle.stroke;
+    canvas.drawPath(curvePath, curvePaint);
+
     // Cmax peak point dot
-    final dotPaint = Paint()..color = Colors.white;
-    canvas.drawCircle(Offset(cMaxX, cMaxY), 4.0, dotPaint);
-    final dotGlow = Paint()
-      ..color = const Color(0xFF00E5FF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0;
-    canvas.drawCircle(Offset(cMaxX, cMaxY), 7.0, dotGlow);
+    canvas.drawCircle(peakPt, 4.0, Paint()..color = Colors.white);
+    canvas.drawCircle(
+      peakPt,
+      7.0,
+      Paint()
+        ..color = curveColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.0,
+    );
 
     // Y-Axis and X-Axis labels
     final tpY = TextPainter(
-      text: const TextSpan(
-        text: 'Cp (mg/L)',
-        style: TextStyle(color: Colors.white54, fontSize: 9, fontWeight: FontWeight.bold),
+      text: TextSpan(
+        text: 'Cp ($unit)',
+        style: const TextStyle(color: Colors.white54, fontSize: 9, fontWeight: FontWeight.bold),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    tpY.paint(canvas, const Offset(0, 5));
+    tpY.paint(canvas, const Offset(0, 4));
 
     final tpX = TextPainter(
       text: const TextSpan(
-        text: 'Time (Hours) ──►',
+        text: '0h — 48h Window ──►',
         style: TextStyle(color: Colors.white54, fontSize: 9, fontWeight: FontWeight.bold),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    tpX.paint(canvas, Offset(w - 85, h * 0.90));
+    tpX.paint(canvas, Offset(w - 115, h * 0.90));
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _PkCurvePainter oldDelegate) =>
+      oldDelegate.cMax != cMax ||
+      oldDelegate.tMaxHours != tMaxHours ||
+      oldDelegate.halfLifeHours != halfLifeHours ||
+      oldDelegate.mec != mec ||
+      oldDelegate.mtc != mtc ||
+      oldDelegate.unit != unit;
 }
 
 /// 3. Organ-System ADME Flow Schematic
 /// Visually tracks drug transit through Stomach -> Blood -> Liver -> Kidney.
 class AdmeOrganFlowDiagram extends StatelessWidget {
   final dynamic palette;
-  const AdmeOrganFlowDiagram({super.key, required this.palette});
+  final List<AdmeStageSpec>? customStages;
+  final String? primaryReference;
+  final List<DiagramSourceCitation>? citations;
+
+  const AdmeOrganFlowDiagram({
+    super.key,
+    required this.palette,
+    this.customStages,
+    this.primaryReference,
+    this.citations,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final stages = [
-      (
-        step: '1. ABSORPTION',
-        organ: 'Stomach & Duodenum',
-        icon: Icons.water_drop_rounded,
-        color: const Color(0xFFFF9100),
-        data: 'pKa 3.5: Non-ionized in gastric acid (pH 1.5–2.0), lipid soluble. Rapid passive diffusion.',
-      ),
-      (
-        step: '2. DISTRIBUTION',
-        organ: 'Plasma & Albumin',
-        icon: Icons.shield_rounded,
-        color: const Color(0xFF00E5FF),
-        data: '85% Albumin binding. Vd: 0.17 L/kg. Crosses blood-brain and placental barriers.',
-      ),
-      (
-        step: '3. METABOLISM',
-        organ: 'Hepatic Esterases & UGT',
-        icon: Icons.biotech_rounded,
-        color: const Color(0xFFBA68C8),
-        data: 'Hydrolyzed to salicylate (t½ 15m), then CYP2C9 & UGT1A6 glucuronidation.',
-      ),
-      (
-        step: '4. ELIMINATION',
-        organ: 'Renal Ion-Trapping',
-        icon: Icons.filter_alt_rounded,
-        color: const Color(0xFF00E676),
-        data: 'pH-dependent excretion. Alkalinization (pH > 7.5) traps ionized salicylate in urine.',
-      ),
-    ];
+    final stages = customStages ??
+        const [
+          AdmeStageSpec(
+            step: '1. ABSORPTION',
+            organ: 'Stomach & Duodenum',
+            icon: Icons.water_drop_rounded,
+            color: Color(0xFFFF9100),
+            data: 'pKa 3.5: Non-ionized in gastric acid (pH 1.5–2.0), lipid soluble. Rapid passive diffusion.',
+          ),
+          AdmeStageSpec(
+            step: '2. DISTRIBUTION',
+            organ: 'Plasma & Albumin',
+            icon: Icons.shield_rounded,
+            color: Color(0xFF00E5FF),
+            data: '85% Albumin binding. Vd: 0.17 L/kg. Crosses blood-brain and placental barriers.',
+          ),
+          AdmeStageSpec(
+            step: '3. METABOLISM',
+            organ: 'Hepatic Esterases & UGT',
+            icon: Icons.biotech_rounded,
+            color: Color(0xFFBA68C8),
+            data: 'Hydrolyzed to salicylate (t½ 15m), then CYP2C9 & UGT1A6 glucuronidation.',
+          ),
+          AdmeStageSpec(
+            step: '4. ELIMINATION',
+            organ: 'Renal Ion-Trapping',
+            icon: Icons.filter_alt_rounded,
+            color: Color(0xFF00E676),
+            data: 'pH-dependent excretion. Alkalinization (pH > 7.5) traps ionized salicylate in urine.',
+          ),
+        ];
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -856,12 +1087,13 @@ class AdmeOrganFlowDiagram extends StatelessWidget {
             },
           ),
           const SizedBox(height: 12),
-          const VerificationSourceFooter(
-            primaryReference: 'Court & Greenblatt, Biochem Pharmacol 1997',
-            citations: [
-              DiagramSourceCitation(label: 'Feline UGT1A6 Deficiency', type: 'PMID', identifier: '9177056'),
-              DiagramSourceCitation(label: 'Renal Elimination', type: 'PMID', identifier: '5841026'),
-            ],
+          VerificationSourceFooter(
+            primaryReference: primaryReference ?? 'Court & Greenblatt, Biochem Pharmacol 1997',
+            citations: citations ??
+                const [
+                  DiagramSourceCitation(label: 'Feline UGT1A6 Deficiency', type: 'PMID', identifier: '9177056'),
+                  DiagramSourceCitation(label: 'Renal Elimination', type: 'PMID', identifier: '5841026'),
+                ],
           ),
         ],
       ),
@@ -874,16 +1106,38 @@ class AdmeOrganFlowDiagram extends StatelessWidget {
 class ReactionCoordinateEnergyDiagram extends StatelessWidget {
   final dynamic palette;
   final double eaKcalMol;
-  const ReactionCoordinateEnergyDiagram({super.key, required this.palette, this.eaKcalMol = 18.2});
+  final double mutatedDeltaEa;
+  final String? reactantsLabel;
+  final String? tsLabel;
+  final String? productsLabel;
+  final String? primaryReference;
+  final List<DiagramSourceCitation>? citations;
+
+  const ReactionCoordinateEnergyDiagram({
+    super.key,
+    required this.palette,
+    this.eaKcalMol = 18.2,
+    this.mutatedDeltaEa = 0.0,
+    this.reactantsLabel,
+    this.tsLabel,
+    this.productsLabel,
+    this.primaryReference,
+    this.citations,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final totalEa = eaKcalMol + mutatedDeltaEa;
+    final hasMutation = mutatedDeltaEa > 0.05;
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A).withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFB388FF).withValues(alpha: 0.35)),
+        border: Border.all(
+          color: (hasMutation ? Colors.amberAccent : const Color(0xFFB388FF)).withValues(alpha: 0.4),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -913,13 +1167,19 @@ class ReactionCoordinateEnergyDiagram extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFB388FF).withValues(alpha: 0.2),
+                  color: (hasMutation ? Colors.amberAccent : const Color(0xFFB388FF)).withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(4),
-                  border: Border.all(color: const Color(0xFFB388FF)),
+                  border: Border.all(color: hasMutation ? Colors.amberAccent : const Color(0xFFB388FF)),
                 ),
                 child: Text(
-                  'Ea = ${eaKcalMol.toStringAsFixed(1)} kcal·mol⁻¹',
-                  style: const TextStyle(color: Color(0xFFB388FF), fontSize: 9.5, fontWeight: FontWeight.w800),
+                  hasMutation
+                      ? 'Mutant Ea = ${totalEa.toStringAsFixed(1)} (+${mutatedDeltaEa.toStringAsFixed(1)}) kcal·mol⁻¹'
+                      : 'Ea = ${eaKcalMol.toStringAsFixed(1)} kcal·mol⁻¹',
+                  style: TextStyle(
+                    color: hasMutation ? Colors.amberAccent : const Color(0xFFB388FF),
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
@@ -928,29 +1188,50 @@ class ReactionCoordinateEnergyDiagram extends StatelessWidget {
 
           // ── Energy Curve ──────────────────────────────────────────────────
           SizedBox(
-            height: 140,
+            height: 145,
             width: double.infinity,
             child: CustomPaint(
-              painter: _EnergyCoordinatePainter(ea: eaKcalMol),
+              painter: _EnergyCoordinatePainter(
+                ea: eaKcalMol,
+                mutatedDeltaEa: mutatedDeltaEa,
+              ),
             ),
           ),
 
           const SizedBox(height: 8),
-          const Row(
+          Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text('Reactants: Aspirin + Ser530', style: TextStyle(color: Colors.white70, fontSize: 10)),
-              Text('TS‡: Tetrahedral Intermediate', style: TextStyle(color: Color(0xFFB388FF), fontSize: 10, fontWeight: FontWeight.bold)),
-              Text('Products: Acetyl-Ser530 + Salicylate', style: TextStyle(color: Color(0xFF00E676), fontSize: 10)),
+              Flexible(
+                child: Text(
+                  reactantsLabel ?? 'Reactants: Bound Ligand + Pocket',
+                  style: const TextStyle(color: Colors.white70, fontSize: 10),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Flexible(
+                child: Text(
+                  tsLabel ?? 'TS‡: Transition Complex',
+                  style: const TextStyle(color: Color(0xFFB388FF), fontSize: 10, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              Flexible(
+                child: Text(
+                  productsLabel ?? 'Products: Activated Complex',
+                  style: const TextStyle(color: Color(0xFF00E676), fontSize: 10),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
             ],
           ),
           const SizedBox(height: 12),
-          const VerificationSourceFooter(
-            primaryReference: 'Xu et al., J. Phys. Chem. B 2012 (DFT B3LYP Profile)',
-            citations: [
-              DiagramSourceCitation(label: 'Quantum TS Barrier', type: 'DOI', identifier: '10.1021/jp308253s'),
-              DiagramSourceCitation(label: 'Catalytic Pocket', type: 'PDB', identifier: '1PTH'),
-            ],
+          VerificationSourceFooter(
+            primaryReference: primaryReference ?? 'Xu et al., J. Phys. Chem. B 2012 (DFT B3LYP Profile)',
+            citations: citations ??
+                const [
+                  DiagramSourceCitation(label: 'Quantum TS Barrier', type: 'DOI', identifier: '10.1021/jp308253s'),
+                ],
           ),
         ],
       ),
@@ -960,7 +1241,8 @@ class ReactionCoordinateEnergyDiagram extends StatelessWidget {
 
 class _EnergyCoordinatePainter extends CustomPainter {
   final double ea;
-  _EnergyCoordinatePainter({required this.ea});
+  final double mutatedDeltaEa;
+  _EnergyCoordinatePainter({required this.ea, this.mutatedDeltaEa = 0.0});
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -973,21 +1255,26 @@ class _EnergyCoordinatePainter extends CustomPainter {
       ..strokeWidth = 1.0;
     canvas.drawLine(Offset(30, h * 0.70), Offset(w - 10, h * 0.70), baselinePaint);
 
-    // Energy Profile Curve
-    final path = Path();
     final rX = 35.0;
     final rY = h * 0.70; // Reactants baseline
     final tsX = w * 0.48;
-    final tsY = h * 0.20; // Transition State Peak
+    final wtTsY = h * 0.28; // Wild-type Transition State Peak
     final pX = w - 20.0;
     final pY = h * 0.85; // Exothermic Products
 
-    path.moveTo(rX, rY);
-    path.cubicTo(rX + (tsX - rX) * 0.4, rY, tsX - (tsX - rX) * 0.3, tsY, tsX, tsY);
-    path.cubicTo(tsX + (pX - tsX) * 0.3, tsY, pX - (pX - tsX) * 0.4, pY, pX, pY);
+    Path buildCurve(double tsY) {
+      final path = Path();
+      path.moveTo(rX, rY);
+      path.cubicTo(rX + (tsX - rX) * 0.4, rY, tsX - (tsX - rX) * 0.3, tsY, tsX, tsY);
+      path.cubicTo(tsX + (pX - tsX) * 0.3, tsY, pX - (pX - tsX) * 0.4, pY, pX, pY);
+      return path;
+    }
 
-    // Glow under curve
-    final fillPath = Path.from(path)
+    final wtPath = buildCurve(wtTsY);
+    final hasMutation = mutatedDeltaEa > 0.05;
+
+    // Glow under primary curve
+    final fillPath = Path.from(wtPath)
       ..lineTo(pX, h * 0.95)
       ..lineTo(rX, h * 0.95)
       ..close();
@@ -996,73 +1283,138 @@ class _EnergyCoordinatePainter extends CustomPainter {
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
         colors: [
-          const Color(0xFFB388FF).withValues(alpha: 0.3),
+          const Color(0xFFB388FF).withValues(alpha: 0.25),
           const Color(0xFFB388FF).withValues(alpha: 0.0),
         ],
-      ).createShader(Rect.fromLTRB(rX, tsY, pX, h * 0.95));
+      ).createShader(Rect.fromLTRB(rX, wtTsY, pX, h * 0.95));
     canvas.drawPath(fillPath, fillPaint);
 
-    // Main line
-    final curvePaint = Paint()
-      ..color = const Color(0xFFB388FF)
-      ..strokeWidth = 2.5
-      ..style = PaintingStyle.stroke;
-    canvas.drawPath(path, curvePaint);
+    // Wild-type line
+    canvas.drawPath(
+      wtPath,
+      Paint()
+        ..color = hasMutation ? const Color(0xFFB388FF).withValues(alpha: 0.45) : const Color(0xFFB388FF)
+        ..strokeWidth = hasMutation ? 1.8 : 2.5
+        ..style = PaintingStyle.stroke,
+    );
 
-    // TS Peak marker
-    final tsDot = Paint()..color = Colors.white;
-    canvas.drawCircle(Offset(tsX, tsY), 4.5, tsDot);
+    double activeTsY = wtTsY;
+    if (hasMutation) {
+      final shiftPx = (mutatedDeltaEa / 12.0).clamp(0.1, 1.0) * (h * 0.20);
+      activeTsY = (wtTsY - shiftPx).clamp(10.0, wtTsY - 6.0);
+      final mutPath = buildCurve(activeTsY);
+      canvas.drawPath(
+        mutPath,
+        Paint()
+          ..color = Colors.amberAccent
+          ..strokeWidth = 2.6
+          ..style = PaintingStyle.stroke,
+      );
+      canvas.drawCircle(Offset(tsX, activeTsY), 4.5, Paint()..color = Colors.amberAccent);
+    }
+
+    // WT TS Peak marker
+    canvas.drawCircle(Offset(tsX, wtTsY), 4.0, Paint()..color = Colors.white);
 
     // Ea Vertical Arrow
     final arrowPaint = Paint()
       ..color = Colors.amberAccent
       ..strokeWidth = 1.5;
-    canvas.drawLine(Offset(tsX - 25, rY), Offset(tsX - 25, tsY), arrowPaint);
+    canvas.drawLine(Offset(tsX - 25, rY), Offset(tsX - 25, activeTsY), arrowPaint);
+    canvas.drawLine(Offset(tsX - 30, activeTsY + 5), Offset(tsX - 25, activeTsY), arrowPaint);
+    canvas.drawLine(Offset(tsX - 20, activeTsY + 5), Offset(tsX - 25, activeTsY), arrowPaint);
 
-    // Arrow caps
-    canvas.drawLine(Offset(tsX - 30, tsY + 5), Offset(tsX - 25, tsY), arrowPaint);
-    canvas.drawLine(Offset(tsX - 20, tsY + 5), Offset(tsX - 25, tsY), arrowPaint);
-
+    final totalEa = ea + mutatedDeltaEa;
     final eaText = TextPainter(
       text: TextSpan(
-        text: 'Ea +${ea.toStringAsFixed(1)}',
+        text: 'Ea ${totalEa.toStringAsFixed(1)}',
         style: const TextStyle(color: Colors.amberAccent, fontSize: 9.5, fontWeight: FontWeight.bold),
       ),
       textDirection: TextDirection.ltr,
     )..layout();
-    eaText.paint(canvas, Offset(tsX - 70, (rY + tsY) / 2 - 6));
+    eaText.paint(canvas, Offset(tsX - 75, (rY + activeTsY) / 2 - 6));
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _EnergyCoordinatePainter oldDelegate) =>
+      oldDelegate.ea != ea || oldDelegate.mutatedDeltaEa != mutatedDeltaEa;
 }
 
 /// 5. Toxicology Biphasic Acid-Base Progression & Antidote Cycle Diagram
 class ToxicologyBiphasicCycleDiagram extends StatelessWidget {
   final dynamic palette;
-  const ToxicologyBiphasicCycleDiagram({super.key, required this.palette});
+  final String? diagramTitle;
+  final ToxicologyStageSpec? phase1;
+  final ToxicologyStageSpec? phase2;
+  final ToxicologyStageSpec? rescue;
+  final String? primaryReference;
+  final List<DiagramSourceCitation>? citations;
+  final bool antidoteAdministered;
+
+  const ToxicologyBiphasicCycleDiagram({
+    super.key,
+    required this.palette,
+    this.diagramTitle,
+    this.phase1,
+    this.phase2,
+    this.rescue,
+    this.primaryReference,
+    this.citations,
+    this.antidoteAdministered = false,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final p1 = phase1 ??
+        const ToxicologyStageSpec(
+          step: 'PHASE 1 (EARLY < 12h)',
+          title: 'Respiratory Alkalosis',
+          detail: 'Medullary stimulation causes tachypnea & hyperventilation -> PaCO₂ falls -> pH rises.',
+          color: Color(0xFF00E5FF),
+          icon: Icons.air_rounded,
+        );
+    final p2 = phase2 ??
+        const ToxicologyStageSpec(
+          step: 'PHASE 2 (LATE > 12h)',
+          title: 'Metabolic Acidosis',
+          detail: 'Mitochondrial uncoupling halts ATP synthesis -> Lactic acid & ketoacids accumulate -> pH drops.',
+          color: Colors.redAccent,
+          icon: Icons.flash_on_rounded,
+        );
+    final r3 = rescue ??
+        const ToxicologyStageSpec(
+          step: 'RESCUE ANTIDOTE',
+          title: 'IV Sodium Bicarbonate',
+          detail: 'Urine pH > 7.5 converts salicylic acid to ionized A⁻ -> Trapped in renal tubules -> Rapid elimination.',
+          color: Color(0xFF00E676),
+          icon: Icons.medical_services_rounded,
+        );
+
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: const Color(0xFF0F172A).withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
+        border: Border.all(
+          color: (antidoteAdministered ? const Color(0xFF00E676) : Colors.redAccent).withValues(alpha: 0.45),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 16),
+              Icon(
+                antidoteAdministered ? Icons.verified_rounded : Icons.warning_amber_rounded,
+                color: antidoteAdministered ? const Color(0xFF00E676) : Colors.redAccent,
+                size: 16,
+              ),
               const SizedBox(width: 8),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'BIPHASIC ACID-BASE TOXICOLOGY & ANTIDOTE ION-TRAPPING CYCLE',
+                  diagramTitle ?? 'BIPHASIC ACID-BASE TOXICOLOGY & ANTIDOTE ION-TRAPPING CYCLE',
                   style: TextStyle(
-                    color: Colors.redAccent,
+                    color: antidoteAdministered ? const Color(0xFF00E676) : Colors.redAccent,
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 0.4,
@@ -1072,12 +1424,16 @@ class ToxicologyBiphasicCycleDiagram extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: Colors.redAccent.withValues(alpha: 0.2),
+                  color: (antidoteAdministered ? const Color(0xFF00E676) : Colors.redAccent).withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(4),
                 ),
-                child: const Text(
-                  'CRITICAL PROTOCOL',
-                  style: TextStyle(color: Colors.redAccent, fontSize: 8.5, fontWeight: FontWeight.w800),
+                child: Text(
+                  antidoteAdministered ? 'RESCUE ACTIVE' : 'CRITICAL PROTOCOL',
+                  style: TextStyle(
+                    color: antidoteAdministered ? const Color(0xFF00E676) : Colors.redAccent,
+                    fontSize: 8.5,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
@@ -1090,42 +1446,44 @@ class ToxicologyBiphasicCycleDiagram extends StatelessWidget {
             children: [
               Expanded(
                 child: _buildStageCard(
-                  step: 'PHASE 1 (EARLY < 12h)',
-                  title: 'Respiratory Alkalosis',
-                  detail: 'Medullary stimulation causes tachypnea & hyperventilation -> PaCO₂ falls -> pH rises.',
-                  color: const Color(0xFF00E5FF),
-                  icon: Icons.air_rounded,
+                  step: p1.step,
+                  title: p1.title,
+                  detail: p1.detail,
+                  color: p1.color,
+                  icon: p1.icon,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _buildStageCard(
-                  step: 'PHASE 2 (LATE > 12h)',
-                  title: 'Metabolic Acidosis',
-                  detail: 'Mitochondrial uncoupling halts ATP synthesis -> Lactic acid & ketoacids accumulate -> pH drops.',
-                  color: Colors.redAccent,
-                  icon: Icons.flash_on_rounded,
+                  step: p2.step,
+                  title: p2.title,
+                  detail: p2.detail,
+                  color: p2.color,
+                  icon: p2.icon,
                 ),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: _buildStageCard(
-                  step: 'RESCUE ANTIDOTE',
-                  title: 'IV Sodium Bicarbonate',
-                  detail: 'Urine pH > 7.5 converts salicylic acid to ionized A⁻ -> Trapped in renal tubules -> Rapid elimination.',
-                  color: const Color(0xFF00E676),
-                  icon: Icons.medical_services_rounded,
+                  step: r3.step,
+                  title: r3.title,
+                  detail: r3.detail,
+                  color: r3.color,
+                  icon: r3.icon,
+                  highlighted: antidoteAdministered,
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          const VerificationSourceFooter(
-            primaryReference: 'Proudfoot et al., Clin Toxicol 2004',
-            citations: [
-              DiagramSourceCitation(label: 'Urine Alkalinization Consensus', type: 'DOI', identifier: '10.1081/CLT-120028740'),
-              DiagramSourceCitation(label: 'Reye Syndrome Evidence', type: 'PMID', identifier: '3543706'),
-            ],
+          VerificationSourceFooter(
+            primaryReference: primaryReference ?? 'Proudfoot et al., Clin Toxicol 2004',
+            citations: citations ??
+                const [
+                  DiagramSourceCitation(label: 'Urine Alkalinization Consensus', type: 'DOI', identifier: '10.1081/CLT-120028740'),
+                  DiagramSourceCitation(label: 'Reye Syndrome Evidence', type: 'PMID', identifier: '3543706'),
+                ],
           ),
         ],
       ),
@@ -1138,13 +1496,17 @@ class ToxicologyBiphasicCycleDiagram extends StatelessWidget {
     required String detail,
     required Color color,
     required IconData icon,
+    bool highlighted = false,
   }) {
     return Container(
       padding: const EdgeInsets.all(9),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.08),
+        color: color.withValues(alpha: highlighted ? 0.22 : 0.08),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        border: Border.all(
+          color: color.withValues(alpha: highlighted ? 0.9 : 0.35),
+          width: highlighted ? 1.8 : 1.0,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1180,33 +1542,59 @@ class ToxicologyBiphasicCycleDiagram extends StatelessWidget {
 /// 6. Botanical & Chemical Discovery Roadmap (Willow Bark to Aspirin)
 class BotanicalSynthesisCycleDiagram extends StatelessWidget {
   final dynamic palette;
-  const BotanicalSynthesisCycleDiagram({super.key, required this.palette});
+  final List<SynthesisStepSpec>? customSteps;
+  final int selectedStepIndex;
+  final ValueChanged<int>? onStepSelected;
+  final String? title;
+  final String? primaryReference;
+  final List<DiagramSourceCitation>? citations;
+
+  const BotanicalSynthesisCycleDiagram({
+    super.key,
+    required this.palette,
+    this.customSteps,
+    this.selectedStepIndex = 2,
+    this.onStepSelected,
+    this.title,
+    this.primaryReference,
+    this.citations,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final stages = [
-      (
-        era: 'ANCIENT BOTANY',
-        name: 'White Willow Bark (Salix alba)',
-        detail: 'Natural Salicin glycoside used since 400 BCE (Hippocrates) for fever & inflammation.',
-        color: const Color(0xFF00E676),
-        icon: Icons.eco_rounded,
-      ),
-      (
-        era: '1838: GERHARDT',
-        name: 'Salicylic Acid',
-        detail: 'Hydrolysis product; effective antipyretic but caused severe gastric mucosal irritation.',
-        color: const Color(0xFFFFB300),
-        icon: Icons.science_rounded,
-      ),
-      (
-        era: '1897: FELIX HOFFMANN',
-        name: 'Acetylsalicylic Acid (ASA)',
-        detail: 'Acetylated with acetic anhydride at Bayer AG. Created stable, well-tolerated oral prodrug.',
-        color: const Color(0xFF00E5FF),
-        icon: Icons.medication_rounded,
-      ),
-    ];
+    final stages = customSteps ??
+        const [
+          SynthesisStepSpec(
+            era: 'ANCIENT BOTANY',
+            name: 'White Willow Bark (Salix alba)',
+            detail: 'Natural Salicin glycoside used since 400 BCE (Hippocrates) for fever & inflammation.',
+            stabilityNote: 'Prodrug glycoside hydrolyzed in gut.',
+            halfLifeDelta: 'Baseline',
+            color: Color(0xFF00E676),
+            icon: Icons.eco_rounded,
+          ),
+          SynthesisStepSpec(
+            era: '1838: GERHARDT',
+            name: 'Salicylic Acid',
+            detail: 'Hydrolysis product; effective antipyretic but caused severe gastric mucosal irritation.',
+            stabilityNote: 'Unmasked phenol causes mucosal irritation.',
+            halfLifeDelta: 't½ 2.5h',
+            color: Color(0xFFFFB300),
+            icon: Icons.science_rounded,
+          ),
+          SynthesisStepSpec(
+            era: '1897: FELIX HOFFMANN',
+            name: 'Acetylsalicylic Acid (ASA)',
+            detail: 'Acetylated with acetic anhydride at Bayer AG. Created stable, well-tolerated oral prodrug.',
+            stabilityNote: 'Covalent acetyl donor to COX Ser-530.',
+            halfLifeDelta: 't½ 20m → Irreversible',
+            color: Color(0xFF00E5FF),
+            icon: Icons.medication_rounded,
+          ),
+        ];
+
+    final activeIdx = selectedStepIndex.clamp(0, stages.length - 1);
+    final activeStep = stages[activeIdx];
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -1218,18 +1606,24 @@ class BotanicalSynthesisCycleDiagram extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.timeline_rounded, color: Color(0xFF00E676), size: 16),
-              SizedBox(width: 8),
-              Text(
-                'BOTANICAL DISCOVERY TO SYNTHETIC PRODRUG EVOLUTION',
-                style: TextStyle(
-                  color: Color(0xFF00E676),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.4,
+              const Icon(Icons.timeline_rounded, color: Color(0xFF00E676), size: 16),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title ?? 'INTERACTIVE SYNTHESIS MORPHING & PRODRUG EVOLUTION',
+                  style: const TextStyle(
+                    color: Color(0xFF00E676),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.4,
+                  ),
                 ),
+              ),
+              const Text(
+                'TAP STEP TO MORPH',
+                style: TextStyle(color: Colors.white54, fontSize: 9, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -1240,57 +1634,101 @@ class BotanicalSynthesisCycleDiagram extends StatelessWidget {
               return Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: stages.map((s) {
-                  final width = isNarrow ? constraints.maxWidth : (constraints.maxWidth - 16) / 3;
+                children: List.generate(stages.length, (i) {
+                  final s = stages[i];
+                  final isSelected = i == activeIdx;
+                  final width = isNarrow
+                      ? constraints.maxWidth
+                      : (constraints.maxWidth - (stages.length - 1) * 8) / stages.length;
                   return SizedBox(
                     width: width,
-                    child: Container(
-                      padding: const EdgeInsets.all(9),
-                      decoration: BoxDecoration(
-                        color: s.color.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: s.color.withValues(alpha: 0.35)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(s.icon, color: s.color, size: 14),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  s.era,
-                                  style: TextStyle(color: s.color, fontSize: 8.5, fontWeight: FontWeight.w800),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: onStepSelected != null ? () => onStepSelected!(i) : null,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: s.color.withValues(alpha: isSelected ? 0.20 : 0.08),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: isSelected ? s.color : s.color.withValues(alpha: 0.35),
+                            width: isSelected ? 1.8 : 1.0,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(s.icon, color: s.color, size: 14),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: Text(
+                                    s.era,
+                                    style: TextStyle(color: s.color, fontSize: 8.5, fontWeight: FontWeight.w800),
+                                  ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            s.name,
-                            style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            s.detail,
-                            style: const TextStyle(color: Colors.white70, fontSize: 9.5, height: 1.35),
-                          ),
-                        ],
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                                  decoration: BoxDecoration(
+                                    color: s.color.withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    s.halfLifeDelta,
+                                    style: TextStyle(color: s.color, fontSize: 8, fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              s.name,
+                              style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              s.detail,
+                              style: const TextStyle(color: Colors.white70, fontSize: 9.5, height: 1.35),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   );
-                }).toList(),
+                }),
               );
             },
           ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+            decoration: BoxDecoration(
+              color: activeStep.color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: activeStep.color.withValues(alpha: 0.4)),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.auto_fix_high_rounded, color: activeStep.color, size: 14),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Chemical Edit Effect (${activeStep.name}): ${activeStep.stabilityNote}',
+                    style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: 12),
-          const VerificationSourceFooter(
-            primaryReference: 'Sneader, BMJ 2000 & Stone, Phil Trans R Soc 1763',
-            citations: [
-              DiagramSourceCitation(label: 'Bayer History Reappraisal', type: 'DOI', identifier: '10.1136/bmj.321.7276.1591'),
-              DiagramSourceCitation(label: 'Willow Bark Salicin', type: 'DOI', identifier: '10.1098/rstl.1763.0033'),
-            ],
+          VerificationSourceFooter(
+            primaryReference: primaryReference ?? 'Sneader, BMJ 2000 & Medicinal Chemistry SAR',
+            citations: citations ??
+                const [
+                  DiagramSourceCitation(label: 'Bayer History Reappraisal', type: 'DOI', identifier: '10.1136/bmj.321.7276.1591'),
+                ],
           ),
         ],
       ),
@@ -1307,10 +1745,19 @@ class BotanicalSynthesisCycleDiagram extends StatelessWidget {
 class AnatomicalClinicalInfographicDiagram extends StatefulWidget {
   final dynamic palette;
   final String medicineName;
+  final List<OrganProfileSpec>? customOrganProfiles;
+  final int? externalSelectedOrganIndex;
+  final ValueChanged<int>? onOrganSelected;
+  final List<int> highlightedOrgans;
+
   const AnatomicalClinicalInfographicDiagram({
     super.key,
     required this.palette,
     this.medicineName = 'Aspirin (Acetylsalicylic Acid)',
+    this.customOrganProfiles,
+    this.externalSelectedOrganIndex,
+    this.onOrganSelected,
+    this.highlightedOrgans = const [],
   });
 
   @override
@@ -1324,6 +1771,15 @@ class _AnatomicalClinicalInfographicDiagramState
   double _rotationY = 0.0;
   double _rotationX = -0.05;
   bool _isDragging = false;
+
+  @override
+  void didUpdateWidget(covariant AnatomicalClinicalInfographicDiagram oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.externalSelectedOrganIndex != null &&
+        widget.externalSelectedOrganIndex != oldWidget.externalSelectedOrganIndex) {
+      _selectedOrganIndex = widget.externalSelectedOrganIndex!;
+    }
+  }
 
   void _handleOrganTap(Offset localPos, double viewWidth, double viewHeight) {
     final cx = viewWidth / 2;
@@ -1377,6 +1833,7 @@ class _AnatomicalClinicalInfographicDiagramState
 
     if (closestIdx != -1) {
       setState(() => _selectedOrganIndex = closestIdx);
+      widget.onOrganSelected?.call(closestIdx);
     }
   }
 
@@ -1484,7 +1941,25 @@ class _AnatomicalClinicalInfographicDiagramState
 
   @override
   Widget build(BuildContext context) {
-    final active = _organProfiles[_selectedOrganIndex];
+    final profiles = (widget.customOrganProfiles != null && widget.customOrganProfiles!.isNotEmpty)
+        ? widget.customOrganProfiles!
+        : _organProfiles
+            .map(
+              (e) => OrganProfileSpec(
+                organ: e.organ,
+                badge: e.badge,
+                color: e.color,
+                icon: e.icon,
+                primarySign: e.primarySign,
+                pathophysiology: e.pathophysiology,
+                clinicalManagement: e.clinicalManagement,
+                citation: e.citation,
+                doi: e.doi,
+              ),
+            )
+            .toList();
+    final safeIdx = _selectedOrganIndex.clamp(0, profiles.length - 1);
+    final active = profiles[safeIdx];
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -1549,21 +2024,31 @@ class _AnatomicalClinicalInfographicDiagramState
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: List.generate(_organProfiles.length, (idx) {
-                final p = _organProfiles[idx];
-                final isSelected = _selectedOrganIndex == idx;
+              children: List.generate(profiles.length, (idx) {
+                final p = profiles[idx];
+                final isSelected = safeIdx == idx;
+                final isTargetHighlighted = widget.highlightedOrgans.contains(idx);
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    onTap: () => setState(() => _selectedOrganIndex = idx),
+                    onTap: () {
+                      setState(() => _selectedOrganIndex = idx);
+                      widget.onOrganSelected?.call(idx);
+                    },
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                       decoration: BoxDecoration(
-                        color: isSelected ? p.color.withValues(alpha: 0.25) : p.color.withValues(alpha: 0.08),
+                        color: isSelected
+                            ? p.color.withValues(alpha: 0.25)
+                            : (isTargetHighlighted
+                                ? p.color.withValues(alpha: 0.14)
+                                : p.color.withValues(alpha: 0.08)),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: isSelected ? p.color : p.color.withValues(alpha: 0.3),
+                          color: isSelected
+                              ? p.color
+                              : (isTargetHighlighted ? p.color.withValues(alpha: 0.75) : p.color.withValues(alpha: 0.3)),
                           width: isSelected ? 1.8 : 1.0,
                         ),
                       ),
@@ -1580,6 +2065,14 @@ class _AnatomicalClinicalInfographicDiagramState
                               fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
                             ),
                           ),
+                          if (isTargetHighlighted) ...[
+                            const SizedBox(width: 5),
+                            Container(
+                              width: 6,
+                              height: 6,
+                              decoration: BoxDecoration(color: p.color, shape: BoxShape.circle),
+                            ),
+                          ],
                         ],
                       ),
                     ),

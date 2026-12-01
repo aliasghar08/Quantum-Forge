@@ -7,9 +7,12 @@
 // Overhauled with color-coded, infographic-style visual components.
 // ============================================================================
 
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:quantum_forge/core/services/url_service.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
+import 'package:quantum_forge/features/clinical_core/data/multi_organ_patient_state.dart';
+import 'package:quantum_forge/features/organ_articles/presentation/organ_structure_article_screen.dart';
 import 'package:quantum_forge/features/pharmacopeia/data/medicine_pharmacology_profile.dart';
 import 'package:quantum_forge/features/pharmacogenomics/presentation/widgets/pharmacogenomics_mutator.dart';
 import 'package:quantum_forge/screens/pharmacogenomics_screen.dart';
@@ -20,6 +23,7 @@ import 'package:quantum_forge/screens/ddi_split_screen.dart';
 import 'package:quantum_forge/core/widgets/ngl/ngl_engine.dart';
 import 'package:quantum_forge/features/education/presentation/widgets/study_card_export_dialog.dart';
 import '../domain_of_applicability_advisory_widget.dart';
+import 'dossier_drug_twin_resolver.dart';
 import 'medical_dossier_diagrams.dart';
 import 'research_ui.dart';
 
@@ -48,6 +52,43 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
 
   late bool _isExpanded;
   int _activeTabIndex = 0;
+
+  // ── Living Drug Twin Interactive State ───────────────────────────────────
+  DossierComplexityMode _complexityMode = DossierComplexityMode.clinical;
+  bool _showPipDock = false;
+
+  // Ask This Drug inline bar
+  final TextEditingController _askController = TextEditingController();
+  GroundedDrugAnswer? _activeAskAnswer;
+
+  // Tab 0: Indications & Organ Sync
+  int? _selectedIndicationIndex;
+  List<int> _highlightedOrgans = const [];
+  TwinVitalsSnapshot? _activeVitalsSnapshot;
+
+  // Tab 1: Synthesis Morphing
+  int _selectedSynthesisStep = 2;
+
+  // Tab 2: Mode of Action Occupancy
+  double _receptorOccupancy = 0.78;
+
+  // Tab 3: Bedside PK Simulator
+  double _pkDoseMultiplier = 1.0;
+  double _pkEgfrMlMin = 95.0;
+  String _pkHepaticChildPugh = 'A';
+  String _pkCypPhenotype = 'EM';
+  String _pkSpecies = 'Human';
+
+  // Tab 4: In-Silico Alanine Scanning
+  final Set<String> _mutatedResidues = <String>{};
+
+  // Tab 5: Antidote Rescue Simulation
+  bool _antidoteAdministered = false;
+
+  // Tab 6: Blur-to-Reveal & SM-2 Spaced Repetition
+  bool _blurStudyMode = false;
+  final Set<int> _revealedPearlIndices = <int>{};
+  final Map<int, int> _sm2Ratings = <int, int>{}; // 1=Again, 3=Good, 5=Easy
 
   static const List<({String title, IconData icon})> _tabs = [
     (title: 'Indications & Use', icon: Icons.flag_rounded),
@@ -132,9 +173,70 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
   }
 
   @override
+  void didUpdateWidget(covariant ReactionMedicalDossierCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.profile.id != widget.profile.id) {
+      _selectedIndicationIndex = null;
+      _highlightedOrgans = const [];
+      _activeVitalsSnapshot = null;
+      _selectedSynthesisStep = 2;
+      _receptorOccupancy = 0.78;
+      _pkDoseMultiplier = 1.0;
+      _pkEgfrMlMin = 95.0;
+      _pkHepaticChildPugh = 'A';
+      _pkCypPhenotype = 'EM';
+      _pkSpecies = 'Human';
+      _mutatedResidues.clear();
+      _antidoteAdministered = false;
+      _activeAskAnswer = null;
+      _revealedPearlIndices.clear();
+      _sm2Ratings.clear();
+    }
+  }
+
+  @override
+  void dispose() {
+    _askController.dispose();
+    super.dispose();
+  }
+
+  void _syncNephroClearanceToPatientState() {
+    try {
+      final renalFactor = (_pkEgfrMlMin / 95.0).clamp(0.15, 1.35);
+      final hepFactor = switch (_pkHepaticChildPugh) {
+        'B' => 0.7,
+        'C' => 0.45,
+        _ => 1.0,
+      };
+      final clRatio = (renalFactor * 0.65 + hepFactor * 0.35).clamp(0.1, 1.4);
+      MultiOrganPatientState.instance.nephroVitals.setManualValues(
+        egfr: _pkEgfrMlMin,
+        clearanceRatio: clRatio,
+      );
+    } catch (_) {
+      // Safe no-op in isolated widget tests
+    }
+  }
+
+  void _syncVitalsSnapshotToPatientState(TwinVitalsSnapshot v) {
+    try {
+      MultiOrganPatientState.instance.cardiacVitals.setHeartRate(v.hrBpm.toDouble());
+      MultiOrganPatientState.instance.cardiacVitals.setBloodPressure(
+        v.sbpMmHg.toDouble(),
+        v.dbpMmHg.toDouble(),
+      );
+      MultiOrganPatientState.instance.cardiacVitals.setRespRate(v.rrBpm.toDouble());
+      MultiOrganPatientState.instance.nephroVitals.setManualValues(ph: v.ph);
+    } catch (_) {
+      // Safe no-op in isolated widget tests
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final palette = ThemeNotifier.paletteOf(context);
     final p = _effectiveProfile;
+    final twin = DossierDrugTwinResolver.resolve(p);
     const accentColor = Color(0xFF00BFA5);
 
     final effectiveProfiles = widget.availableProfiles != null && widget.availableProfiles!.isNotEmpty
@@ -455,7 +557,21 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
             DomainOfApplicabilityAdvisoryWidget(
               chemicalName: '${p.genericName} ${p.iupacName} ${p.chemicalClass}',
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 12),
+
+            // ── Cognitive Depth Switcher + PiP Dock Toggle ───────────────────────
+            _buildCognitiveDepthAndPipBar(palette, accentColor),
+            const SizedBox(height: 10),
+
+            // ── Grounded "Ask This Drug" Inline Bar ──────────────────────────────
+            _buildAskThisDrugBar(palette, p, accentColor),
+            const SizedBox(height: 12),
+
+            // ── Unified Picture-in-Picture (PiP) 3D Viewport Dock ───────────────
+            if (_showPipDock) ...[
+              _buildPipViewportDock(palette, p, twin),
+              const SizedBox(height: 12),
+            ],
 
             // ── Segmented Navigation Tabs ─────────────────────────────────────────
             SingleChildScrollView(
@@ -512,7 +628,7 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                 borderRadius: BorderRadius.circular(10),
                 border: Border.all(color: palette.border),
               ),
-              child: _buildActiveTabContent(palette, p),
+              child: _buildActiveTabContent(palette, p, twin),
             ),
             const SizedBox(height: 10),
             Text(
@@ -532,37 +648,109 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
 
   // ── Tab Content Switcher ───────────────────────────────────────────────────
 
-  Widget _buildActiveTabContent(dynamic palette, MedicinePharmacologyProfile p) {
+  Widget _buildActiveTabContent(dynamic palette, MedicinePharmacologyProfile p, DrugTwinSpec twin) {
     switch (_activeTabIndex) {
       case 0:
-        return _buildIndicationsTab(palette, p);
+        return _buildIndicationsTab(palette, p, twin);
       case 1:
-        return _buildSourceAndOriginTab(palette, p);
+        return _buildSourceAndOriginTab(palette, p, twin);
       case 2:
-        return _buildModeOfActionTab(palette, p);
+        return _buildModeOfActionTab(palette, p, twin);
       case 3:
-        return _buildAdmeTab(palette, p);
+        return _buildAdmeTab(palette, p, twin);
       case 4:
-        return _buildQuantumTsTab(palette, p);
+        return _buildQuantumTsTab(palette, p, twin);
       case 5:
-        return _buildToxicologyTab(palette, p);
+        return _buildToxicologyTab(palette, p, twin);
       case 6:
       default:
-        return _buildEvidenceAndPearlsTab(palette, p);
+        return _buildEvidenceAndPearlsTab(palette, p, twin);
     }
   }
 
   // ── Tab 0: Indications & Clinical Use ──────────────────────────────────────
 
-  Widget _buildIndicationsTab(dynamic palette, MedicinePharmacologyProfile p) {
+  Widget _buildIndicationsTab(dynamic palette, MedicinePharmacologyProfile p, DrugTwinSpec twin) {
     const greenColor = Color(0xFF00E676);
     final rawIndications = _splitItems(p.therapeuticIndications);
+    final firstDoi = p.primaryDoi.trim();
+    final firstPmid = p.pubmedId.trim();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionLabel('1. Primary Therapeutic Indications & Clinical Rationale', Icons.flag_rounded),
+        _sectionLabel('1. Primary Therapeutic Indications & Organ-Twin Sync', Icons.flag_rounded),
+        const SizedBox(height: 8),
+
+        // Interactive Indication-to-Organ Sync Pills
+        if (twin.indicationPresets.isNotEmpty) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: List.generate(twin.indicationPresets.length, (i) {
+              final preset = twin.indicationPresets[i];
+              final isSelected = _selectedIndicationIndex == i;
+              return InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: () {
+                  setState(() {
+                    _selectedIndicationIndex = i;
+                    _highlightedOrgans = preset.targetOrgans;
+                    _activeVitalsSnapshot = preset.vitals;
+                  });
+                  _syncVitalsSnapshotToPatientState(preset.vitals);
+                },
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? greenColor.withValues(alpha: 0.22)
+                        : palette.scaffold,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: isSelected ? greenColor : palette.border,
+                      width: isSelected ? 1.5 : 1.0,
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isSelected ? Icons.my_location_rounded : Icons.touch_app_rounded,
+                        size: 13,
+                        color: isSelected ? greenColor : palette.textMuted,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        preset.label,
+                        style: TextStyle(
+                          color: isSelected ? Colors.white : palette.textPrimary,
+                          fontSize: 11,
+                          fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+          ),
+          if (_activeVitalsSnapshot != null) ...[
+            const SizedBox(height: 8),
+            _buildVitalsRibbon(_activeVitalsSnapshot!, greenColor),
+          ],
+          const SizedBox(height: 10),
+        ],
+
+        _buildDepthCallout(
+          palette: palette,
+          foundational: 'Why this matters: ${p.genericName} targets ${p.molecularTarget} to treat the primary conditions below.',
+          clinical: 'Clinical Staging & Dosing: ${p.clinicalStaging}',
+          quantum: 'Target Engagement: ${p.engagementType.label} • Barrier Ea = ${p.activationBarrierKcalMol.toStringAsFixed(1)} kcal/mol (PDB: ${p.pdbAccession.isNotEmpty ? p.pdbAccession : "Predicted"})',
+        ),
         const SizedBox(height: 10),
+
         _buildCardsGrid(
           children: rawIndications.map((ind) {
             final isVet = ind.toLowerCase().contains('veterinary') || ind.contains('🐾');
@@ -582,10 +770,14 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
         ),
         const SizedBox(height: 14),
 
-        // Full Educational Vector Poster: Anatomical Silhouette, Gut-Brain Signaling & Red Flags
+        // Dynamic Anatomical Silhouette & Clinical Poster
         AnatomicalClinicalInfographicDiagram(
           palette: palette,
           medicineName: p.genericName,
+          customOrganProfiles: twin.organProfiles,
+          highlightedOrgans: _highlightedOrgans,
+          externalSelectedOrganIndex:
+              _highlightedOrgans.isNotEmpty ? _highlightedOrgans.first : null,
         ),
         const SizedBox(height: 14),
 
@@ -600,16 +792,10 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
             spacing: 6,
             runSpacing: 4,
             children: [
-              _buildCitationChip(
-                type: 'DOI',
-                id: '10.1161/CIR.0000000000000678',
-                label: '2019 ACC/AHA Primary Prevention Guideline (PMID: 30879355)',
-              ),
-              _buildCitationChip(
-                type: 'DOI',
-                id: '10.1016/j.jacc.2023.04.003',
-                label: '2023 ACC/AHA Chronic Coronary ACS Loading',
-              ),
+              if (firstDoi.isNotEmpty)
+                _buildCitationChip(type: 'DOI', id: firstDoi, label: p.genericName),
+              if (firstPmid.isNotEmpty)
+                _buildCitationChip(type: 'PMID', id: firstPmid, label: p.genericName),
             ],
           ),
           palette: palette,
@@ -620,65 +806,17 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           const SizedBox(height: 8),
           _buildCardsGrid(
             children: p.clinicalGuidelines.map((guideline) {
-              final isAha = guideline.contains('ACC/AHA');
-              final isEsc = guideline.contains('ESC');
-              final isAcvim = guideline.contains('ACVIM');
-
-              Widget badgeWidget;
-              if (isAcvim) {
-                badgeWidget = Wrap(
-                  spacing: 4,
-                  children: [
-                    _buildCitationChip(
-                      type: 'DOI',
-                      id: '10.1111/jvim.15413',
-                      label: 'ACVIM Veterinary Antithrombotic Consensus (PMID: 30730068)',
-                    ),
-                    _buildCitationChip(
-                      type: 'PMID',
-                      id: '30730068',
-                      label: 'ACVIM Guideline',
-                    ),
-                  ],
-                );
-              } else if (isAha) {
-                badgeWidget = Wrap(
-                  spacing: 4,
-                  children: [
-                    _buildCitationChip(
-                      type: 'DOI',
-                      id: '10.1161/CIR.0000000000000678',
-                      label: '2019 ACC/AHA Primary Prevention',
-                    ),
-                    _buildCitationChip(
-                      type: 'PMID',
-                      id: '30879355',
-                      label: 'ACC/AHA Circulation',
-                    ),
-                  ],
-                );
-              } else if (isEsc) {
-                badgeWidget = _buildCitationChip(
-                  type: 'GUIDELINE',
-                  id: 'ESC 2021',
-                  label: 'ESC Cardiovascular Prevention Guidelines',
-                  url: 'https://www.escardio.org/Guidelines',
-                );
-              } else {
-                badgeWidget = _buildCitationChip(
-                  type: 'CONSENSUS',
-                  id: 'Guideline',
-                  label: guideline,
-                  url: 'https://scholar.google.com/scholar?q=${Uri.encodeComponent(guideline)}',
-                );
-              }
-
               return _buildVisualTile(
                 icon: Icons.verified_rounded,
                 color: const Color(0xFF00E5FF),
                 title: 'CONSENSUS GUIDELINE',
                 data: guideline,
-                citationBadge: badgeWidget,
+                citationBadge: _buildCitationChip(
+                  type: 'CONSENSUS',
+                  id: 'Guideline',
+                  label: guideline,
+                  url: 'https://scholar.google.com/scholar?q=${Uri.encodeComponent(guideline)}',
+                ),
                 palette: palette,
               );
             }).toList(),
@@ -690,11 +828,14 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
 
   // ── Tab 1: Source & Origin ─────────────────────────────────────────────────
 
-  Widget _buildSourceAndOriginTab(dynamic palette, MedicinePharmacologyProfile p) {
+  Widget _buildSourceAndOriginTab(dynamic palette, MedicinePharmacologyProfile p, DrugTwinSpec twin) {
+    final firstDoi = p.primaryDoi.trim();
+    final firstPmid = p.pubmedId.trim();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionLabel('2. Source & Natural / Synthetic Origin', Icons.eco_rounded),
+        _sectionLabel('2. Source, Discovery & Step-by-Step Structure Morphing', Icons.eco_rounded),
         const SizedBox(height: 10),
         _buildVisualTile(
           icon: Icons.eco_rounded,
@@ -705,22 +846,29 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
             spacing: 6,
             runSpacing: 4,
             children: [
-              _buildCitationChip(
-                type: 'DOI',
-                id: '10.1136/bmj.321.7276.1591',
-                label: 'Sneader, BMJ 2000 (The Discovery of Aspirin: A Reappraisal)',
-              ),
-              _buildCitationChip(
-                type: 'PMID',
-                id: '11124191',
-                label: 'Buchner 1828 Salicin Isolation & BMJ Reappraisal',
-              ),
+              if (firstDoi.isNotEmpty)
+                _buildCitationChip(type: 'DOI', id: firstDoi, label: '${p.genericName} Discovery & Synthesis'),
+              if (firstPmid.isNotEmpty)
+                _buildCitationChip(type: 'PMID', id: firstPmid, label: p.genericName),
             ],
           ),
           palette: palette,
         ),
         const SizedBox(height: 12),
-        BotanicalSynthesisCycleDiagram(palette: palette),
+        BotanicalSynthesisCycleDiagram(
+          palette: palette,
+          customSteps: twin.synthesisSteps,
+          selectedStepIndex: _selectedSynthesisStep,
+          onStepSelected: (idx) => setState(() => _selectedSynthesisStep = idx),
+          title: 'INTERACTIVE SYNTHESIS MORPHING (${p.genericName.toUpperCase()})',
+          primaryReference: '${p.genericName} Medicinal Chemistry Evolution',
+          citations: [
+            if (firstDoi.isNotEmpty)
+              DiagramSourceCitation(label: p.genericName, type: 'DOI', identifier: firstDoi),
+            if (firstPmid.isNotEmpty)
+              DiagramSourceCitation(label: 'PubMed', type: 'PMID', identifier: firstPmid),
+          ],
+        ),
         const SizedBox(height: 14),
         _sectionLabel('Historical Discovery & Milestones', Icons.history_edu_rounded),
         const SizedBox(height: 8),
@@ -729,22 +877,6 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           color: const Color(0xFFFFD54F),
           title: 'HISTORICAL MILESTONES',
           data: p.discoveryHistory,
-          citationBadge: Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              _buildCitationChip(
-                type: 'DOI',
-                id: '10.1136/bmj.321.7276.1591',
-                label: 'Sneader BMJ 2000',
-              ),
-              _buildCitationChip(
-                type: 'PMID',
-                id: '11124191',
-                label: 'Stone 1763 Phil Trans R Soc & Hoffmann 1897',
-              ),
-            ],
-          ),
           palette: palette,
         ),
         const SizedBox(height: 14),
@@ -756,22 +888,6 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           title: 'SYNTHESIS FLOWCHART',
           data: p.syntheticRoute,
           customChild: _buildFlowchart(p.syntheticRoute, color: const Color(0xFF00E5FF), palette: palette),
-          citationBadge: Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              _buildCitationChip(
-                type: 'DOI',
-                id: '10.1021/ci700068b',
-                label: 'Kolbe-Schmitt Reaction Mechanism (Markovic et al.)',
-              ),
-              _buildCitationChip(
-                type: 'PMID',
-                id: '17547413',
-                label: 'Kolbe-Schmitt J Chem Inf Model 2007',
-              ),
-            ],
-          ),
           palette: palette,
         ),
       ],
@@ -780,13 +896,17 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
 
   // ── Tab 2: Mode of Action (MoA) ────────────────────────────────────────────
 
-  Widget _buildModeOfActionTab(dynamic palette, MedicinePharmacologyProfile p) {
+  Widget _buildModeOfActionTab(dynamic palette, MedicinePharmacologyProfile p, DrugTwinSpec twin) {
     const blueColor = Color(0xFF00E5FF);
+    final pdbCode = p.pdbAccession.split(RegExp(r'[\s/]+')).first;
+    final firstDoi = p.primaryDoi.trim();
+    final firstPmid = p.pubmedId.trim();
+    final occPct = (_receptorOccupancy * 100).round();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionLabel('3. Molecular Target & Crystallographic Binding', Icons.biotech_rounded),
+        _sectionLabel('3. Molecular Target, 3D Pocket Contacts & Occupancy Twin', Icons.biotech_rounded),
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.all(12),
@@ -827,19 +947,15 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                           ),
                           _buildCitationChip(
                             type: 'PDB',
-                            id: '1PTH',
-                            label: 'Ovine COX-1 Crystallography PDB 1PTH',
+                            id: pdbCode,
+                            label: '${p.molecularTarget} PDB $pdbCode',
                           ),
-                          _buildCitationChip(
-                            type: 'PDB',
-                            id: '1CX2',
-                            label: 'Human COX-2 Crystal Structure PDB 1CX2',
-                          ),
-                          _buildCitationChip(
-                            type: 'DOI',
-                            id: '10.1038/367243a0',
-                            label: 'Picot et al. Nature 1994 (COX-1 Crystal Structure)',
-                          ),
+                          if (firstDoi.isNotEmpty)
+                            _buildCitationChip(
+                              type: 'DOI',
+                              id: firstDoi,
+                              label: '${p.genericName} Structural Pharmacology',
+                            ),
                         ],
                       ),
                     ],
@@ -849,8 +965,77 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
             ],
           ),
         ),
+        const SizedBox(height: 12),
+
+        // Live 3D Pocket Contacts + Receptor Occupancy Slider
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.75),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: blueColor.withValues(alpha: 0.35)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    'LIGAND-RECEPTOR OCCUPANCY & POCKET CONTACTS',
+                    style: TextStyle(color: blueColor, fontSize: 11, fontWeight: FontWeight.w800),
+                  ),
+                  Text(
+                    '$occPct% Occupied',
+                    style: const TextStyle(color: Color(0xFF00E676), fontSize: 11.5, fontFamily: 'monospace', fontWeight: FontWeight.w800),
+                  ),
+                ],
+              ),
+              Slider(
+                value: _receptorOccupancy,
+                min: 0.0,
+                max: 1.0,
+                divisions: 20,
+                activeColor: blueColor,
+                label: '$occPct%',
+                onChanged: (v) => setState(() => _receptorOccupancy = v),
+              ),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: twin.pocketContacts.map((c) {
+                  return Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: c.color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(6),
+                      border: Border.all(color: c.color.withValues(alpha: 0.45)),
+                    ),
+                    child: Text(
+                      '${c.residue} • ${c.interactionType} (${c.distanceAngstrom.toStringAsFixed(1)} Å)',
+                      style: TextStyle(color: c.color, fontSize: 10.5, fontFamily: 'monospace', fontWeight: FontWeight.w700),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ],
+          ),
+        ),
+
         const SizedBox(height: 14),
-        BiochemicalCascadeCycleDiagram(palette: palette),
+        BiochemicalCascadeCycleDiagram(
+          palette: palette,
+          isAspirin: twin.archetype == DrugClassArchetype.salicylateNsaid,
+          customNodes: twin.cascadeNodes,
+          drugName: p.genericName,
+          receptorOccupancy: _receptorOccupancy,
+          secondMessengerName: twin.secondMessengerName,
+          primaryReference: '${p.genericName} Target Cascade',
+          citations: [
+            if (firstDoi.isNotEmpty) DiagramSourceCitation(label: p.genericName, type: 'DOI', identifier: firstDoi),
+            if (pdbCode.isNotEmpty) DiagramSourceCitation(label: 'Pocket Crystal', type: 'PDB', identifier: pdbCode),
+          ],
+        ),
         const SizedBox(height: 14),
         _sectionLabel('Mechanism of Action (MoA)', Icons.lock_open_rounded),
         const SizedBox(height: 8),
@@ -864,21 +1049,10 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
             spacing: 6,
             runSpacing: 4,
             children: [
-              _buildCitationChip(
-                type: 'DOI',
-                id: '10.1073/pnas.72.8.3073',
-                label: 'Roth, Majerus et al., PNAS 1975 Covalent Acetylation',
-              ),
-              _buildCitationChip(
-                type: 'PMID',
-                id: '1059088',
-                label: 'Roth et al. PNAS 1975',
-              ),
-              _buildCitationChip(
-                type: 'PMID',
-                id: '16339097',
-                label: 'Patrono et al., NEJM 2005 (Low-Dose Aspirin Mechanism)',
-              ),
+              if (firstDoi.isNotEmpty)
+                _buildCitationChip(type: 'DOI', id: firstDoi, label: p.genericName),
+              if (firstPmid.isNotEmpty)
+                _buildCitationChip(type: 'PMID', id: firstPmid, label: p.genericName),
             ],
           ),
           palette: palette,
@@ -892,11 +1066,6 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           title: 'BIOCHEMICAL CASCADE',
           data: p.downstreamSignaling,
           customChild: _buildFlowchart(p.downstreamSignaling, color: const Color(0xFF80D8FF), palette: palette),
-          citationBadge: _buildCitationChip(
-            type: 'DOI',
-            id: '10.1161/01.ATV.21.4.520',
-            label: 'TXA2 / PGI2 Balance in Vascular Hemostasis',
-          ),
           palette: palette,
         ),
         const SizedBox(height: 18),
@@ -909,14 +1078,140 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
 
   // ── Tab 3: ADME & Species Pharmacology ─────────────────────────────────────
 
-  Widget _buildAdmeTab(dynamic palette, MedicinePharmacologyProfile p) {
+  Widget _buildAdmeTab(dynamic palette, MedicinePharmacologyProfile p, DrugTwinSpec twin) {
     const orangeColor = Color(0xFFFF9100);
+    final firstDoi = p.primaryDoi.trim();
+    final firstPmid = p.pubmedId.trim();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionLabel('4. Pharmacokinetics (ADME) & Comparative Species Profile', Icons.pets_rounded),
+        _sectionLabel('4. Inline Bedside PK Simulator & Comparative Species Profile', Icons.pets_rounded),
         const SizedBox(height: 10),
+
+        // Inline Bedside PK & Organ-Clearance Controls
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0F172A).withValues(alpha: 0.78),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: orangeColor.withValues(alpha: 0.4)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'BEDSIDE PK & ORGAN-CLEARANCE SIMULATOR',
+                style: TextStyle(color: orangeColor, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 0.4),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Dose Multiplier: ${_pkDoseMultiplier.toStringAsFixed(2)}x',
+                          style: const TextStyle(color: Colors.white, fontSize: 11, fontFamily: 'monospace'),
+                        ),
+                        Slider(
+                          value: _pkDoseMultiplier,
+                          min: 0.25,
+                          max: 3.0,
+                          divisions: 11,
+                          activeColor: orangeColor,
+                          onChanged: (v) => setState(() => _pkDoseMultiplier = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'eGFR (Renal): ${_pkEgfrMlMin.round()} mL/min',
+                          style: const TextStyle(color: Color(0xFF00E5FF), fontSize: 11, fontFamily: 'monospace'),
+                        ),
+                        Slider(
+                          value: _pkEgfrMlMin,
+                          min: 15.0,
+                          max: 120.0,
+                          divisions: 21,
+                          activeColor: const Color(0xFF00E5FF),
+                          onChanged: (v) {
+                            setState(() => _pkEgfrMlMin = v);
+                            _syncNephroClearanceToPatientState();
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  const Text('Species:', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
+                  for (final sp in const ['Human', 'Canine', 'Feline', 'Equine'])
+                    ChoiceChip(
+                      label: Text(sp, style: const TextStyle(fontSize: 10.5)),
+                      selected: _pkSpecies == sp,
+                      selectedColor: orangeColor.withValues(alpha: 0.3),
+                      onSelected: (_) => setState(() => _pkSpecies = sp),
+                    ),
+                  const SizedBox(width: 6),
+                  const Text('CYP450:', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
+                  for (final cyp in const ['PM', 'IM', 'EM', 'UM'])
+                    ChoiceChip(
+                      label: Text(cyp, style: const TextStyle(fontSize: 10.5, fontFamily: 'monospace')),
+                      selected: _pkCypPhenotype == cyp,
+                      selectedColor: const Color(0xFF00E5FF).withValues(alpha: 0.3),
+                      onSelected: (_) => setState(() => _pkCypPhenotype = cyp),
+                    ),
+                  const SizedBox(width: 6),
+                  const Text('Hepatic:', style: TextStyle(color: Colors.white70, fontSize: 11, fontWeight: FontWeight.w600)),
+                  for (final cp in const ['A', 'B', 'C'])
+                    ChoiceChip(
+                      label: Text('Child-Pugh $cp', style: const TextStyle(fontSize: 10.5)),
+                      selected: _pkHepaticChildPugh == cp,
+                      selectedColor: const Color(0xFFBA68C8).withValues(alpha: 0.3),
+                      onSelected: (_) {
+                        setState(() => _pkHepaticChildPugh = cp);
+                        _syncNephroClearanceToPatientState();
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Dynamic 48h PK Plasma Concentration Curve
+        PkPlasmaCurveDiagram(
+          palette: palette,
+          halfLifeHours: p.eliminationHalfLifeHours,
+          doseMultiplier: _pkDoseMultiplier,
+          egfrMlMin: _pkEgfrMlMin,
+          hepaticChildPugh: _pkHepaticChildPugh,
+          cypPhenotype: _pkCypPhenotype,
+          species: _pkSpecies,
+          mec: twin.mec,
+          mtc: twin.mtc,
+          cMaxBase: twin.cMaxBase,
+          tMaxHours: twin.tMaxHours,
+          unit: twin.concentrationUnit,
+          drugName: p.genericName,
+          primaryReference: twin.admePrimaryReference,
+          citations: twin.admeCitations,
+        ),
+        const SizedBox(height: 12),
 
         // 4-Quadrant ADME Infographic
         _buildCardsGrid(
@@ -954,53 +1249,12 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
         ),
 
         const SizedBox(height: 12),
-
-        // Half-Life metric pill
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: orangeColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: orangeColor.withValues(alpha: 0.3)),
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.timer_outlined, color: orangeColor, size: 20),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Elimination Half-Life (t½): ${p.eliminationHalfLifeHours.toStringAsFixed(1)} hours',
-                  style: const TextStyle(color: orangeColor, fontSize: 12.5, fontWeight: FontWeight.w800),
-                ),
-              ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  _buildCitationChip(
-                    type: 'PMID',
-                    id: '11015641',
-                    label: 'Goodman & Gilman 14th Ed. / Katzung 15th Ed. Bateman PK Model',
-                  ),
-                  _buildCitationChip(
-                    type: 'LITERATURE',
-                    id: 'Plumb’s',
-                    label: 'Plumb’s Veterinary Drug Handbook (Canine t1/2: 8h vs Feline: 38–45h)',
-                    url: 'https://plumbs.com/',
-                  ),
-                ],
-              ),
-            ],
-          ),
+        AdmeOrganFlowDiagram(
+          palette: palette,
+          customStages: twin.admeStages,
+          primaryReference: twin.admePrimaryReference,
+          citations: twin.admeCitations,
         ),
-
-        const SizedBox(height: 14),
-
-        // Pictorial PK Plasma Concentration Curve & Organ Flow Map
-        PkPlasmaCurveDiagram(palette: palette, halfLifeHours: p.eliminationHalfLifeHours),
-        const SizedBox(height: 12),
-        AdmeOrganFlowDiagram(palette: palette),
-
         const SizedBox(height: 14),
 
         // Comparative Species Warning Box
@@ -1010,32 +1264,22 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           icon: Icons.pets_rounded,
           palette: palette,
         ),
-        const SizedBox(height: 6),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              _buildCitationChip(
-                type: 'DOI',
-                id: '10.1016/S0006-2952(97)00007-8',
-                label: 'Court & Greenblatt Biochem Pharmacol 1997',
-              ),
-              _buildCitationChip(
-                type: 'PMID',
-                id: '9177056',
-                label: 'Court & Greenblatt (Feline UGT1A6 Glucuronidation Deficiency)',
-              ),
-              _buildCitationChip(
-                type: 'LITERATURE',
-                id: 'Plumb’s DVM',
-                label: 'Plumb’s Handbook (Canine t1/2: 8h vs Feline: 38–45h)',
-                url: 'https://plumbs.com/',
-              ),
-            ],
+        if (firstDoi.isNotEmpty || firstPmid.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              children: [
+                if (firstDoi.isNotEmpty)
+                  _buildCitationChip(type: 'DOI', id: firstDoi, label: p.genericName),
+                if (firstPmid.isNotEmpty)
+                  _buildCitationChip(type: 'PMID', id: firstPmid, label: p.genericName),
+              ],
+            ),
           ),
-        ),
+        ],
         const SizedBox(height: 18),
         _sectionLabel('Interactive Pharmacogenomics Mutator & Barrier Shift', Icons.biotech_rounded),
         const SizedBox(height: 8),
@@ -1046,7 +1290,7 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
 
   // ── Tab 4: Quantum TS & Residues ───────────────────────────────────────────
 
-  Widget _buildQuantumTsTab(dynamic palette, MedicinePharmacologyProfile p) {
+  Widget _buildQuantumTsTab(dynamic palette, MedicinePharmacologyProfile p, DrugTwinSpec twin) {
     const purpleColor = Color(0xFF7C4DFF);
     final isNonCovalent = p.engagementType == TargetEngagementType.nonCovalentReceptorBinding;
 
@@ -1059,13 +1303,19 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
         .where((s) => s.isNotEmpty)
         .toList();
 
+    final mutatedDeltaEa = _mutatedResidues.length * 3.4;
+    final baseEa = p.activationBarrierKcalMol;
+    final effectiveEa = baseEa + mutatedDeltaEa;
+    final baseDeltaG = p.bindingFreeEnergyDeltaGKcalMol ?? -11.8;
+    final effectiveDeltaG = baseDeltaG + (_mutatedResidues.length * 2.1);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionLabel(
           isNonCovalent
-              ? '5. Non-Covalent Target Engagement, Pocket Binding & Henderson-Hasselbalch'
-              : '5. Quantum Reaction, Activation Barrier & Active Site',
+              ? '5. Non-Covalent Pocket Binding & In-Silico Alanine Scanning'
+              : '5. Quantum Reaction, Activation Barrier & In-Silico Alanine Scanning',
           Icons.science_rounded,
         ),
         const SizedBox(height: 10),
@@ -1074,9 +1324,11 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: purpleColor.withValues(alpha: 0.12),
+            color: (mutatedDeltaEa > 0 ? Colors.amberAccent : purpleColor).withValues(alpha: 0.12),
             borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: purpleColor.withValues(alpha: 0.4)),
+            border: Border.all(
+              color: (mutatedDeltaEa > 0 ? Colors.amberAccent : purpleColor).withValues(alpha: 0.45),
+            ),
           ),
           child: Row(
             children: [
@@ -1106,12 +1358,10 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                     const SizedBox(height: 2),
                     Text(
                       isNonCovalent
-                          ? (p.bindingFreeEnergyDeltaGKcalMol != null
-                              ? '${p.bindingFreeEnergyDeltaGKcalMol!.toStringAsFixed(1)} kcal/mol'
-                              : '-11.8 kcal/mol')
-                          : '${p.activationBarrierKcalMol.toStringAsFixed(1)} kcal/mol',
+                          ? '${effectiveDeltaG.toStringAsFixed(1)} kcal/mol${_mutatedResidues.isNotEmpty ? " (Mutated +${(_mutatedResidues.length * 2.1).toStringAsFixed(1)})" : ""}'
+                          : '${effectiveEa.toStringAsFixed(1)} kcal/mol${mutatedDeltaEa > 0 ? " (+${mutatedDeltaEa.toStringAsFixed(1)} Ala Scan)" : ""}',
                       style: TextStyle(
-                        color: palette.textPrimary,
+                        color: mutatedDeltaEa > 0 ? Colors.amberAccent : palette.textPrimary,
                         fontSize: 16,
                         fontWeight: FontWeight.w900,
                         fontFamily: 'monospace',
@@ -1127,25 +1377,66 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                   ],
                 ),
               ),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  _buildCitationChip(
-                    type: isNonCovalent ? 'PDB' : 'DOI',
-                    id: isNonCovalent ? (p.pdbAccession.isNotEmpty ? p.pdbAccession : '6AWO') : '10.1021/jp308253s',
-                    label: isNonCovalent ? 'RCSB PDB Pocket Structure' : 'Xu et al. J. Phys. Chem. B 2012',
-                  ),
-                ],
-              ),
+              if (p.pdbAccession.isNotEmpty)
+                _buildCitationChip(
+                  type: 'PDB',
+                  id: p.pdbAccession.split(RegExp(r'[\s/]+')).first,
+                  label: 'RCSB PDB Pocket Structure',
+                ),
             ],
           ),
         ),
 
+        if (_complexityMode == DossierComplexityMode.quantum) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: purpleColor.withValues(alpha: 0.4)),
+            ),
+            child: Wrap(
+              spacing: 16,
+              runSpacing: 6,
+              children: [
+                Text(
+                  'ΔH‡: ${twin.deltaHKcalMol.toStringAsFixed(2)} kcal/mol',
+                  style: const TextStyle(color: Color(0xFF00E5FF), fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  'ΔS‡: ${twin.deltaSCalMolK.toStringAsFixed(1)} cal/(mol·K)',
+                  style: const TextStyle(color: Color(0xFF00E676), fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  'PDB RMSD: ${twin.pdbRmsdAngstrom.toStringAsFixed(2)} Å',
+                  style: const TextStyle(color: Colors.amberAccent, fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  'MLIP Ensemble σ: ±${twin.mlipUncertaintySigma.toStringAsFixed(2)} kcal/mol',
+                  style: const TextStyle(color: Color(0xFFB388FF), fontSize: 11, fontFamily: 'monospace', fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+        ],
+
         const SizedBox(height: 14),
 
-        // Ionization state & salt form card for non-covalent, or Energy diagram for covalent
+        // Reaction Coordinate Energy Diagram (always visible for Alanine scan feedback!)
+        ReactionCoordinateEnergyDiagram(
+          palette: palette,
+          eaKcalMol: baseEa,
+          mutatedDeltaEa: mutatedDeltaEa,
+          reactantsLabel: twin.reactantsLabel,
+          tsLabel: twin.tsLabel,
+          productsLabel: twin.productsLabel,
+          primaryReference: '${p.genericName} Potential Energy Surface',
+          citations: twin.admeCitations,
+        ),
+
         if (isNonCovalent) ...[
+          const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
@@ -1156,11 +1447,11 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                const Row(
                   children: [
-                    const Icon(Icons.water_drop_rounded, size: 16, color: Color(0xFF38BDF8)),
-                    const SizedBox(width: 8),
-                    const Text(
+                    Icon(Icons.water_drop_rounded, size: 16, color: Color(0xFF38BDF8)),
+                    SizedBox(width: 8),
+                    Text(
                       'Henderson-Hasselbalch Plasma pH 7.4 Ionization State',
                       style: TextStyle(color: Color(0xFF38BDF8), fontSize: 11, fontWeight: FontWeight.bold),
                     ),
@@ -1190,16 +1481,13 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
               ],
             ),
           ),
-        ] else ...[
-          // Reaction Coordinate Energy Diagram
-          ReactionCoordinateEnergyDiagram(palette: palette, eaKcalMol: p.activationBarrierKcalMol),
         ],
 
         const SizedBox(height: 14),
 
-        // Active site residues chips
+        // Interactive In-Silico Alanine Scanning Residue Chips
         _sectionLabel(
-          isNonCovalent ? 'Active-Site Pocket Binding Residues' : 'Catalytic Active-Site Residues',
+          'In-Silico Alanine Scanning (Tap Residue to Toggle WT ↔ Ala Mutant)',
           Icons.scatter_plot_rounded,
         ),
         const SizedBox(height: 8),
@@ -1207,61 +1495,68 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           spacing: 8,
           runSpacing: 8,
           children: residues.map((res) {
-            return Tooltip(
-              message: 'Inspect $res in binding pocket on RCSB PDB',
-              child: InkWell(
-                borderRadius: BorderRadius.circular(6),
-                onTap: () => UrlService.launch('https://www.rcsb.org/structure/${p.pdbAccession.isNotEmpty ? p.pdbAccession : "1PTH"}'),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: purpleColor.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: purpleColor.withValues(alpha: 0.5)),
+            final isMutated = _mutatedResidues.contains(res);
+            return InkWell(
+              borderRadius: BorderRadius.circular(6),
+              onTap: () {
+                setState(() {
+                  if (isMutated) {
+                    _mutatedResidues.remove(res);
+                  } else {
+                    _mutatedResidues.add(res);
+                  }
+                });
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: (isMutated ? Colors.amberAccent : purpleColor).withValues(alpha: isMutated ? 0.22 : 0.15),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(
+                    color: (isMutated ? Colors.amberAccent : purpleColor).withValues(alpha: isMutated ? 0.9 : 0.5),
+                    width: isMutated ? 1.6 : 1.0,
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.hub_rounded, size: 14, color: purpleColor),
-                      const SizedBox(width: 6),
-                      Text(
-                        res,
-                        style: const TextStyle(
-                          color: Color(0xFFD1C4E9),
-                          fontFamily: 'monospace',
-                          fontWeight: FontWeight.w700,
-                          fontSize: 12,
-                        ),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isMutated ? Icons.warning_amber_rounded : Icons.hub_rounded,
+                      size: 14,
+                      color: isMutated ? Colors.amberAccent : purpleColor,
+                    ),
+                    const SizedBox(width: 6),
+                    Text(
+                      isMutated ? '$res → Ala (Mutant)' : res,
+                      style: TextStyle(
+                        color: isMutated ? Colors.amberAccent : const Color(0xFFD1C4E9),
+                        fontFamily: 'monospace',
+                        fontWeight: FontWeight.w700,
+                        fontSize: 12,
                       ),
-                      const SizedBox(width: 4),
-                      const Icon(Icons.open_in_new_rounded, size: 10, color: purpleColor),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             );
           }).toList(),
         ),
-        const SizedBox(height: 6),
-        Align(
-          alignment: Alignment.centerRight,
-          child: Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              _buildCitationChip(
-                type: 'DOI',
-                id: '10.1021/bi00032a017',
-                label: 'Active-Site Iodinated Aspirin Probing: Tyr-385 & Arg-120',
-              ),
-              _buildCitationChip(
-                type: 'PMID',
-                id: '7654674',
-                label: 'Loll et al. Biochemistry 1995 (Tyr-385 & Arg-120)',
-              ),
-            ],
+        if (_mutatedResidues.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.amberAccent.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.amberAccent.withValues(alpha: 0.4)),
+            ),
+            child: Text(
+              'Alanine Scan Impact (${_mutatedResidues.join(", ")} → Ala): Loss of ${_mutatedResidues.length} critical H-bond/polar contact(s), raising activation barrier by +${mutatedDeltaEa.toStringAsFixed(1)} kcal/mol and destabilizing the transition state.',
+              style: const TextStyle(color: Colors.amberAccent, fontSize: 11, fontWeight: FontWeight.w600),
+            ),
           ),
-        ),
+        ],
 
         const SizedBox(height: 14),
 
@@ -1273,22 +1568,6 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           color: const Color(0xFFB388FF),
           title: 'QUANTUM MECHANISM',
           data: p.transitionStateDescription,
-          citationBadge: Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              _buildCitationChip(
-                type: 'PDB',
-                id: '1PTH',
-                label: 'Ser-530 Nucleophilic Acetylation Geometry',
-              ),
-              _buildCitationChip(
-                type: 'DOI',
-                id: '10.1021/jp308253s',
-                label: 'DFT B3LYP Activation Barrier Study',
-              ),
-            ],
-          ),
           palette: palette,
         ),
         const SizedBox(height: 18),
@@ -1301,7 +1580,10 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
 
   // ── Tab 5: Toxicology & Emergency Rescue ───────────────────────────────────
 
-  Widget _buildToxicologyTab(dynamic palette, MedicinePharmacologyProfile p) {
+  Widget _buildToxicologyTab(dynamic palette, MedicinePharmacologyProfile p, DrugTwinSpec twin) {
+    final firstDoi = p.primaryDoi.trim();
+    final firstPmid = p.pubmedId.trim();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1312,32 +1594,36 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
             icon: Icons.report_problem_rounded,
             palette: palette,
           ),
-          const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                _buildCitationChip(
-                  type: 'FDA',
-                  id: '21 CFR § 201.314',
-                  label: 'FDA 21 CFR § 201.314 Black Box Labeling (Pediatric Reye Syndrome)',
-                  url: 'https://www.accessdata.fda.gov/scripts/cdrh/cfdocs/cfcfr/cfrsearch.cfm?fr=201.314',
-                ),
-                _buildCitationChip(
-                  type: 'PMID',
-                  id: '3543706',
-                  label: 'Hurwitz et al., NEJM 1987 (Aspirin & Reye Syndrome)',
-                ),
-              ],
+          if (firstDoi.isNotEmpty || firstPmid.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Align(
+              alignment: Alignment.centerRight,
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  if (firstDoi.isNotEmpty)
+                    _buildCitationChip(type: 'DOI', id: firstDoi, label: '${p.genericName} Boxed Warning'),
+                  if (firstPmid.isNotEmpty)
+                    _buildCitationChip(type: 'PMID', id: firstPmid, label: p.genericName),
+                ],
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 12),
         ],
 
-        // Pictorial Biphasic Acid-Base & Antidote Cycle Diagram
-        ToxicologyBiphasicCycleDiagram(palette: palette),
+        // 100% Drug-Matched Toxicology Progression & Rescue Diagram
+        ToxicologyBiphasicCycleDiagram(
+          palette: palette,
+          diagramTitle: twin.toxicologyDiagramTitle,
+          phase1: twin.toxPhase1,
+          phase2: twin.toxPhase2,
+          rescue: twin.toxRescue,
+          primaryReference: twin.toxicologyPrimaryRef,
+          citations: twin.toxicologyCitations,
+          antidoteAdministered: _antidoteAdministered,
+        ),
         const SizedBox(height: 14),
 
         _sectionLabel('6. Contraindications & Drug-Drug Interactions (DDI)', Icons.do_not_disturb_on_rounded),
@@ -1349,8 +1635,8 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           data: p.contraindications,
           citationBadge: _buildCitationChip(
             type: 'FDA',
-            id: 'Contraindications',
-            label: 'FDA Labeling Guideline & Bleeding Risks',
+            id: p.genericName.split(' ').first,
+            label: 'FDA Prescribing Information & Contraindications',
           ),
           palette: palette,
         ),
@@ -1364,11 +1650,9 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           color: const Color(0xFFFF1744),
           title: 'ADVERSE EFFECTS',
           data: p.adverseEffectsAndToxicity,
-          citationBadge: _buildCitationChip(
-            type: 'PMID',
-            id: '15049433',
-            label: 'Derry & Loke (Upper GI Complications & Salicylism)',
-          ),
+          citationBadge: firstPmid.isNotEmpty
+              ? _buildCitationChip(type: 'PMID', id: firstPmid, label: '${p.genericName} Safety Ledger')
+              : null,
           palette: palette,
         ),
 
@@ -1381,72 +1665,77 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           color: const Color(0xFF00E676),
           title: 'EMERGENCY RESCUE PROTOCOL',
           data: p.antidoteAndRescue,
-          citationBadge: Wrap(
-            spacing: 6,
-            runSpacing: 4,
-            children: [
-              _buildCitationChip(
-                type: 'DOI',
-                id: '10.1081/CLT-120028740',
-                label: 'Proudfoot et al. Position Paper: Urinary Alkalinization',
-              ),
-              _buildCitationChip(
-                type: 'PMID',
-                id: '15083932',
-                label: 'J Toxicol Clin Toxicol 2004 (Urinary Alkalinization)',
-              ),
-            ],
-          ),
+          citationBadge: firstDoi.isNotEmpty
+              ? _buildCitationChip(type: 'DOI', id: firstDoi, label: '${p.genericName} Antidote Protocol')
+              : null,
           palette: palette,
         ),
         const SizedBox(height: 18),
-        _sectionLabel('Interactive OSCE Emergency Simulation & Antidote Rescue', Icons.emergency_rounded),
+        _sectionLabel('Interactive OSCE Emergency Simulation & 1-Tap Antidote Rescue', Icons.emergency_rounded),
         const SizedBox(height: 8),
-        _buildOsceRescueSection(palette, p),
+        _buildOsceRescueSection(palette, p, twin),
       ],
     );
   }
 
   // ── Tab 6: Evidence & High-Yield Pearls ─────────────────────────────────────
 
-  Widget _buildEvidenceAndPearlsTab(dynamic palette, MedicinePharmacologyProfile p) {
+  Widget _buildEvidenceAndPearlsTab(dynamic palette, MedicinePharmacologyProfile p, DrugTwinSpec twin) {
+    final totalPearls = p.highYieldExamPearls.length;
+    final masteredCount = _sm2Ratings.values.where((r) => r >= 3).length;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionLabel('7. High-Yield Board Exam & Clinical Practice Pearls', Icons.school_rounded),
-        const SizedBox(height: 8),
-        for (final pearl in p.highYieldExamPearls)
-          Container(
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: const Color(0xFFFFD600).withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: const Color(0xFFFFD600).withValues(alpha: 0.35)),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: _sectionLabel('7. High-Yield Board Exam & Clinical Practice Pearls', Icons.school_rounded),
             ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            Row(
+              mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.star_rounded, color: Color(0xFFFFD600), size: 18),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    pearl,
-                    style: TextStyle(
-                      color: palette.textPrimary,
-                      fontSize: 12.5,
-                      height: 1.45,
-                      fontWeight: FontWeight.w500,
+                if (totalPearls > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF00E676).withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF00E676).withValues(alpha: 0.45)),
+                    ),
+                    child: Text(
+                      'SM-2 Mastery: $masteredCount/$totalPearls',
+                      style: const TextStyle(color: Color(0xFF00E676), fontSize: 10.5, fontWeight: FontWeight.w800),
                     ),
                   ),
+                const SizedBox(width: 8),
+                FilterChip(
+                  label: const Text('Blur-to-Reveal Study Mode', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+                  avatar: Icon(
+                    _blurStudyMode ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                    size: 14,
+                    color: _blurStudyMode ? Colors.amberAccent : const Color(0xFF00E5FF),
+                  ),
+                  selected: _blurStudyMode,
+                  selectedColor: Colors.amberAccent.withValues(alpha: 0.2),
+                  onSelected: (val) => setState(() {
+                    _blurStudyMode = val;
+                    if (!val) _revealedPearlIndices.clear();
+                  }),
                 ),
               ],
             ),
-          ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        for (int idx = 0; idx < p.highYieldExamPearls.length; idx++) ...[
+          _buildStudyPearlCard(palette, idx, p.highYieldExamPearls[idx]),
+        ],
 
         const SizedBox(height: 14),
 
-        _sectionLabel('Primary Peer-Reviewed Evidence & Literature', Icons.menu_book_rounded),
+        _sectionLabel('Primary Peer-Reviewed Evidence & Native Literature Reader', Icons.menu_book_rounded),
         const SizedBox(height: 8),
         Wrap(
           spacing: 10,
@@ -1454,10 +1743,14 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           children: [
             if (p.primaryDoi.isNotEmpty)
               Tooltip(
-                message: 'Open official CrossRef article via DOI: ${p.primaryDoi}',
+                message: 'Open ${p.genericName} inside Native Multi-Source Article Reader (DOI: ${p.primaryDoi})',
                 child: InkWell(
                   borderRadius: BorderRadius.circular(6),
-                  onTap: () => UrlService.launch('https://doi.org/${p.primaryDoi}'),
+                  onTap: () => _openNativeArticleReader(
+                    p,
+                    badgeTitle: 'Primary DOI: ${p.primaryDoi}',
+                    externalUrl: 'https://doi.org/${p.primaryDoi}',
+                  ),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
@@ -1475,7 +1768,7 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                           style: TextStyle(color: palette.textPrimary, fontSize: 11, fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(width: 6),
-                        const Icon(Icons.open_in_new_rounded, size: 11, color: Color(0xFF00E5FF)),
+                        const Icon(Icons.menu_book_rounded, size: 12, color: Color(0xFF00E5FF)),
                       ],
                     ),
                   ),
@@ -1483,10 +1776,14 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
               ),
             if (p.pubmedId.isNotEmpty)
               Tooltip(
-                message: 'Open indexed record on National Library of Medicine (PubMed): PMID ${p.pubmedId}',
+                message: 'Open ${p.genericName} inside Native Multi-Source Article Reader (PMID: ${p.pubmedId})',
                 child: InkWell(
                   borderRadius: BorderRadius.circular(6),
-                  onTap: () => UrlService.launch('https://pubmed.ncbi.nlm.nih.gov/${p.pubmedId}/'),
+                  onTap: () => _openNativeArticleReader(
+                    p,
+                    badgeTitle: 'PubMed ID: PMID: ${p.pubmedId}',
+                    externalUrl: 'https://pubmed.ncbi.nlm.nih.gov/${p.pubmedId}/',
+                  ),
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
@@ -1504,42 +1801,23 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                           style: TextStyle(color: palette.textPrimary, fontSize: 11, fontWeight: FontWeight.w600),
                         ),
                         const SizedBox(width: 6),
-                        const Icon(Icons.open_in_new_rounded, size: 11, color: Color(0xFF00E676)),
+                        const Icon(Icons.menu_book_rounded, size: 12, color: Color(0xFF00E676)),
                       ],
                     ),
                   ),
                 ),
               ),
             _buildCitationChip(
-              type: 'DOI',
-              id: '10.1016/S0140-6736(09)60503-1',
-              label: 'Antithrombotic Trialists Collaboration Meta-Analysis (PMID: 19482214)',
-            ),
-            _buildCitationChip(
-              type: 'PMID',
-              id: '19482214',
-              label: 'Lancet 2009 (Antithrombotic Trialists)',
-            ),
-            _buildCitationChip(
-              type: 'DOI',
-              id: '10.1016/S0140-6736(10)62110-1',
-              label: 'Rothwell et al. Lancet 2011 (Colorectal Cancer Prevention Trial)',
-            ),
-            _buildCitationChip(
-              type: 'PMID',
-              id: '21144578',
-              label: 'Lancet 2011 (Colorectal Cancer Trial)',
-            ),
-            _buildCitationChip(
               type: 'FDA',
-              id: 'Aspirin-1899',
+              id: p.genericName.split(' ').first,
               label: 'FDA Orange Book / AccessData Approved Products',
             ),
-            _buildCitationChip(
-              type: 'PDB',
-              id: '1PTH',
-              label: 'RCSB Protein Data Bank Entry',
-            ),
+            if (p.pdbAccession.isNotEmpty)
+              _buildCitationChip(
+                type: 'PDB',
+                id: p.pdbAccession.split(RegExp(r'[\s/]+')).first,
+                label: 'RCSB Protein Data Bank Entry',
+              ),
           ],
         ),
 
@@ -1604,12 +1882,22 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                               id: doi,
                               label: title,
                               url: url,
+                              onNativeOpen: () => _openNativeArticleReader(
+                                p,
+                                badgeTitle: '$title (DOI: $doi)',
+                                externalUrl: url ?? 'https://doi.org/$doi',
+                              ),
                             ),
                           if (pmid.isNotEmpty)
                             _buildCitationChip(
                               type: 'PMID',
                               id: pmid,
                               label: title,
+                              onNativeOpen: () => _openNativeArticleReader(
+                                p,
+                                badgeTitle: '$title (PMID: $pmid)',
+                                externalUrl: 'https://pubmed.ncbi.nlm.nih.gov/$pmid/',
+                              ),
                             ),
                         ],
                       ),
@@ -1631,6 +1919,7 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
     required String id,
     required String label,
     String? url,
+    VoidCallback? onNativeOpen,
   }) {
     final targetUrl = url ??
         switch (type.toUpperCase()) {
@@ -1645,7 +1934,7 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
       message: 'Verify on official peer-reviewed database: $label ($type: $id)',
       child: InkWell(
         borderRadius: BorderRadius.circular(4),
-        onTap: () => UrlService.launch(targetUrl),
+        onTap: onNativeOpen ?? () => UrlService.launch(targetUrl),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
           decoration: BoxDecoration(
@@ -2412,19 +2701,27 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
     );
   }
 
-  Widget _buildOsceRescueSection(dynamic palette, MedicinePharmacologyProfile p) {
-    final scenarioId = _resolveOsceScenarioForProfile(p);
-    final scenario = kOscePresetScenarios.firstWhere(
-      (s) => s.id == scenarioId,
-      orElse: () => kOscePresetScenarios.first,
-    );
+  Widget _buildOsceRescueSection(dynamic palette, MedicinePharmacologyProfile p, DrugTwinSpec twin) {
+    final scenarioId = twin.matchedOsceScenarioId;
+    final OsceScenario? matchedPreset = scenarioId == null
+        ? null
+        : kOscePresetScenarios.where((s) => s.id == scenarioId).firstOrNull;
+
+    final title = matchedPreset?.title ?? twin.osceTitle;
+    final brief = matchedPreset?.patientBrief ?? twin.oscePatientBrief;
+    final antidote = matchedPreset?.correctRescueAgentName ?? twin.antidoteName;
+    final mechanism = matchedPreset?.mechanismOfRescue ?? twin.antidoteMechanism;
+    final vitals = _antidoteAdministered ? twin.rescuedVitals : twin.toxicVitals;
 
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: palette.panel,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFF5252).withValues(alpha: 0.35)),
+        border: Border.all(
+          color: (_antidoteAdministered ? const Color(0xFF00E676) : const Color(0xFFFF5252))
+              .withValues(alpha: 0.45),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2435,13 +2732,17 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
               Expanded(
                 child: Row(
                   children: [
-                    const Icon(Icons.emergency_rounded, color: Color(0xFFFF5252), size: 18),
+                    Icon(
+                      _antidoteAdministered ? Icons.verified_rounded : Icons.emergency_rounded,
+                      color: _antidoteAdministered ? const Color(0xFF00E676) : const Color(0xFFFF5252),
+                      size: 18,
+                    ),
                     const SizedBox(width: 8),
                     Flexible(
                       child: Text(
-                        scenario.title.toUpperCase(),
-                        style: const TextStyle(
-                          color: Color(0xFFFF5252),
+                        title.toUpperCase(),
+                        style: TextStyle(
+                          color: _antidoteAdministered ? const Color(0xFF00E676) : const Color(0xFFFF5252),
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                           letterSpacing: 0.5,
@@ -2452,23 +2753,54 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                   ],
                 ),
               ),
-              ElevatedButton.icon(
-                icon: const Icon(Icons.play_arrow_rounded, size: 15),
-                label: const Text('Start 3D OSCE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFFF5252),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  minimumSize: Size.zero,
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                ),
-                onPressed: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => OsceSandboxScreen(initialScenarioId: scenario.id),
+              Wrap(
+                spacing: 8,
+                children: [
+                  ElevatedButton.icon(
+                    icon: Icon(
+                      _antidoteAdministered ? Icons.restart_alt_rounded : Icons.medication_liquid_rounded,
+                      size: 15,
                     ),
-                  );
-                },
+                    label: Text(
+                      _antidoteAdministered ? 'Reset Crisis' : 'Simulate Antidote Rescue',
+                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _antidoteAdministered ? Colors.blueGrey : const Color(0xFF00E676),
+                      foregroundColor: _antidoteAdministered ? Colors.white : Colors.black,
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _antidoteAdministered = !_antidoteAdministered;
+                        final nextVitals = _antidoteAdministered ? twin.rescuedVitals : twin.toxicVitals;
+                        _activeVitalsSnapshot = nextVitals;
+                        _syncVitalsSnapshotToPatientState(nextVitals);
+                      });
+                    },
+                  ),
+                  if (matchedPreset != null)
+                    ElevatedButton.icon(
+                      icon: const Icon(Icons.play_arrow_rounded, size: 15),
+                      label: const Text('Start 3D OSCE', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFFF5252),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => OsceSandboxScreen(initialScenarioId: matchedPreset.id),
+                          ),
+                        );
+                      },
+                    ),
+                ],
               ),
             ],
           ),
@@ -2484,7 +2816,7 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'CLINICAL PRESENTATION & VITALS:',
+                  'CLINICAL PRESENTATION & LIVE DIGITAL-TWIN VITALS:',
                   style: TextStyle(
                     color: palette.textMuted,
                     fontSize: 10.5,
@@ -2494,25 +2826,13 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  scenario.patientBrief,
+                  brief,
                   style: TextStyle(color: palette.textPrimary, fontSize: 12, height: 1.4),
                 ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFF5252).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    scenario.clinicalVitals,
-                    style: const TextStyle(
-                      color: Color(0xFFFF5252),
-                      fontSize: 11,
-                      fontFamily: 'monospace',
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
+                const SizedBox(height: 8),
+                _buildVitalsRibbon(
+                  vitals,
+                  _antidoteAdministered ? const Color(0xFF00E676) : const Color(0xFFFF5252),
                 ),
               ],
             ),
@@ -2525,7 +2845,7 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'First-Line Antidote: ${scenario.correctRescueAgentName}',
+                  'First-Line Antidote / Rescue: $antidote',
                   style: TextStyle(
                     color: palette.textPrimary,
                     fontSize: 12,
@@ -2539,12 +2859,376 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           Padding(
             padding: const EdgeInsets.only(left: 22),
             child: Text(
-              scenario.mechanismOfRescue,
+              mechanism,
               style: TextStyle(color: palette.textSecondary, fontSize: 11.5, height: 1.4),
             ),
           ),
         ],
       ),
+    );
+  }
+
+  // ── Living Drug Twin Header & Study Helpers ────────────────────────────────
+
+  Widget _buildCognitiveDepthAndPipBar(dynamic palette, Color accentColor) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: palette.scaffold,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: palette.border),
+      ),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        alignment: WrapAlignment.spaceBetween,
+        children: [
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Text(
+                'DEPTH:',
+                style: TextStyle(
+                  color: palette.textMuted,
+                  fontSize: 10,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.6,
+                ),
+              ),
+              for (final mode in DossierComplexityMode.values)
+                ChoiceChip(
+                  label: Text(mode.label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+                  selected: _complexityMode == mode,
+                  selectedColor: accentColor.withValues(alpha: 0.25),
+                  onSelected: (_) => setState(() => _complexityMode = mode),
+                ),
+            ],
+          ),
+          FilterChip(
+            label: const Text('PiP 3D Twin Dock', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+            avatar: Icon(
+              Icons.picture_in_picture_alt_rounded,
+              size: 14,
+              color: _showPipDock ? const Color(0xFF00E5FF) : palette.textMuted,
+            ),
+            selected: _showPipDock,
+            selectedColor: const Color(0xFF00E5FF).withValues(alpha: 0.2),
+            onSelected: (v) => setState(() => _showPipDock = v),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAskThisDrugBar(dynamic palette, MedicinePharmacologyProfile p, Color accentColor) {
+    final quickPrompts = const [
+      'Mechanism & target?',
+      'Renal / CYP450 dosing?',
+      'Key toxicity & rescue?',
+    ];
+
+    void submitQuery(String query) {
+      if (query.trim().isEmpty) return;
+      setState(() {
+        _activeAskAnswer = DossierDrugTwinResolver.answerQuestion(p, query);
+      });
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: palette.scaffold.withValues(alpha: 0.8),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: accentColor.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, size: 15, color: accentColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: TextField(
+                  controller: _askController,
+                  style: TextStyle(color: palette.textPrimary, fontSize: 12),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    hintText: 'Ask ${p.genericName.split(" ").first} (grounded in verified PubMed / DOI / FDA ledger)...',
+                    hintStyle: TextStyle(color: palette.textMuted, fontSize: 11),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(6),
+                      borderSide: BorderSide(color: palette.border),
+                    ),
+                  ),
+                  onSubmitted: submitQuery,
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton(
+                onPressed: () => submitQuery(_askController.text),
+                style: FilledButton.styleFrom(
+                  backgroundColor: accentColor,
+                  foregroundColor: Colors.black,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
+                ),
+                child: const Text('Ask', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            children: quickPrompts.map((qp) {
+              return ActionChip(
+                label: Text(qp, style: const TextStyle(fontSize: 10)),
+                padding: EdgeInsets.zero,
+                onPressed: () {
+                  _askController.text = qp;
+                  submitQuery(qp);
+                },
+              );
+            }).toList(),
+          ),
+          if (_activeAskAnswer != null) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: accentColor.withValues(alpha: 0.35)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _activeAskAnswer!.answer,
+                    style: TextStyle(color: palette.textPrimary, fontSize: 11.5, height: 1.4),
+                  ),
+                  if (_activeAskAnswer!.citations.isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      children: _activeAskAnswer!.citations
+                          .map((c) => _buildCitationChip(type: c.type, id: c.id, label: c.label))
+                          .toList(),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPipViewportDock(dynamic palette, MedicinePharmacologyProfile p, DrugTwinSpec twin) {
+    final occPct = (_receptorOccupancy * 100).round();
+    final mutCount = _mutatedResidues.length;
+    final stepName = twin.synthesisSteps[_selectedSynthesisStep.clamp(0, twin.synthesisSteps.length - 1)].name;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A1220),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 96,
+            height: 76,
+            child: CustomPaint(
+              painter: _PipMoleculePainter(
+                occupancy: _receptorOccupancy,
+                mutatedCount: mutCount,
+                antidoteActive: _antidoteAdministered,
+                morphStep: _selectedSynthesisStep,
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'LIVE PiP 3D DRUG TWIN • ${p.genericName.split(" ").first.toUpperCase()}',
+                  style: const TextStyle(color: Color(0xFF00E5FF), fontSize: 10.5, fontWeight: FontWeight.w800),
+                ),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 4,
+                  children: [
+                    Text('Morph: $stepName', style: const TextStyle(color: Colors.white70, fontSize: 10.5)),
+                    Text('Occupancy: $occPct%', style: const TextStyle(color: Color(0xFF00E676), fontSize: 10.5, fontFamily: 'monospace')),
+                    Text('eGFR: ${_pkEgfrMlMin.round()} mL/min ($_pkSpecies)', style: const TextStyle(color: Color(0xFFFF9100), fontSize: 10.5, fontFamily: 'monospace')),
+                    Text(
+                      mutCount > 0 ? 'Ala Mutants: $mutCount (+${(mutCount * 3.4).toStringAsFixed(1)} kcal)' : 'Pocket: Wild-Type',
+                      style: TextStyle(color: mutCount > 0 ? Colors.amberAccent : Colors.white70, fontSize: 10.5),
+                    ),
+                    if (_antidoteAdministered)
+                      const Text('ANTIDOTE DISPLACED', style: TextStyle(color: Color(0xFF00E676), fontSize: 10.5, fontWeight: FontWeight.bold)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDepthCallout({
+    required dynamic palette,
+    required String foundational,
+    required String clinical,
+    required String quantum,
+  }) {
+    final text = switch (_complexityMode) {
+      DossierComplexityMode.foundational => foundational,
+      DossierComplexityMode.clinical => clinical,
+      DossierComplexityMode.quantum => quantum,
+    };
+    final color = switch (_complexityMode) {
+      DossierComplexityMode.foundational => const Color(0xFF00E676),
+      DossierComplexityMode.clinical => const Color(0xFF00E5FF),
+      DossierComplexityMode.quantum => const Color(0xFFB388FF),
+    };
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Text(
+        '${_complexityMode.label.toUpperCase()} VIEW: $text',
+        style: TextStyle(color: palette.textPrimary, fontSize: 11, fontWeight: FontWeight.w600, height: 1.35),
+      ),
+    );
+  }
+
+  Widget _buildVitalsRibbon(TwinVitalsSnapshot v, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        children: [
+          Text(v.summaryLabel, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w800)),
+          Text('HR ${v.hrBpm} bpm', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontFamily: 'monospace')),
+          Text('BP ${v.sbpMmHg}/${v.dbpMmHg}', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontFamily: 'monospace')),
+          Text('RR ${v.rrBpm}', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontFamily: 'monospace')),
+          Text('SpO₂ ${v.spo2Pct}%', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontFamily: 'monospace')),
+          Text('pH ${v.ph.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 10.5, fontFamily: 'monospace')),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStudyPearlCard(dynamic palette, int idx, String pearl) {
+    final isMasked = _blurStudyMode && !_revealedPearlIndices.contains(idx);
+    final rating = _sm2Ratings[idx];
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFD600).withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFFFFD600).withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: isMasked
+                ? () => setState(() => _revealedPearlIndices.add(idx))
+                : null,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  isMasked ? Icons.visibility_off_rounded : Icons.star_rounded,
+                  color: const Color(0xFFFFD600),
+                  size: 18,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: isMasked
+                      ? Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.white10,
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Text(
+                            'Tap to reveal board exam pearl & active-recall mechanism...',
+                            style: TextStyle(color: Colors.amberAccent, fontSize: 12, fontStyle: FontStyle.italic),
+                          ),
+                        )
+                      : Text(
+                          pearl,
+                          style: TextStyle(
+                            color: palette.textPrimary,
+                            fontSize: 12.5,
+                            height: 1.45,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+          if (_blurStudyMode && !isMasked) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              children: [
+                for (final opt in const [(1, 'Again'), (3, 'Good'), (5, 'Easy')])
+                  ChoiceChip(
+                    label: Text(opt.$2, style: const TextStyle(fontSize: 10)),
+                    selected: rating == opt.$1,
+                    selectedColor: const Color(0xFF00E676).withValues(alpha: 0.25),
+                    onSelected: (_) => setState(() => _sm2Ratings[idx] = opt.$1),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  void _openNativeArticleReader(
+    MedicinePharmacologyProfile p, {
+    required String badgeTitle,
+    required String externalUrl,
+  }) {
+    OrganStructureArticleScreen.open(
+      context,
+      structureId: p.id,
+      structureName: p.genericName,
+      organSystem: p.specialty.label,
+      contextPearl: '$badgeTitle • Target: ${p.molecularTarget}. ${p.modeOfAction}',
     );
   }
 
@@ -2579,28 +3263,6 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
     return 'CYP2E1';
   }
 
-  String _resolveOsceScenarioForProfile(MedicinePharmacologyProfile p) {
-    final lowerName = p.genericName.toLowerCase();
-    final lowerComp = p.comparativeSpeciesPharmacology.toLowerCase();
-    final lowerRescue = p.antidoteAndRescue.toLowerCase();
-    final lowerTarget = p.molecularTarget.toLowerCase();
-
-    if (lowerComp.contains('feline') || lowerComp.contains('cat')) {
-      return 'osce_feline_methemoglobinemia';
-    }
-    if (lowerRescue.contains('atropine') ||
-        lowerTarget.contains('acetylcholinesterase') ||
-        lowerName.contains('organophosphate')) {
-      return 'osce_organophosphate_crisis';
-    }
-    if (lowerRescue.contains('dantrolene') ||
-        lowerTarget.contains('ryanodine') ||
-        lowerName.contains('sevoflurane')) {
-      return 'osce_malignant_hyperthermia';
-    }
-    return 'osce_apap_hepatic_necrosis';
-  }
-
   int _resolveDdiPresetForProfile(MedicinePharmacologyProfile p) {
     final lowerName = p.genericName.toLowerCase();
     final lowerTarget = p.molecularTarget.toLowerCase();
@@ -2623,4 +3285,71 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
     }
     return 0;
   }
+}
+
+class _PipMoleculePainter extends CustomPainter {
+  final double occupancy;
+  final int mutatedCount;
+  final bool antidoteActive;
+  final int morphStep;
+
+  const _PipMoleculePainter({
+    required this.occupancy,
+    required this.mutatedCount,
+    required this.antidoteActive,
+    required this.morphStep,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+
+    // Binding pocket halo
+    final haloColor = antidoteActive
+        ? const Color(0xFF00E676)
+        : (mutatedCount > 0 ? Colors.amberAccent : const Color(0xFF00E5FF));
+    canvas.drawCircle(
+      Offset(cx, cy),
+      26 + occupancy * 6,
+      Paint()..color = haloColor.withValues(alpha: 0.14 + occupancy * 0.16),
+    );
+    canvas.drawCircle(
+      Offset(cx, cy),
+      24,
+      Paint()
+        ..color = haloColor.withValues(alpha: 0.55)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
+
+    // Ligand nodes
+    final bondPaint = Paint()
+      ..color = Colors.white54
+      ..strokeWidth = 1.6;
+    final nodeCount = 4 + (morphStep % 3);
+    final pts = <Offset>[];
+    for (int i = 0; i < nodeCount; i++) {
+      final ang = (i * 2 * math.pi / nodeCount) + (antidoteActive ? 0.6 : 0.0);
+      final r = 13.0 + (i.isEven ? 3.0 : 0.0);
+      pts.add(Offset(cx + math.cos(ang) * r, cy + math.sin(ang) * r));
+    }
+    for (int i = 0; i < pts.length; i++) {
+      canvas.drawLine(pts[i], pts[(i + 1) % pts.length], bondPaint);
+    }
+    for (int i = 0; i < pts.length; i++) {
+      canvas.drawCircle(
+        pts[i],
+        3.6,
+        Paint()..color = i == 0 ? const Color(0xFFFF5252) : haloColor,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _PipMoleculePainter oldDelegate) =>
+      oldDelegate.occupancy != occupancy ||
+      oldDelegate.mutatedCount != mutatedCount ||
+      oldDelegate.antidoteActive != antidoteActive ||
+      oldDelegate.morphStep != morphStep;
 }
