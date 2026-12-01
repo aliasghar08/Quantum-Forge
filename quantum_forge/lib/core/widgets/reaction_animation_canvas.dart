@@ -50,11 +50,8 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
   }
 
   Widget _buildCanvasSlotUnbounded(BoxConstraints constraints) {
-    // Unbounded (e.g. Dashboard): dynamically give the canvas a reasonable height.
-    final screenH = MediaQuery.of(context).size.height;
-    final screenW = MediaQuery.of(context).size.width;
-    final rawH = (!kIsWeb && screenW < 600) ? screenH * 0.40 : screenH * 0.75;
-    final height = rawH.clamp(220.0, 300.0);
+    final isWide = constraints.maxWidth >= 900 || MediaQuery.of(context).size.width >= 900;
+    final height = isWide ? 350.0 : 280.0;
     return SizedBox(
       width: double.infinity,
       height: height,
@@ -65,13 +62,8 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
   }
 
   Widget _buildCanvasSlotBounded(BoxConstraints constraints) {
-    // Bounded (e.g. Analytics page): use a responsive ratio so it fits cleanly
-    // inside the bounded space without forcing a massive fixed height.
-    const maxH = 300.0;
-    final byRatio = constraints.maxWidth.isFinite
-        ? constraints.maxWidth / 1.2
-        : maxH;
-    final height = byRatio.clamp(220.0, 300.0);
+    final isWide = constraints.maxWidth >= 900;
+    final height = isWide ? 350.0 : 280.0;
     return SizedBox(
       width: double.infinity,
       height: height,
@@ -83,9 +75,10 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
 
   Widget _buildCanvas() {
     final currentAtoms = _atomsAt(_frame);
-    final governor = AdaptiveQualityGovernor.instance;
-    final use2dFallback = governor.currentTier == QualityTier.lite &&
-        governor.currentFps < 18.0;
+    // Keep the 3D WebGL NglViewer mounted permanently whenever WebGL/NGL is
+    // supported so Ball-and-Stick / Avogadro styling never flips to the 2D
+    // wireframe painter mid-playback due to transient FPS fluctuations.
+    final use2dFallback = !NglEngine.isSupported;
 
     final viewer = use2dFallback
         ? Container(
@@ -101,7 +94,8 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
             height: double.infinity,
             showAxesTriad: !widget.compactMode,
           ));
-    final activeBondLabels = currentAtoms.isNotEmpty
+
+    final activeBondLabels = (!widget.compactMode && currentAtoms.isNotEmpty)
         ? bondLabelsForFrame(currentAtoms)
         : const <BondLabel>[];
 
@@ -432,5 +426,6 @@ class _Molecule2dFallbackPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _Molecule2dFallbackPainter oldDelegate) => true;
+  bool shouldRepaint(covariant _Molecule2dFallbackPainter oldDelegate) =>
+      !identical(oldDelegate.atoms, atoms);
 }

@@ -636,10 +636,14 @@ class _ReactionAnimationCardState extends State<ReactionAnimationCard> {
 
             // ── Animation or Locked Placeholder ───────────────────
             if (widget.isUserSignedIn)
-              SizedBox(
-                height: 460,
+              Container(
                 width: double.infinity,
-                child: ClipRect(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF000000),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
                   child: ReactionAnimationWidget(
                     trajectoryFrames: trajectoryFrames,
                     energyProfile: energyProfile.isEmpty ? null : energyProfile,

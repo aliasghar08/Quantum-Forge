@@ -19,30 +19,54 @@ extension _ReactionAnimationReadoutExt on _ReactionAnimationWidgetState {
               color: const Color(0xFF4FC3F7).withValues(alpha: 0.25),
             ),
           ),
-          child: Wrap(
-            spacing: isMobile ? 10 : 16,
-            runSpacing: 6,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              _infoItem('Frame', '${_frame + 1} / $_frameCount'),
-              if (energy != null)
-                _infoItem('Energy', '${energy.toStringAsFixed(2)} kcal·mol⁻¹'),
-              if (absolute != null)
-                _infoItem('MLIP E', '${absolute.toStringAsFixed(4)} eV'),
-              _infoItem('Progress', '${_progressPercent.toStringAsFixed(1)}%'),
-              _infoItem('Status', _playing ? 'Playing' : 'Stopped'),
-              _infoItem('Speed', '$_effectiveFrameRate FPS'),
-              _infoItem('Cycle', '${_cycleSeconds.toStringAsFixed(1)} s'),
-              _infoItem('Loop', _loopMode.name),
-              _infoItem(
-                'TS frame',
-                '${_transitionStateFrame + 1} / $_frameCount',
+          child: SizedBox(
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  _infoItem('Frame', '${_frame + 1} / $_frameCount'),
+                  _infoDivider(isMobile),
+                  if (energy != null) ...[
+                    _infoItem('Energy', '${energy.toStringAsFixed(2)} kcal·mol⁻¹'),
+                    _infoDivider(isMobile),
+                  ],
+                  if (absolute != null) ...[
+                    _infoItem('MLIP E', '${absolute.toStringAsFixed(4)} eV'),
+                    _infoDivider(isMobile),
+                  ],
+                  _infoItem('Progress', '${_progressPercent.toStringAsFixed(1)}%'),
+                  _infoDivider(isMobile),
+                  _infoItem('Status', _playing ? 'Playing' : 'Stopped'),
+                  _infoDivider(isMobile),
+                  _infoItem('Speed', '$_effectiveFrameRate FPS'),
+                  _infoDivider(isMobile),
+                  _infoItem('Cycle', '${_cycleSeconds.toStringAsFixed(1)} s'),
+                  _infoDivider(isMobile),
+                  _infoItem('Loop', _loopMode.name),
+                  _infoDivider(isMobile),
+                  _infoItem(
+                    'TS frame',
+                    '${_transitionStateFrame + 1} / $_frameCount',
+                  ),
+                  _infoDivider(isMobile),
+                  _infoItem('Bonds', '${_bondsForCurrentFrame().length}'),
+                ],
               ),
-              _infoItem('Bonds', '${_bondsForCurrentFrame().length}'),
-            ],
+            ),
           ),
         ),
       );
+  }
+
+  Widget _infoDivider(bool isMobile) {
+    return Container(
+      width: 1,
+      height: 12,
+      margin: EdgeInsets.symmetric(horizontal: isMobile ? 8 : 12),
+      color: Colors.white.withValues(alpha: 0.14),
+    );
   }
 
   Widget _infoItem(String label, String value) {

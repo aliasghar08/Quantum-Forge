@@ -287,10 +287,15 @@ class ReactionWorkspaceMobileView extends StatelessWidget {
     final frames = ReactionPreviewTrajectoryGenerator.generateTrajectory(template);
     final energyProfile = ReactionPreviewTrajectoryGenerator.generateEnergyProfile(template.referenceEa);
 
-    return SizedBox(
-      height: 460,
+    return Container(
       width: double.infinity,
-      child: ClipRect(
+      decoration: BoxDecoration(
+        color: const Color(0xFF000000),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
         child: ReactionAnimationWidget(
           trajectoryFrames: frames,
           energyProfile: energyProfile,

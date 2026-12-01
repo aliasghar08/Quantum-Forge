@@ -51,7 +51,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:quantum_forge/core/performance/adaptive_quality_governor.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
 import 'package:quantum_forge/core/utils/xyz_parser.dart';
@@ -337,6 +336,15 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
     super.dispose();
   }
 
+  static bool _framesChanged(List<String> a, List<String> b) {
+    if (identical(a, b)) return false;
+    if (a.length != b.length) return true;
+    for (int i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return true;
+    }
+    return false;
+  }
+
   @override
   void didUpdateWidget(covariant ReactionAnimationWidget old) {
     super.didUpdateWidget(old);
@@ -347,17 +355,16 @@ class _ReactionAnimationWidgetState extends State<ReactionAnimationWidget> {
       if (_playing) _restartTicker();
     }
 
-    // Current behaviour uses identity, which is over-eager: a parent that
-    // rebuilds the frame list on every tick will trigger a reload every tick.
-    final framesChanged = !identical(
-      old.trajectoryFrames,
-      widget.trajectoryFrames,
-    );
-    if (framesChanged) {
+    // Structural comparison prevents unnecessary trajectory reloads and frame
+    // resets when a parent rebuilds a new list instance with identical frames.
+    if (_framesChanged(old.trajectoryFrames, widget.trajectoryFrames)) {
       _load();
       return;
     }
 
+    if (old.displayType != widget.displayType) {
+      _setDisplayType(widget.displayType);
+    }
     if (old.showBondNumbers != widget.showBondNumbers) {
       _setShowBondNumbers(widget.showBondNumbers);
     }
