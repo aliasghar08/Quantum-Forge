@@ -69,8 +69,11 @@
           var gl = pooled.viewer.renderer.getContext();
           if (gl && !gl.isContextLost()) {
             if (container && pooled.viewer.container) {
+              pooled.viewer.container.style.width = '100%';
+              pooled.viewer.container.style.height = '100%';
               container.appendChild(pooled.viewer.container);
             }
+            pooled.__qfPendingAutoView = null;
             if (typeof pooled.handleResize === 'function') {
               pooled.handleResize();
             }
@@ -85,6 +88,7 @@
 
     // 2. Instantiate a fresh stage if pool is empty
     var stage = new window.NGL.Stage(container, params);
+    stage.__qfPendingAutoView = null;
     lastStage = stage;
     return stage;
   }
@@ -157,33 +161,43 @@
    * camera — renders a completely black pane.
    */
   function safeAutoView(stage, component, attempts) {
+    if (!stage || !stage.viewer) return;
+    var tries = typeof attempts === 'number' ? attempts : 0;
     try {
-      if (!stage || !stage.viewer) return;
-      var retries = typeof attempts === 'number' ? attempts : 0;
-      var w = stage.viewer.width;
-      var h = stage.viewer.height;
-      if (!w || !h || w < 10 || h < 10) {
-        if (retries < 12) {
+      if (typeof stage.handleResize === 'function') {
+        stage.handleResize();
+      }
+      var w = stage.viewer.width || 0;
+      var h = stage.viewer.height || 0;
+      if (w < 10 || h < 10) {
+        // Persist target so ResizeObserver / visibilitychange can flush even after rAF cap
+        stage.__qfPendingAutoView = component || stage.__qfPendingAutoView || true;
+        if (tries < 30) {
           requestAnimationFrame(function () {
-            if (typeof stage.handleResize === 'function') {
-              stage.handleResize();
-            }
-            safeAutoView(stage, component, retries + 1);
+            safeAutoView(stage, component, tries + 1);
           });
         }
         return;
       }
-      if (typeof stage.handleResize === 'function') {
-        stage.handleResize();
-      }
-      if (component && typeof component.autoView === 'function') {
-        component.autoView(0);
+      var target = component || (stage.__qfPendingAutoView !== true ? stage.__qfPendingAutoView : null);
+      stage.__qfPendingAutoView = null;
+      if (target && typeof target.autoView === 'function') {
+        target.autoView(0);
       } else if (typeof stage.autoView === 'function') {
         stage.autoView(0);
+      }
+      if (typeof stage.viewer.requestRender === 'function') {
+        stage.viewer.requestRender();
       }
     } catch (error) {
       lastError = describe(error);
     }
+  }
+
+  function flushPendingAutoView(stage) {
+    if (!stage || !stage.__qfPendingAutoView) return;
+    var target = stage.__qfPendingAutoView === true ? null : stage.__qfPendingAutoView;
+    safeAutoView(stage, target, 0);
   }
 
   /**
@@ -565,6 +579,7 @@
       }
     },
     autoView: function (stage, component) { safeAutoView(stage, component); },
+    flushPendingAutoView: flushPendingAutoView,
 
     /** Summary of the last structure handed to NGL. */
     lastLoadInfo: function () { return lastLoad; },

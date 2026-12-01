@@ -149,6 +149,7 @@ class NglEngine {
   NglStyle? _lastLoadedStyle;
   bool _lastLoadedAsTrajectory = false;
   int? _lastLoadedFrame;
+  String _lastBackgroundColor = backgroundColor;
 
   /// Whether continuous spin around the Y axis is requested.
   bool _autoRotate = true;
@@ -246,7 +247,7 @@ class NglEngine {
     try {
       final glue = _glue;
       final params = JSObject()
-        ..setProperty('backgroundColor'.toJS, backgroundColor.toJS);
+        ..setProperty('backgroundColor'.toJS, _lastBackgroundColor.toJS);
 
       if (glue != null && glue.hasProperty('acquireStage'.toJS).toDart) {
         _stage = glue.callMethod<JSObject>(
@@ -274,6 +275,7 @@ class NglEngine {
     _applySceneParameters(_stage!);
     _syncCanvasSize();
     _installResizeObserver();
+    _installVisibilityListener();
 
     // ── [FIX 2b] Install the context-loss listener as soon as the stage
     // exists and its canvas is in the DOM.
@@ -290,9 +292,13 @@ class NglEngine {
             queued.sdf!,
             queued.style,
             resetView: queued.resetView,
-          );
+          ).then((_) {
+            if (queued.restoreFrame != null) setFrame(queued.restoreFrame!);
+          });
         } else {
-          loadFrame(queued.sdf!, queued.style, resetView: queued.resetView);
+          loadFrame(queued.sdf!, queued.style, resetView: queued.resetView).then((_) {
+            if (queued.restoreFrame != null) setFrame(queued.restoreFrame!);
+          });
         }
       } else if (queued.pdbUrl != null && queued.dcdUrl != null) {
         loadRemoteMd(
@@ -300,7 +306,9 @@ class NglEngine {
           queued.dcdUrl!,
           queued.style,
           resetView: queued.resetView,
-        );
+        ).then((_) {
+          if (queued.restoreFrame != null) setFrame(queued.restoreFrame!);
+        });
       }
     }
 
@@ -321,7 +329,7 @@ class NglEngine {
       stage.callMethod(
         'setParameters'.toJS,
         JSObject()
-          ..setProperty('backgroundColor'.toJS, backgroundColor.toJS)
+          ..setProperty('backgroundColor'.toJS, _lastBackgroundColor.toJS)
           ..setProperty('cameraType'.toJS, cameraType.toJS)
           ..setProperty('clipNear'.toJS, clipNear.toJS)
           ..setProperty('clipFar'.toJS, clipFar.toJS)
@@ -367,6 +375,29 @@ class NglEngine {
     }
   }
 
+  web.EventListener? _visibilityListener;
+
+  void _installVisibilityListener() {
+    if (_visibilityListener != null || _disposed) return;
+    _visibilityListener = ((web.Event event) {
+      if (_disposed || web.document.hidden) return;
+      final stage = _stage;
+      if (stage == null) return;
+      try {
+        stage.callMethod('handleResize'.toJS);
+        _glue?.callMethod('flushPendingAutoView'.toJS, stage);
+        if (_component != null &&
+            !_canvasSized &&
+            _element.clientWidth > 0 &&
+            _element.clientHeight > 0) {
+          _canvasSized = true;
+          resetView();
+        }
+      } catch (_) {}
+    }).toJS;
+    web.document.addEventListener('visibilitychange', _visibilityListener);
+  }
+
   void _installResizeObserver() {
     if (_resizeObserver != null || _disposed) return;
     try {
@@ -378,6 +409,9 @@ class NglEngine {
             final w = _element.clientWidth;
             final h = _element.clientHeight;
             if (w > 0 && h > 0) {
+              if (_stage != null) {
+                _glue?.callMethod('flushPendingAutoView'.toJS, _stage!);
+              }
               if (!_canvasSized ||
                   (w - _lastObservedWidth).abs() > 10 ||
                   (h - _lastObservedHeight).abs() > 10) {
@@ -636,10 +670,6 @@ class NglEngine {
     // Remove any leftover canvas elements. NGL's dispose should remove its
     // own, but if the JS-side dispose threw (which is why we are here), they
     // may still be attached and would confuse the new stage.
-    //
-    // `canvases.item(i)` is `web.Element?` in `package:web`, so the call is
-    // null-guarded with `?.`. Without that, `remove()` is an unchecked
-    // invocation on a possibly-null receiver.
     try {
       final canvases = _element.getElementsByTagName('canvas');
       for (var i = canvases.length - 1; i >= 0; i--) {
@@ -647,34 +677,28 @@ class NglEngine {
       }
     } catch (_) {}
 
-    // Re-create the stage. `_scheduleStageInit` defers by two animation
-    // frames, which is the same warm-up the original stage got.
+    // Enqueue the replay before scheduling stage init so `_createStage`
+    // executes it deterministically right after the two animation frames
+    // complete, even if the browser tab was backgrounded.
+    if (replayPdb != null && replayDcd != null && replayStyle != null) {
+      _queuedLoad = _PendingLoad.md(
+        replayPdb,
+        replayDcd,
+        replayStyle,
+        resetView: false,
+        restoreFrame: replayFrame,
+      );
+    } else if (replaySdf != null && replayStyle != null) {
+      _queuedLoad = _PendingLoad(
+        replaySdf,
+        replayStyle,
+        asTrajectory: replayAsTrajectory,
+        resetView: false,
+        restoreFrame: replayFrame,
+      );
+    }
+
     _scheduleStageInit();
-
-    // Replay the last structure once the new stage is ready. 200 ms is
-    // enough for two `requestAnimationFrame` callbacks plus the NGL stage
-    // constructor to complete.
-    Future<void>.delayed(const Duration(milliseconds: 200), () {
-      if (_disposed || _stage == null) return;
-
-      if (replayPdb != null && replayDcd != null && replayStyle != null) {
-        loadRemoteMd(replayPdb, replayDcd, replayStyle, resetView: false).then((
-          _,
-        ) {
-          if (replayFrame != null) setFrame(replayFrame);
-        });
-      } else if (replaySdf != null && replayStyle != null) {
-        if (replayAsTrajectory) {
-          loadTrajectory(replaySdf, replayStyle, resetView: false).then((_) {
-            if (replayFrame != null) setFrame(replayFrame);
-          });
-        } else {
-          loadFrame(replaySdf, replayStyle).then((_) {
-            if (replayFrame != null) setFrame(replayFrame);
-          });
-        }
-      }
-    });
   }
 
   // ── Colour scheme ─────────────────────────────────────────────────────────
@@ -904,6 +928,7 @@ class NglEngine {
   /// Rebuilds the representation after a display-type or palette change.
   void applyStyle(NglStyle style) {
     if (_disposed) return;
+    _lastLoadedStyle = style;
     final component = _component;
     final glue = _glue;
     if (component == null || glue == null) return;
@@ -1081,6 +1106,7 @@ class NglEngine {
   /// "#1B1B22"). NGL accepts any string CSS understands.
   void setBackground(String color) {
     if (_disposed) return;
+    _lastBackgroundColor = color;
     final stage = _stage;
     if (stage == null) return;
     try {
@@ -1249,6 +1275,13 @@ class NglEngine {
     }
     _resizeObserver = null;
 
+    if (_visibilityListener != null) {
+      try {
+        web.document.removeEventListener('visibilitychange', _visibilityListener);
+      } catch (_) {}
+      _visibilityListener = null;
+    }
+
     final stage = _stage;
     _stage = null;
     if (stage != null) {
@@ -1289,6 +1322,7 @@ class _PendingLoad {
     this.style, {
     required this.asTrajectory,
     required this.resetView,
+    this.restoreFrame,
   }) : pdbUrl = null,
        dcdUrl = null;
 
@@ -1297,6 +1331,7 @@ class _PendingLoad {
     this.dcdUrl,
     this.style, {
     required this.resetView,
+    this.restoreFrame,
   }) : sdf = null,
        asTrajectory = true;
 
@@ -1306,4 +1341,5 @@ class _PendingLoad {
   final NglStyle style;
   final bool asTrajectory;
   final bool resetView;
+  final int? restoreFrame;
 }
