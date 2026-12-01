@@ -199,33 +199,88 @@ class TrajectoryIsolateService {
   final Map<String, TrajectoryBundle> _lruCache = {};
   final Map<String, Future<TrajectoryBundle>> _inFlight = {};
 
-  bool hasCached(String reactionId) => _lruCache.containsKey(reactionId);
+  String _cacheKeyFor(
+    String reactionId, {
+    int frameCount = 121,
+    int reactantLength = 0,
+    int productLength = 0,
+  }) {
+    final geomHash = Object.hash(reactantLength, productLength);
+    return '${reactionId}_${frameCount}_$geomHash';
+  }
 
-  TrajectoryBundle? getCached(String reactionId) {
-    final cached = _lruCache[reactionId];
+  bool hasCached(
+    String reactionId, {
+    int frameCount = 121,
+    int reactantLength = 0,
+    int productLength = 0,
+  }) =>
+      _lruCache.containsKey(
+        _cacheKeyFor(
+          reactionId,
+          frameCount: frameCount,
+          reactantLength: reactantLength,
+          productLength: productLength,
+        ),
+      );
+
+  TrajectoryBundle? getCached(
+    String reactionId, {
+    int frameCount = 121,
+    int reactantLength = 0,
+    int productLength = 0,
+  }) {
+    if (reactantLength == 0 && productLength == 0) return null;
+    final key = _cacheKeyFor(
+      reactionId,
+      frameCount: frameCount,
+      reactantLength: reactantLength,
+      productLength: productLength,
+    );
+    final cached = _lruCache[key];
     if (cached != null) {
       // Refresh LRU order
-      _lruCache.remove(reactionId);
-      _lruCache[reactionId] = cached;
+      _lruCache.remove(key);
+      _lruCache[key] = cached;
     }
     return cached;
   }
 
   Future<TrajectoryBundle> getOrCompute(TrajectoryIsolateInput input) async {
-    final cached = getCached(input.reactionId);
+    final rLen = input.reactantXyz.trim().length;
+    final pLen = input.productXyz.trim().length;
+    if (rLen == 0 && pLen == 0) {
+      return computeTrajectoryInIsolate(input);
+    }
+
+    final key = _cacheKeyFor(
+      input.reactionId,
+      frameCount: input.frameCount,
+      reactantLength: rLen,
+      productLength: pLen,
+    );
+    final cached = getCached(
+      input.reactionId,
+      frameCount: input.frameCount,
+      reactantLength: rLen,
+      productLength: pLen,
+    );
     if (cached != null) return cached;
 
-    final inFlightFuture = _inFlight[input.reactionId];
+    final inFlightFuture = _inFlight[key];
     if (inFlightFuture != null) return inFlightFuture;
 
     final future = _runCompute(input);
-    _inFlight[input.reactionId] = future;
+    _inFlight[key] = future;
     try {
       final result = await future;
-      _cachePut(input.reactionId, result);
+      if (result.frames.isNotEmpty &&
+          result.frames.any((f) => f.trim().isNotEmpty)) {
+        _cachePut(key, result);
+      }
       return result;
     } finally {
-      _inFlight.remove(input.reactionId);
+      _inFlight.remove(key);
     }
   }
 

@@ -156,19 +156,30 @@
    * platform view out fits the camera to nothing and — with an orthographic
    * camera — renders a completely black pane.
    */
-  function safeAutoView(stage, component) {
+  function safeAutoView(stage, component, attempts) {
     try {
-      if (stage && stage.viewer) {
-        if (typeof stage.handleResize === 'function') {
-          stage.handleResize();
+      if (!stage || !stage.viewer) return;
+      var retries = typeof attempts === 'number' ? attempts : 0;
+      var w = stage.viewer.width;
+      var h = stage.viewer.height;
+      if (!w || !h || w < 10 || h < 10) {
+        if (retries < 12) {
+          requestAnimationFrame(function () {
+            if (typeof stage.handleResize === 'function') {
+              stage.handleResize();
+            }
+            safeAutoView(stage, component, retries + 1);
+          });
         }
-        if (stage.viewer.width > 0 && stage.viewer.height > 0) {
-          if (component && typeof component.autoView === 'function') {
-            component.autoView(0);
-          } else if (typeof stage.autoView === 'function') {
-            stage.autoView(0);
-          }
-        }
+        return;
+      }
+      if (typeof stage.handleResize === 'function') {
+        stage.handleResize();
+      }
+      if (component && typeof component.autoView === 'function') {
+        component.autoView(0);
+      } else if (typeof stage.autoView === 'function') {
+        stage.autoView(0);
       }
     } catch (error) {
       lastError = describe(error);

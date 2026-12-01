@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:quantum_forge/core/utils/xyz_parser.dart';
 import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
 import 'package:quantum_forge/screens/auth_screen.dart';
+import 'package:quantum_forge/features/reaction_library/data/firestore_library_repository.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/pubmed_panel.dart';
 import 'package:quantum_forge/screens/publication_details_screen.dart';
@@ -35,13 +36,16 @@ class TemplateDetailScreen extends StatefulWidget {
 }
 
 class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
+  late ReactionTemplate _activeTemplate;
+  bool _isLoadingGeometry = false;
   TrajectoryBundle? _trajectoryBundle;
   bool _panelsMounted = false;
 
   @override
   void initState() {
     super.initState();
-    _loadTrajectoryBundle();
+    _activeTemplate = widget.template;
+    _hydrateAndLoadTrajectory();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         setState(() => _panelsMounted = true);
@@ -49,19 +53,57 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
     });
   }
 
+  Future<void> _hydrateAndLoadTrajectory() async {
+    final hasXyz = _activeTemplate.reactantXyz.trim().isNotEmpty ||
+        _activeTemplate.productXyz.trim().isNotEmpty;
+    final hasInitialFrames = widget.initialTrajectoryFrames != null &&
+        widget.initialTrajectoryFrames!.isNotEmpty;
+
+    if (!hasXyz && !hasInitialFrames) {
+      setState(() => _isLoadingGeometry = true);
+      try {
+        final hydrated = await FirestoreLibraryRepository()
+            .fetchReactionGeometry(_activeTemplate.id);
+        if (!mounted) return;
+        setState(() {
+          _activeTemplate = hydrated;
+          _isLoadingGeometry = false;
+        });
+      } catch (_) {
+        if (!mounted) return;
+        setState(() => _isLoadingGeometry = false);
+      }
+    }
+
+    _loadTrajectoryBundle();
+  }
+
   void _loadTrajectoryBundle() {
-    final cached = TrajectoryIsolateService.instance.getCached(widget.template.id);
+    final rLen = _activeTemplate.reactantXyz.trim().length;
+    final pLen = _activeTemplate.productXyz.trim().length;
+    if (rLen == 0 && pLen == 0) return;
+
+    final cached = TrajectoryIsolateService.instance.getCached(
+      _activeTemplate.id,
+      frameCount: 121,
+      reactantLength: rLen,
+      productLength: pLen,
+    );
     if (cached != null) {
-      _trajectoryBundle = cached;
+      if (mounted) {
+        setState(() => _trajectoryBundle = cached);
+      } else {
+        _trajectoryBundle = cached;
+      }
       return;
     }
 
     final input = TrajectoryIsolateInput(
-      reactionId: widget.template.id,
-      reactantXyz: widget.template.reactantXyz,
-      productXyz: widget.template.productXyz,
-      templateName: widget.template.name,
-      referenceEa: widget.template.referenceEa,
+      reactionId: _activeTemplate.id,
+      reactantXyz: _activeTemplate.reactantXyz,
+      productXyz: _activeTemplate.productXyz,
+      templateName: _activeTemplate.name,
+      referenceEa: _activeTemplate.referenceEa,
       frameCount: 121,
     );
 
@@ -108,8 +150,12 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final template = widget.template;
+    final template = _activeTemplate;
     final color = _categoryColor(template.category);
+    final hasCoordinates = template.reactantXyz.trim().isNotEmpty ||
+        template.productXyz.trim().isNotEmpty ||
+        (widget.initialTrajectoryFrames != null &&
+            widget.initialTrajectoryFrames!.isNotEmpty);
 
     return Scaffold(
       backgroundColor: const Color(0xFF0D0D12),
@@ -155,39 +201,66 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(14),
-                child: _isUserAuthorized()
-                    ? ReactionAnimationWidget(
-                        // ── Preview trajectory ─────────────────────────────────
-                        //
-                        // _previewFrames frames long (see the constant below), with
-                        // cosine easing so the system accelerates through the TS
-                        // rather than sliding mechanically. Atom-count mismatches —
-                        // water leaving, HCl leaving, a fragment dissociating — are
-                        // handled by phantom atoms that drift in from or out to a
-                        // far radial position, so the leaving group is visible.
-                        //
-                        // This is a *preview*, not a computed reaction path. The
-                        // real path comes from DMF/MLIP through the backend, and for
-                        // publication-grade TS work that is what should be used.
-                        // The preview exists so a researcher can see the mechanism
-                        // before committing cluster time.
-                        trajectoryFrames: (widget.initialTrajectoryFrames != null && widget.initialTrajectoryFrames!.isNotEmpty)
-                            ? widget.initialTrajectoryFrames!
-                            : (_trajectoryBundle?.frames ?? _instantFrame1Trajectory(template)),
-                        energyProfile: (widget.initialEnergyProfile != null && widget.initialEnergyProfile!.isNotEmpty)
-                            ? widget.initialEnergyProfile!
-                            : (_trajectoryBundle?.energyProfile ?? _generateSyntheticProfile(template.referenceEa)),
-                        maxEnergyIndex: (widget.initialEnergyProfile != null && widget.initialEnergyProfile!.isNotEmpty)
-                            ? widget.initialEnergyProfile!.indexOf(widget.initialEnergyProfile!.reduce(math.max))
-                            : (_trajectoryBundle?.tsFrame ?? _tsFrame),
-                        frameRateOverride: _previewFps,
-                      )
-                    : LockedAnimationPlaceholder(
+                child: !_isUserAuthorized()
+                    ? LockedAnimationPlaceholder(
                         title: '3D Trajectory Preview Locked',
                         subtitle:
                             'Sign in with your researcher credentials to preview 3D reaction mechanisms.',
                         onSignInRequested: () => _onSimulatePressed(context),
-                      ),
+                      )
+                    : (_isLoadingGeometry && !hasCoordinates)
+                        ? const SizedBox(
+                            height: 460,
+                            child: Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  CircularProgressIndicator(),
+                                  SizedBox(height: 12),
+                                  Text(
+                                    'Hydrating 3D molecular geometry...',
+                                    style: TextStyle(color: Colors.white70, fontSize: 12.5),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : (!hasCoordinates)
+                            ? const SizedBox(
+                                height: 320,
+                                child: Center(
+                                  child: Text(
+                                    '3D XYZ coordinates unavailable for this record.',
+                                    style: TextStyle(color: Colors.white54, fontSize: 13),
+                                  ),
+                                ),
+                              )
+                            : ReactionAnimationWidget(
+                                // ── Preview trajectory ─────────────────────────────────
+                                //
+                                // _previewFrames frames long (see the constant below), with
+                                // cosine easing so the system accelerates through the TS
+                                // rather than sliding mechanically. Atom-count mismatches —
+                                // water leaving, HCl leaving, a fragment dissociating — are
+                                // handled by phantom atoms that drift in from or out to a
+                                // far radial position, so the leaving group is visible.
+                                //
+                                // This is a *preview*, not a computed reaction path. The
+                                // real path comes from DMF/MLIP through the backend, and for
+                                // publication-grade TS work that is what should be used.
+                                // The preview exists so a researcher can see the mechanism
+                                // before committing cluster time.
+                                trajectoryFrames: (widget.initialTrajectoryFrames != null && widget.initialTrajectoryFrames!.isNotEmpty)
+                                    ? widget.initialTrajectoryFrames!
+                                    : (_trajectoryBundle?.frames ?? _instantFrame1Trajectory(template)),
+                                energyProfile: (widget.initialEnergyProfile != null && widget.initialEnergyProfile!.isNotEmpty)
+                                    ? widget.initialEnergyProfile!
+                                    : (_trajectoryBundle?.energyProfile ?? _generateSyntheticProfile(template.referenceEa)),
+                                maxEnergyIndex: (widget.initialEnergyProfile != null && widget.initialEnergyProfile!.isNotEmpty)
+                                    ? widget.initialEnergyProfile!.indexOf(widget.initialEnergyProfile!.reduce(math.max))
+                                    : (_trajectoryBundle?.tsFrame ?? _tsFrame),
+                                frameRateOverride: _previewFps,
+                              ),
               ),
             ),
             const SizedBox(height: 10),

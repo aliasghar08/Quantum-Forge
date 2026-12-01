@@ -25,7 +25,11 @@ class ReactionPreviewTrajectoryGenerator {
     final product = XyzParser.parse(template.productXyz);
 
     if (reactant.isEmpty || product.isEmpty) {
-      return [template.reactantXyz, template.productXyz];
+      final nonEmpty = [
+        if (template.reactantXyz.trim().isNotEmpty) template.reactantXyz,
+        if (template.productXyz.trim().isNotEmpty) template.productXyz,
+      ];
+      return nonEmpty;
     }
 
     final int maxLen = math.max(reactant.length, product.length);
