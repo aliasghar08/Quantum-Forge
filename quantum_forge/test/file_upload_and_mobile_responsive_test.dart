@@ -12,6 +12,8 @@ import 'package:quantum_forge/core/settings/app_settings_provider.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
 import 'package:quantum_forge/features/reaction_runner/data/models/reaction_models.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_animation_card.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/left_nav_rail.dart';
 import 'package:quantum_forge/screens/dashboard_screen.dart';
 import 'package:quantum_forge/state/dashboard_viewmodel.dart';
 import 'package:quantum_forge/state/reaction_provider.dart';
@@ -145,11 +147,12 @@ END
       required double width,
       required double height,
       DashboardViewModel? viewModel,
+      ReactionNotifier? reactionNotifier,
     }) {
       final auth = FakeAuthService();
       final storage = FakeStorageService();
       final repo = FakeReactionRepository();
-      final reactionNotifier = ReactionNotifier(auth, storage, repo);
+      final notifier = reactionNotifier ?? ReactionNotifier(auth, storage, repo);
 
       return MultiProvider(
         providers: [
@@ -157,7 +160,7 @@ END
           ChangeNotifierProvider<ThemeNotifier>(create: (_) => ThemeNotifier()),
           ChangeNotifierProvider<AppSettingsNotifier>(create: (_) => AppSettingsNotifier()),
           ChangeNotifierProvider<QuantumSettingsNotifier>(create: (_) => QuantumSettingsNotifier()),
-          ChangeNotifierProvider<ReactionNotifier>.value(value: reactionNotifier),
+          ChangeNotifierProvider<ReactionNotifier>.value(value: notifier),
           Provider<FilePickerService>(create: (_) => FilePickerService()),
           Provider<ChemicalResolverService>(create: (_) => ChemicalResolverService()),
           Provider<SessionStateService>(create: (_) => SessionStateService()),
@@ -173,6 +176,44 @@ END
         ),
       );
     }
+
+    testWidgets('uses a template preview when a completed result has no trajectory',
+        (tester) async {
+      final viewModel = DashboardViewModel(sessionService: SessionStateService())
+        ..setNavDestination(NavDestination.newReaction);
+      final reactionNotifier = ReactionNotifier(
+        FakeAuthService(),
+        FakeStorageService(),
+        FakeReactionRepository(),
+      )
+        ..value = ReactionStatusResponse(
+          reactionId: 'completed-without-trajectory',
+          state: ReactionState.completed,
+          progress: 1.0,
+          energyProfile: const [0.0, 12.0, 0.0],
+        );
+
+      tester.view.physicalSize = const Size(1800, 1200);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() => tester.view.resetPhysicalSize());
+      await tester.pumpWidget(
+        buildTestableDashboard(
+          width: 1800,
+          height: 1200,
+          viewModel: viewModel,
+          reactionNotifier: reactionNotifier,
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final animationCard = tester.widget<ReactionAnimationCard>(
+        find.byType(ReactionAnimationCard),
+      );
+      expect(find.text('Reaction Mechanism & MD Simulation'), findsOneWidget);
+      expect(animationCard.status.trajectoryFrames, hasLength(61));
+      expect(animationCard.status.maxEnergyIndex, 30);
+      expect(animationCard.status.energyProfile, const [0.0, 12.0, 0.0]);
+    });
 
     testWidgets('Renders cleanly on iPhone SE (320px) without RenderFlex overflow', (tester) async {
       // Smallest iPhone SE (1st gen) is 320x568

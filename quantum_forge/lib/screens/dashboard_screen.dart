@@ -32,6 +32,7 @@ import 'package:quantum_forge/features/reaction_runner/presentation/widgets/quan
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/quantum_on_screen_controls.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_template_generator.dart';
+import 'package:quantum_forge/features/reaction_library/data/reaction_preview_trajectory_generator.dart';
 import 'package:quantum_forge/features/reaction_library/data/firestore_library_repository.dart';
 import 'package:quantum_forge/screens/library_screen.dart';
 import 'package:quantum_forge/features/pharmacopeia/data/medicine_pharmacology_profile.dart';
@@ -95,6 +96,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   StreamSubscription<User?>? _authSub;
   MedicinePharmacologyProfile? _userSelectedMedicineProfile;
   String? _lastTrackedReactionId;
+  ReactionStatusResponse? _cachedAnimationSourceStatus;
+  ReactionTemplate? _cachedAnimationTemplate;
+  ReactionStatusResponse? _cachedAnimationStatus;
 
   /// Reaction whose fallback-data warning has already been shown, so the SnackBar
   /// fires once per result instead of on every rebuild.
@@ -3672,6 +3676,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  ReactionStatusResponse _resolveAnimationStatus(ReactionStatusResponse status) {
+    if (status.trajectoryFrames?.isNotEmpty == true) return status;
+
+    final template = _viewModel.activeTemplate ?? kReactionTemplates.first;
+    if (identical(_cachedAnimationSourceStatus, status) &&
+        identical(_cachedAnimationTemplate, template) &&
+        _cachedAnimationStatus != null) {
+      return _cachedAnimationStatus!;
+    }
+
+    const frameCount = 61;
+    final trajectoryFrames = ReactionPreviewTrajectoryGenerator.generateTrajectory(
+      template,
+      frameCount: frameCount,
+    );
+    final energyProfile = status.energyProfile?.isNotEmpty == true
+        ? status.energyProfile
+        : ReactionPreviewTrajectoryGenerator.generateEnergyProfile(
+            template.referenceEa,
+            frameCount: frameCount,
+          );
+    final resolvedStatus = ReactionStatusResponse(
+      reactionId: status.reactionId.isNotEmpty
+          ? status.reactionId
+          : 'home-preview-${template.id}',
+      state: status.state,
+      progress: status.progress,
+      message: status.message ?? 'Using a template trajectory preview.',
+      error: status.error,
+      energyProfile: energyProfile,
+      energyProfileEv: status.energyProfileEv,
+      trajectoryFrames: trajectoryFrames,
+      vibrationalModes: status.vibrationalModes,
+      maxEnergyIndex: trajectoryFrames.length ~/ 2,
+      createdAt: status.createdAt,
+      dftAttachments: status.dftAttachments,
+      fromBackend: status.fromBackend,
+      modelUsed: status.modelUsed,
+      reactionName: status.reactionName ?? template.name,
+      templateId: status.templateId ?? template.id,
+    );
+
+    _cachedAnimationSourceStatus = status;
+    _cachedAnimationTemplate = template;
+    _cachedAnimationStatus = resolvedStatus;
+    return resolvedStatus;
+  }
+
   // ── Results area ───────────────────────────────────────────────────────────
   Widget _buildResultsArea(ReactionStatusResponse status) {
     final palette = context.watch<ThemeNotifier>().palette;
@@ -3898,7 +3950,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
             // Reaction animation card (extracted widget)
             ReactionAnimationCard(
-              status: status,
+              status: _resolveAnimationStatus(status),
               isUserSignedIn: _isUserSignedIn,
               onSignInRequested: () => _redirectToAuth(
                 message: 'Sign in to unlock interactive 3D trajectory animations.',

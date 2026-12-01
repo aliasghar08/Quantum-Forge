@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_animation_card.dart';
 import 'package:quantum_forge/screens/publication_details_screen.dart';
 
 void main() {
@@ -42,6 +43,14 @@ void main() {
     expect(find.textContaining('Live metadata unavailable'), findsOneWidget);
     // The abstract card still renders (with a fallback message).
     expect(find.text('Abstract'), findsOneWidget);
+
+    final animationCard = tester.widget<ReactionAnimationCard>(
+      find.byType(ReactionAnimationCard),
+    );
+    expect(find.text('Reaction Mechanism & MD Simulation'), findsOneWidget);
+    expect(animationCard.status.trajectoryFrames, hasLength(61));
+    expect(animationCard.status.energyProfile, hasLength(61));
+    expect(animationCard.status.maxEnergyIndex, 30);
   });
 
   testWidgets('handles a template with no DOI gracefully', (tester) async {

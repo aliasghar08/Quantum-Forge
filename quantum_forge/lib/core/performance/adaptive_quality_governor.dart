@@ -3,14 +3,15 @@
 // ----------------------------------------------------------------------------
 // Continuously senses real-time hardware, memory, network, and frame-timing
 // telemetry to dynamically scale visual and compute budgets:
-//   - Multiplicative Step-Down: immediately drops 1 tier if frame times exceed
-//     18.5 ms (< 54 FPS) for 1.2s or JS heap > 82%.
-//   - Additive Step-Up: gently promotes 1 tier if frame times stay under
-//     11.5 ms (> 85 FPS) and heap < 65% for 8.0s continuously.
+//   - Multiplicative Step-Down: drops 1 tier if frame times exceed 24.0 ms
+//     (< 41 FPS) for 2.0s or JS heap > 82%.
+//   - Additive Step-Up: promotes 1 tier if frame times stay under 15.5 ms
+//     (within 60 Hz budget) and heap < 65% for 8.0s continuously.
 // ============================================================================
 
 import 'dart:async';
 import 'dart:collection';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/scheduler.dart';
@@ -403,8 +404,16 @@ class AdaptiveQualityGovernor {
   }
 
   void recordFrameTiming(FrameTiming timing) {
+    final workMs = (timing.buildDuration.inMicroseconds +
+            timing.rasterDuration.inMicroseconds) /
+        1000.0;
     final totalSpanMs = timing.totalSpan.inMicroseconds / 1000.0;
-    recordFrameDurationMs(totalSpanMs);
+    // On Flutter Web, totalSpan includes vsync wait and browser compositor
+    // scheduling; blend actual build+raster work with damped totalSpan to
+    // prevent false-positive step-downs on 60 Hz displays while still catching
+    // genuine main-thread stalls.
+    final effectiveMs = math.max(workMs, totalSpanMs * 0.65);
+    recordFrameDurationMs(effectiveMs);
   }
 
   void recordFrameDurationMs(double frameMs) {
@@ -462,18 +471,18 @@ class AdaptiveQualityGovernor {
     }
 
     // --- AIMD Multiplicative Step-Down ---
-    // If rolling p90 frame time > 18.5 ms (< 54 FPS) for 1.2s (~3 cycles) OR heap > 82%
-    final isLagging = _rollingP90FrameMs > 18.5;
+    // Step down if rolling p90 frame time > 24.0 ms (< 41 FPS) for 2.0s (4 cycles) OR heap > 82%
+    final isLagging = _rollingP90FrameMs > 24.0;
     final isHeapConstrained = heap != null && heap > 0.82;
 
     if (isLagging || isHeapConstrained) {
       _consecutiveLagChecks++;
       _consecutiveHeadroomChecks = 0;
 
-      // 3 checks at 500ms = 1.5s
-      if (_consecutiveLagChecks >= 3 || isHeapConstrained) {
+      // 4 checks at 500ms = 2.0s
+      if (_consecutiveLagChecks >= 4 || isHeapConstrained) {
         _consecutiveLagChecks = 0;
-        stepDown(isHeapConstrained ? 'High Heap (>82%)' : 'Frame Latency (>18.5ms)');
+        stepDown(isHeapConstrained ? 'High Heap (>82%)' : 'Frame Latency (>24.0ms)');
       }
       return;
     }
@@ -481,15 +490,15 @@ class AdaptiveQualityGovernor {
     _consecutiveLagChecks = 0;
 
     // --- AIMD Additive Step-Up ---
-    // If rolling p90 frame time < 11.5 ms (> 85 FPS) AND heap < 65% for 8.0s (16 cycles)
-    final hasHeadroom = _rollingP90FrameMs < 11.5;
+    // Step up if rolling p90 frame time < 15.5 ms (within 60 Hz budget) AND heap < 65% for 8.0s (16 cycles)
+    final hasHeadroom = _rollingP90FrameMs < 15.5;
     final heapSafe = heap == null || heap < 0.65;
 
     if (hasHeadroom && heapSafe) {
       _consecutiveHeadroomChecks++;
       if (_consecutiveHeadroomChecks >= 16) {
         _consecutiveHeadroomChecks = 0;
-        stepUp('Smooth Headroom (<11.5ms for 8s)');
+        stepUp('Smooth Headroom (<15.5ms for 8s)');
       }
     } else {
       _consecutiveHeadroomChecks = 0;

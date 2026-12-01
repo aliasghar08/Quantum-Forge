@@ -446,6 +446,65 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.textContaining('3D MULTI-ORGAN PHYSICS THEATER'), findsNothing);
     });
+
+    testWidgets('Paracetamol Tab 1 renders drug-specific organ profiles without Salicylate leakage', (tester) async {
+      tester.view.physicalSize = const Size(1280, 1024);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      const paracetamolProfile = MedicinePharmacologyProfile(
+        id: 'pharma-paracetamol',
+        genericName: 'Paracetamol (Acetaminophen)',
+        iupacName: 'N-(4-hydroxyphenyl)acetamide',
+        brandNames: ['Tylenol', 'Panadol', 'Calpol'],
+        targetDisciplines: [TargetDiscipline.mbbs, TargetDiscipline.pharmD, TargetDiscipline.dvm],
+        specialty: PharmacologicalSpecialty.cardiology,
+        chemicalClass: 'Aniline Analgesic / Antipyretic',
+        engagementType: TargetEngagementType.nonCovalentReceptorBinding,
+        therapeuticIndications: '• Mild-to-moderate pain\n• Antipyresis',
+        clinicalStaging: '500–1000 mg PO q4–6h PRN (max 4 g/day).',
+        sourceAndOrigin: 'Synthetic aniline derivative (acetanilide/phenacetin metabolite).',
+        discoveryHistory: 'Identified as the active analgesic metabolite of phenacetin.',
+        syntheticRoute: '4-Aminophenol + Acetic anhydride -> Paracetamol',
+        molecularTarget: 'CNS COX Peroxidase Site',
+        pdbAccession: '1PTH',
+        modeOfAction: 'Reduces oxidized ferryl protoporphyrin IX at the COX peroxidase site in the CNS.',
+        downstreamSignaling: 'Decreases central prostaglandin E2 synthesis and hypothalamic fever set-point.',
+        absorptionAndDistribution: 'Rapid oral absorption; Vd ~ 0.9 L/kg.',
+        metabolismAndElimination: 'Hepatic UGT1A6 glucuronidation, sulfation, and CYP2E1 NAPQI oxidation; renal excretion.',
+        eliminationHalfLifeHours: 2.5,
+        comparativeSpeciesPharmacology: 'Felines lack functional UGT1A6 -> high risk of methemoglobinemia and Heinz body hemolytic anemia.',
+        transitionStateDescription: 'Hydrogen atom abstraction from phenolic OH by ferryl heme radical.',
+        activationBarrierKcalMol: 16.5,
+        catalyticResidues: 'Tyr-385, His-388, Heme Fe',
+        activeSitePocketResidues: 'Tyr-385, His-388, Gln-203',
+        bindingFreeEnergyDeltaGKcalMol: -8.9,
+        bindingAffinityKiOrIc50: 'IC50 = 4.2 µM (CNS)',
+        associatedReactionId: 'med-paracetamol-01',
+        contraindications: 'Severe hepatic impairment or active liver failure.',
+        adverseEffectsAndToxicity: 'Centrilobular hepatic necrosis in overdose (NAPQI glutathione depletion).',
+        blackBoxWarning: 'Hepatotoxicity above 4 g/day in adults.',
+        antidoteAndRescue: 'N-Acetylcysteine (NAC) IV/PO per Rumack-Matthew nomogram.',
+        clinicalGuidelines: ['FDA Acetaminophen Hepatotoxicity Guidance'],
+        primaryDoi: '10.1056/NEJMra052711',
+        pubmedId: '16339097',
+        highYieldExamPearls: [
+          'N-Acetylcysteine replenishes hepatic glutathione stores to detoxify NAPQI.',
+          'Felines lack UGT1A6 and develop methemoglobinemia.',
+        ],
+      );
+
+      await tester.pumpWidget(wrapDossier(paracetamolProfile));
+      await tester.pumpAndSettle();
+
+      // Verify zero Salicylate/Aspirin leakage on Tab 1 AnatomicalClinicalInfographicDiagram
+      expect(find.textContaining('loss of PGE2 mucosal cytoprotection'), findsNothing);
+      expect(find.textContaining('Earliest marker of salicylism'), findsNothing);
+      expect(find.textContaining('salicylate neuroglycopenia'), findsNothing);
+      expect(find.textContaining('Aspirin is the ONLY irreversible NSAID'), findsNothing);
+      expect(find.textContaining('Reye syndrome'), findsNothing);
+    });
   });
 }
 

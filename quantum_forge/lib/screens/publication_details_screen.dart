@@ -13,17 +13,16 @@ import 'package:quantum_forge/core/theme/theme_provider.dart';
 import 'package:quantum_forge/core/utils/avogadro_element_data.dart';
 import 'package:quantum_forge/core/utils/xyz_parser.dart';
 import 'package:quantum_forge/core/widgets/animations/staggered_animation_list.dart';
-import 'package:quantum_forge/core/widgets/locked_animation_placeholder.dart';
-import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
 import 'package:quantum_forge/screens/auth_screen.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_preview_trajectory_generator.dart';
-import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/publication/publication_abstract_card.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/publication/publication_energies_card.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/publication/publication_external_links_card.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/publication/publication_header_card.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/publication/publication_related_videos_card.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/publication/publication_warning_banner.dart';
+import 'package:quantum_forge/features/reaction_runner/data/models/reaction_models.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_animation_card.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/glass_card.dart';
 import 'package:quantum_forge/state/settings_provider.dart';
 import 'package:quantum_forge/features/reaction_library/presentation/widgets/publication/publication_videos_section.dart';
@@ -53,6 +52,7 @@ class _PublicationDetailsScreenState extends State<PublicationDetailsScreen> {
 
   StreamSubscription<User?>? _authSub;
   bool _signedInOverride = false;
+  late ReactionStatusResponse _mechanismAnimationStatus;
 
   bool get _isUserSignedIn {
     if (_signedInOverride) return true;
@@ -70,6 +70,7 @@ class _PublicationDetailsScreenState extends State<PublicationDetailsScreen> {
   @override
   void initState() {
     super.initState();
+    _mechanismAnimationStatus = _createMechanismAnimationStatus();
     try {
       _authSub = FirebaseAuth.instance.authStateChanges().listen((user) {
         if (mounted) {
@@ -91,6 +92,14 @@ class _PublicationDetailsScreenState extends State<PublicationDetailsScreen> {
       final show = _scrollCtrl.offset > 200;
       if (show != _showFab) setState(() => _showFab = show);
     });
+  }
+
+  @override
+  void didUpdateWidget(covariant PublicationDetailsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.template != widget.template) {
+      _mechanismAnimationStatus = _createMechanismAnimationStatus();
+    }
   }
 
   @override
@@ -316,113 +325,39 @@ class _PublicationDetailsScreenState extends State<PublicationDetailsScreen> {
     );
   }
 
-  Widget _buildMechanismAnimationCard(QuantumTheme palette) {
-    return GlassCard(
-      child: Padding(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF00B0FF).withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: const Color(0xFF00B0FF).withValues(alpha: 0.3)),
-                  ),
-                  child: const Icon(Icons.view_in_ar, color: Color(0xFF00B0FF), size: 20),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        '3D Reaction Mechanism Trajectory',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Published transition state & reaction coordinates for ${widget.template.name}',
-                        style: const TextStyle(
-                          color: Colors.white54,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: _isUserSignedIn
-                        ? const Color(0xFF10B981).withValues(alpha: 0.2)
-                        : Colors.amber.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: _isUserSignedIn ? const Color(0xFF10B981) : Colors.amber,
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _isUserSignedIn ? Icons.check_circle_outline : Icons.lock_outline,
-                        size: 12,
-                        color: _isUserSignedIn ? const Color(0xFF10B981) : Colors.amber,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _isUserSignedIn ? 'Simulation Active' : 'Sign-In Required',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: _isUserSignedIn ? const Color(0xFF10B981) : Colors.amber,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: SizedBox(
-                height: 460,
-                width: double.infinity,
-                child: _isUserSignedIn
-                    ? ClipRect(
-                        child: ReactionAnimationWidget(
-                          trajectoryFrames:
-                              ReactionPreviewTrajectoryGenerator.generateTrajectory(widget.template),
-                          energyProfile:
-                              ReactionPreviewTrajectoryGenerator.generateEnergyProfile(
-                                  widget.template.referenceEa),
-                          maxEnergyIndex: ReactionPreviewTrajectoryGenerator.tsFrame,
-                          frameRateOverride: ReactionPreviewTrajectoryGenerator.previewFps,
-                        ),
-                      )
-                    : LockedAnimationPlaceholder(
-                        title: '3D Mechanism Animation Locked',
-                        subtitle:
-                            'This publication was opened via a link. Sign in with your researcher credentials to view interactive 3D reaction trajectory playback and step through the transition state.',
-                        onSignInRequested: _openAuthModal,
-                        onSignInSuccess: () {
-                          if (mounted) setState(() => _isUserSignedIn = true);
-                        },
-                      ),
-              ),
-            ),
-          ],
-        ),
-      ),
+  ReactionStatusResponse _createMechanismAnimationStatus() {
+    const frameCount = 61;
+    final trajectoryFrames = ReactionPreviewTrajectoryGenerator.generateTrajectory(
+      widget.template,
+      frameCount: frameCount,
+    );
+    final energyProfile = ReactionPreviewTrajectoryGenerator.generateEnergyProfile(
+      widget.template.referenceEa,
+      frameCount: frameCount,
+    );
+
+    return ReactionStatusResponse(
+      reactionId: 'publication-${widget.template.id}',
+      state: ReactionState.completed,
+      progress: 1.0,
+      message: 'Publication reaction trajectory preview.',
+      energyProfile: energyProfile,
+      trajectoryFrames: trajectoryFrames,
+      maxEnergyIndex: trajectoryFrames.length ~/ 2,
+      createdAt: DateTime.now(),
+      reactionName: widget.template.name,
+      templateId: widget.template.id,
+    );
+  }
+
+  Widget _buildMechanismAnimationCard() {
+    return ReactionAnimationCard(
+      status: _mechanismAnimationStatus,
+      isUserSignedIn: _isUserSignedIn,
+      onSignInRequested: _openAuthModal,
+      onSignInSuccess: () {
+        if (mounted) setState(() => _isUserSignedIn = true);
+      },
     );
   }
 
@@ -613,7 +548,7 @@ class _PublicationDetailsScreenState extends State<PublicationDetailsScreen> {
           ),
           const SizedBox(height: 20),
           // ── 3D Reaction Mechanism Trajectory ─────────────────────────────
-          _buildMechanismAnimationCard(palette),
+          _buildMechanismAnimationCard(),
           const SizedBox(height: 20),
           PublicationExternalLinksCard(
             title: title,

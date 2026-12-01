@@ -40,9 +40,11 @@ class OrganMapThreeBridge {
         ..id = 'qf-organ-map-3d-$viewId'
         ..style.width = '100%'
         ..style.height = '100%'
+        ..style.minHeight = '360px'
+        ..style.display = 'block'
         ..style.position = 'relative'
         ..style.overflow = 'hidden'
-        ..style.backgroundColor = '#060B16';
+        ..style.backgroundColor = '#0B1324';
 
       final bridge = OrganMapThreeBridge._(viewId, el);
       _bridges[viewId] = bridge;

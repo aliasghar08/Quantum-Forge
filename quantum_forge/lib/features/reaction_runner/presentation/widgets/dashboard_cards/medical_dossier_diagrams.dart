@@ -2119,51 +2119,47 @@ class _AnatomicalClinicalInfographicDiagramState
             builder: (context, constraints) {
               final isWide = constraints.maxWidth >= 840;
 
+              final brainProf = profiles[0];
+              final giProf = profiles[1];
+              final liverProf = profiles[2];
+              final vascProf = profiles[3];
+              final renalProf = profiles[4];
+
               final leftPanel = Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildInfographicSectionCard(
-                    title: 'Core Gastrointestinal Symptoms',
-                    icon: Icons.personal_injury_rounded,
-                    color: const Color(0xFFFF5252),
+                    title: giProf.organ,
+                    icon: giProf.icon,
+                    color: giProf.color,
                     items: [
                       (
                         icon: Icons.radio_button_checked_rounded,
-                        title: 'Recurrent Epigastric Pain',
-                        subtitle: 'Central symptom: loss of PGE2 mucosal cytoprotection',
+                        title: giProf.primarySign,
+                        subtitle: giProf.pathophysiology.split('.').first.trim(),
                       ),
                       (
-                        icon: Icons.grain_rounded,
-                        title: 'Bloating & Dyspepsia',
-                        subtitle: 'Local acidic irritation of gastric mucosa',
-                      ),
-                      (
-                        icon: Icons.opacity_rounded,
-                        title: 'Occult Mucosal Bleeding',
-                        subtitle: 'Microscopic blood loss in stool (petechial erosions)',
+                        icon: Icons.medical_services_rounded,
+                        title: 'Clinical Management',
+                        subtitle: giProf.clinicalManagement,
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   _buildInfographicSectionCard(
-                    title: 'Systemic / Associated Signs',
-                    icon: Icons.offline_bolt_rounded,
-                    color: const Color(0xFFFFB74D),
+                    title: liverProf.organ,
+                    icon: liverProf.icon,
+                    color: liverProf.color,
                     items: [
                       (
-                        icon: Icons.hearing_rounded,
-                        title: 'Tinnitus & Ototoxicity',
-                        subtitle: 'Earliest marker of salicylism (Cp > 200 mg/L)',
+                        icon: Icons.biotech_rounded,
+                        title: liverProf.primarySign,
+                        subtitle: liverProf.pathophysiology.split('.').first.trim(),
                       ),
                       (
-                        icon: Icons.whatshot_rounded,
-                        title: 'Hyperthermia & Fatigue',
-                        subtitle: 'Mitochondrial uncoupling of oxidative phosphorylation',
-                      ),
-                      (
-                        icon: Icons.air_rounded,
-                        title: 'Tachypnea / Hyperpnea',
-                        subtitle: 'Direct medullary stimulation -> respiratory alkalosis',
+                        icon: Icons.pets_rounded,
+                        title: 'Hepatic / Species Note',
+                        subtitle: liverProf.clinicalManagement,
                       ),
                     ],
                   ),
@@ -2572,47 +2568,37 @@ class _AnatomicalClinicalInfographicDiagramState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildInfographicSectionCard(
-                    title: 'Gut-Brain Axis & Central Signaling',
-                    icon: Icons.psychology_rounded,
-                    color: const Color(0xFFE040FB),
+                    title: brainProf.organ,
+                    icon: brainProf.icon,
+                    color: brainProf.color,
                     items: [
                       (
                         icon: Icons.bolt_rounded,
-                        title: 'Medullary Respiratory Drive',
-                        subtitle: 'Sensitizes central chemoreceptors to CO₂',
-                      ),
-                      (
-                        icon: Icons.sync_problem_rounded,
-                        title: 'CTZ Nausea Trigger',
-                        subtitle: 'Direct chemical trigger of area postrema',
+                        title: brainProf.primarySign,
+                        subtitle: brainProf.pathophysiology.split('.').first.trim(),
                       ),
                       (
                         icon: Icons.compare_arrows_rounded,
-                        title: 'Brain-Gut Vagal Signaling',
-                        subtitle: 'Submucosal plexus irritation triggers visceral hyperalgesia',
+                        title: vascProf.primarySign,
+                        subtitle: vascProf.clinicalManagement,
                       ),
                     ],
                   ),
                   const SizedBox(height: 10),
                   _buildInfographicSectionCard(
-                    title: 'Bowel Habits & Comparative Species',
-                    icon: Icons.pets_rounded,
-                    color: const Color(0xFF26A69A),
+                    title: renalProf.organ,
+                    icon: renalProf.icon,
+                    color: renalProf.color,
                     items: [
                       (
-                        icon: Icons.warning_amber_rounded,
-                        title: 'Melena (Dark Tarry Stool)',
-                        subtitle: 'Denatured hemoglobin from upper GI bleeding',
+                        icon: Icons.filter_alt_rounded,
+                        title: renalProf.primarySign,
+                        subtitle: renalProf.pathophysiology.split('.').first.trim(),
                       ),
                       (
                         icon: Icons.science_rounded,
-                        title: 'Feline UGT1A6 Pseudogene',
-                        subtitle: 'DVM Alert: 38-45h t1/2 requires 48-72h intervals',
-                      ),
-                      (
-                        icon: Icons.alarm_rounded,
-                        title: 'Enteric Formulation Shift',
-                        subtitle: 'Delays absorption by 3–6 hours (alkaline dissolution)',
+                        title: 'Renal / Dosing Management',
+                        subtitle: renalProf.clinicalManagement,
                       ),
                     ],
                   ),
@@ -2659,8 +2645,8 @@ class _AnatomicalClinicalInfographicDiagramState
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  children: const [
-                    Row(
+                  children: [
+                    const Row(
                       children: [
                         Icon(Icons.info_outline_rounded, color: Color(0xFF29B6F6), size: 16),
                         SizedBox(width: 6),
@@ -2675,15 +2661,15 @@ class _AnatomicalClinicalInfographicDiagramState
                         ),
                       ],
                     ),
-                    SizedBox(height: 6),
+                    const SizedBox(height: 6),
                     Text(
-                      'Aspirin is the ONLY irreversible NSAID — covalent acetylation of Ser-530 permanently inactivates COX-1 in anucleate platelets for their entire 7–10 day lifespan. Hemostasis only recovers when bone marrow megakaryocytes produce fresh platelets.',
-                      style: TextStyle(color: Colors.white, fontSize: 11, height: 1.4),
+                      '${widget.medicineName} (${profiles[safeIdx].organ}): ${profiles[safeIdx].pathophysiology}',
+                      style: const TextStyle(color: Colors.white, fontSize: 11, height: 1.4),
                     ),
-                    SizedBox(height: 4),
+                    const SizedBox(height: 4),
                     Text(
-                      'Non-acetylated NSAIDs (ibuprofen, naproxen) bind reversibly and compete with aspirin for the catalytic pocket.',
-                      style: TextStyle(color: Colors.white60, fontSize: 9.5),
+                      'Clinical Management: ${profiles[safeIdx].clinicalManagement}',
+                      style: const TextStyle(color: Colors.white60, fontSize: 9.5),
                     ),
                   ],
                 ),
@@ -2699,8 +2685,8 @@ class _AnatomicalClinicalInfographicDiagramState
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: const [
+                    const Row(
+                      children: [
                         Icon(Icons.warning_amber_rounded, color: Color(0xFFFF5252), size: 16),
                         SizedBox(width: 6),
                         Expanded(
@@ -2717,11 +2703,8 @@ class _AnatomicalClinicalInfographicDiagramState
                       ],
                     ),
                     const SizedBox(height: 6),
-                    _buildRedFlagItem('Coffee-ground hematemesis or melena (active upper GI bleed)'),
-                    _buildRedFlagItem('Unexplained rapid hyperpnea / tachypnea (metabolic acidosis)'),
-                    _buildRedFlagItem('Confusion, lethargy, or seizures (salicylate neuroglycopenia)'),
-                    _buildRedFlagItem('Severe persistent tinnitus with vertigo (Cp > 300 mg/L)'),
-                    _buildRedFlagItem('Pediatric viral illness exposure (varicella/influenza -> Reye syndrome)'),
+                    for (final p in profiles)
+                      _buildRedFlagItem('${p.organ}: ${p.primarySign} (${p.badge})'),
                   ],
                 ),
               );
@@ -2749,14 +2732,14 @@ class _AnatomicalClinicalInfographicDiagramState
           const SizedBox(height: 12),
 
           // ── Verification Citations Footer ──────────────────────────────────
-          const VerificationSourceFooter(
-            primaryReference: 'Patrono et al., N Engl J Med 2005 & Vane, Nature New Biol 1971',
+          VerificationSourceFooter(
+            primaryReference: profiles[safeIdx].citation,
             citations: [
-              DiagramSourceCitation(label: 'NEJM MoA Review', type: 'PMID', identifier: '16339097'),
-              DiagramSourceCitation(label: 'Nobel MoA Discovery', type: 'PMID', identifier: '5284360'),
-              DiagramSourceCitation(label: 'NEJM DOI', type: 'DOI', identifier: '10.1056/NEJMra052711'),
-              DiagramSourceCitation(label: 'FDA Prescribing Info', type: 'FDA', identifier: 'NDA 012822'),
-              DiagramSourceCitation(label: 'RCSB Crystal Structure', type: 'PDB', identifier: '1PTH'),
+              DiagramSourceCitation(label: profiles[safeIdx].organ, type: 'DOI', identifier: profiles[safeIdx].doi),
+              if (profiles.length > 1)
+                DiagramSourceCitation(label: profiles[1].organ, type: 'DOI', identifier: profiles[1].doi),
+              if (profiles.length > 2)
+                DiagramSourceCitation(label: profiles[2].organ, type: 'DOI', identifier: profiles[2].doi),
             ],
           ),
         ],

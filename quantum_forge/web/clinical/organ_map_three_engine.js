@@ -1,5 +1,6 @@
 /**
  * Quantum Forge — Multi-Organ 3D WebGL Physics Twin Engine (organ_map_three_engine.js)
+ * Self-healing THREE loader, self-contained damped Orbit/Zoom/Pan,
  * Procedural Wet-Tissue PBR shaders, Mass-Spring-Damper viscoelastic recoil,
  * 120-frame physiological kinematics, PK biodistribution particles, and 3D leader-line tags.
  * Educational Simulation Only — 7-Pillar SaMD Legal Shield.
@@ -8,6 +9,31 @@
   'use strict';
 
   var _instances = {};
+  var _threeLoadingPromise = null;
+
+  function ensureThreeLoaded() {
+    if (typeof global.THREE !== 'undefined') {
+      return Promise.resolve(global.THREE);
+    }
+    if (_threeLoadingPromise) return _threeLoadingPromise;
+    _threeLoadingPromise = new Promise(function (resolve, reject) {
+      try {
+        var script = document.createElement('script');
+        script.src = new URL('cardiac/three.min.js', document.baseURI).href;
+        script.async = true;
+        script.onload = function () {
+          resolve(global.THREE);
+        };
+        script.onerror = function (err) {
+          reject(err);
+        };
+        document.head.appendChild(script);
+      } catch (e) {
+        reject(e);
+      }
+    });
+    return _threeLoadingPromise;
+  }
 
   function createProceduralTissueTextures() {
     var size = 512;
@@ -26,8 +52,7 @@
     normalCanvas.height = size;
     var nctx = normalCanvas.getContext('2d');
 
-    // Base parenchyma gradient + organic capillary striations
-    actx.fillStyle = '#d48d8d';
+    actx.fillStyle = '#e29e9e';
     actx.fillRect(0, 0, size, size);
     rctx.fillStyle = '#383838';
     rctx.fillRect(0, 0, size, size);
@@ -38,7 +63,7 @@
       var x = (Math.sin(i * 12.9898) * 0.5 + 0.5) * size;
       var y = (Math.cos(i * 78.233) * 0.5 + 0.5) * size;
       var r = 8 + (i % 18);
-      actx.fillStyle = i % 2 === 0 ? 'rgba(180, 75, 82, 0.10)' : 'rgba(245, 195, 195, 0.08)';
+      actx.fillStyle = i % 2 === 0 ? 'rgba(180, 75, 82, 0.12)' : 'rgba(255, 210, 210, 0.10)';
       actx.beginPath();
       actx.arc(x, y, r, 0, Math.PI * 2);
       actx.fill();
@@ -48,7 +73,7 @@
       rctx.arc(x, y, r * 0.8, 0, Math.PI * 2);
       rctx.fill();
 
-      nctx.strokeStyle = i % 2 === 0 ? 'rgba(155,140,255,0.22)' : 'rgba(105,115,255,0.22)';
+      nctx.strokeStyle = i % 2 === 0 ? 'rgba(155,140,255,0.24)' : 'rgba(105,115,255,0.24)';
       nctx.lineWidth = 1.5;
       nctx.beginPath();
       nctx.moveTo(x, y);
@@ -78,7 +103,12 @@
     this.highlightedOrgans = Array.isArray(this.options.highlightedOrgans) ? this.options.highlightedOrgans : [];
     this.onOrganSelected = null;
 
-    // Live Physiological & PK Twin state
+    // Self-contained spherical camera state (works with or without THREE.OrbitControls)
+    this.spherical = { theta: 0.05, phi: 1.48, radius: 5.8 };
+    this.lookAtTarget = null;
+    this.targetCameraSpherical = null;
+    this.targetLookAt = null;
+
     this.state = {
       heartRate: 74,
       respiratoryRate: 16,
@@ -99,12 +129,12 @@
     this.organBasePos = {};
     this.organMaterials = {};
     this.organBaseColors = {
-      0: 0xd89a9e, // Brain
-      1: 0xd98a7c, // Stomach / GI
-      2: 0x6e231e, // Liver
-      3: 0x8e1c24, // Heart & Vascular
-      4: 0x7c2326, // Kidneys
-      5: 0xe48d96  // Lungs (thoracic respiratory)
+      0: 0xe3a5a9, // Brain
+      1: 0xe49688, // Stomach / GI & Pancreas
+      2: 0x8d342d, // Liver
+      3: 0xb02832, // Heart & Vascular
+      4: 0x9b3337, // Kidneys
+      5: 0xeb98a1  // Lungs
     };
     this.organNames = {
       0: 'Brain & CNS',
@@ -114,29 +144,51 @@
       4: 'Kidneys (eGFR)'
     };
 
-    this._initScene();
+    var self = this;
+    ensureThreeLoaded().then(function () {
+      if (!self.disposed) {
+        self._initSceneWithRetry(0);
+      }
+    });
   }
+
+  OrganMapThreeInstance.prototype._initSceneWithRetry = function (attempt) {
+    if (this.disposed) return;
+    if (!this.container) {
+      this.container = document.getElementById(this.containerId);
+    }
+    var w = this.container ? this.container.clientWidth : 0;
+    var h = this.container ? this.container.clientHeight : 0;
+    if ((!w || !h || w < 10 || h < 10) && attempt < 30) {
+      var self = this;
+      requestAnimationFrame(function () {
+        self._initSceneWithRetry(attempt + 1);
+      });
+      return;
+    }
+    this._initScene();
+  };
 
   OrganMapThreeInstance.prototype._initScene = function () {
     if (!this.container || typeof THREE === 'undefined') return;
     var self = this;
     var w = Math.max(this.container.clientWidth || 360, 200);
-    var h = Math.max(this.container.clientHeight || 340, 200);
+    var h = Math.max(this.container.clientHeight || 360, 200);
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x060b16);
+    this.scene.background = new THREE.Color(0x0b1324);
 
     this.camera = new THREE.PerspectiveCamera(42, w / h, 0.1, 60);
-    this.camera.position.set(0.2, 0.6, 8.2);
-    this.targetCameraPos = null;
-    this.targetLookAt = new THREE.Vector3(0, 0.1, 0);
+    this.lookAtTarget = new THREE.Vector3(0, 0.15, 0);
+    this.targetLookAt = new THREE.Vector3(0, 0.15, 0);
+    this._syncCameraFromSpherical();
 
     this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
-    this.renderer.setSize(w, h);
+    this.renderer.setSize(w, h, false);
     this.renderer.localClippingEnabled = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.toneMappingExposure = 1.25;
 
     this.container.innerHTML = '';
     this.renderer.domElement.style.width = '100%';
@@ -153,7 +205,7 @@
     this.container.appendChild(this.tagOverlay);
     this._createTagElements();
 
-    // Context-loss recovery
+    // WebGL context-loss recovery
     this.renderer.domElement.addEventListener('webglcontextlost', function (e) {
       e.preventDefault();
     });
@@ -161,27 +213,22 @@
       self.handleResize();
     });
 
-    // Controls
-    if (typeof THREE.OrbitControls === 'function') {
-      this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
-      this.controls.enableDamping = true;
-      this.controls.dampingFactor = 0.08;
-      this.controls.minDistance = 2.2;
-      this.controls.maxDistance = 16.0;
-      this.controls.target.copy(this.targetLookAt);
-    }
-
-    // Three-point studio lighting
-    this.scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x1b1020, 0.85));
-    var key = new THREE.DirectionalLight(0xfff5ec, 1.35);
+    // High-contrast studio lighting
+    this.scene.add(new THREE.HemisphereLight(0xe8f4ff, 0x2a1820, 1.35));
+    var key = new THREE.DirectionalLight(0xfff7f0, 1.55);
     key.position.set(4, 6, 6);
     this.scene.add(key);
-    var rim = new THREE.DirectionalLight(0x00e5ff, 0.75);
+    var rim = new THREE.DirectionalLight(0x38bdf8, 0.95);
     rim.position.set(-5, 3, -4);
     this.scene.add(rim);
-    var fill = new THREE.PointLight(0xff7788, 0.65, 18);
-    fill.position.set(0, -3, 4);
+    var fill = new THREE.PointLight(0xff8899, 0.85, 20);
+    fill.position.set(0, -2.5, 4.5);
     this.scene.add(fill);
+
+    // Subtle anatomical grid floor
+    var grid = new THREE.GridHelper(6.5, 16, 0x1e3a5f, 0x11223a);
+    grid.position.y = -2.25;
+    this.scene.add(grid);
 
     this.clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 10.0);
     this.textures = createProceduralTissueTextures();
@@ -189,7 +236,6 @@
     this._buildPkParticles();
     this._bindPointerInteractions();
 
-    // ResizeObserver
     if (window.ResizeObserver) {
       this.resizeObserver = new ResizeObserver(function () {
         self.handleResize();
@@ -198,7 +244,19 @@
     }
 
     this.applyRenderMode(this.renderMode);
+    this.renderer.render(this.scene, this.camera);
     this._startLoop();
+  };
+
+  OrganMapThreeInstance.prototype._syncCameraFromSpherical = function () {
+    if (!this.camera || !this.lookAtTarget) return;
+    var s = this.spherical;
+    var sinPhi = Math.sin(s.phi);
+    var x = this.lookAtTarget.x + s.radius * sinPhi * Math.sin(s.theta);
+    var y = this.lookAtTarget.y + s.radius * Math.cos(s.phi);
+    var z = this.lookAtTarget.z + s.radius * sinPhi * Math.cos(s.theta);
+    this.camera.position.set(x, y, z);
+    this.camera.lookAt(this.lookAtTarget);
   };
 
   OrganMapThreeInstance.prototype._makeOrganMaterial = function (organKey, hexColor) {
@@ -207,12 +265,12 @@
       map: this.textures.albedo,
       normalMap: this.textures.normal,
       roughnessMap: this.textures.roughness,
-      roughness: 0.32,
+      roughness: 0.28,
       metalness: 0.04,
       clearcoat: 0.90,
       clearcoatRoughness: 0.14,
-      sheen: 0.35,
-      sheenColor: new THREE.Color(0xff9aa2),
+      sheen: 0.40,
+      sheenColor: new THREE.Color(0xffa6ae),
       clippingPlanes: [this.clipPlane],
       clipShadows: true,
       side: THREE.DoubleSide
@@ -231,107 +289,109 @@
   };
 
   OrganMapThreeInstance.prototype._buildAnatomicalTwin = function () {
-    // Ghost Torso / Ribcage Reference Silhouette
-    var torsoGeo = new THREE.CylinderGeometry(1.38, 1.15, 4.3, 28, 1, true);
+    // Translucent thoracic ribcage/torso wireframe
+    var torsoGeo = new THREE.CylinderGeometry(1.32, 1.10, 4.1, 24, 1, true);
     var torsoMat = new THREE.MeshBasicMaterial({
       color: 0x38bdf8,
       wireframe: true,
       transparent: true,
-      opacity: 0.08
+      opacity: 0.11
     });
     var torso = new THREE.Mesh(torsoGeo, torsoMat);
-    torso.position.set(0, -0.1, 0);
+    torso.position.set(0, -0.05, 0);
     this.scene.add(torso);
-    this.torsoMesh = torso;
 
-    // 0: Brain (gyral hemisphere pair)
+    // 0: Brain
     var brainGroup = new THREE.Group();
     var brainMat = this._makeOrganMaterial(0, this.organBaseColors[0]);
-    var hemiGeo = new THREE.SphereGeometry(0.52, 28, 22);
+    var hemiGeo = new THREE.SphereGeometry(0.46, 28, 22);
     hemiGeo.scale(0.85, 0.92, 1.18);
     var leftHemi = new THREE.Mesh(hemiGeo, brainMat);
-    leftHemi.position.set(-0.24, 0, 0);
+    leftHemi.position.set(-0.22, 0, 0);
     leftHemi.userData.organIndex = 0;
     var rightHemi = new THREE.Mesh(hemiGeo, brainMat);
-    rightHemi.position.set(0.24, 0, 0);
+    rightHemi.position.set(0.22, 0, 0);
     rightHemi.userData.organIndex = 0;
     brainGroup.add(leftHemi, rightHemi);
-    this._registerOrgan(0, brainGroup, new THREE.Vector3(0, 2.35, 0));
+    this._registerOrgan(0, brainGroup, new THREE.Vector3(0, 1.95, 0));
 
-    // 5: Lungs (flanking thoracic pair)
+    // 5: Lungs
     var lungMat = this._makeOrganMaterial(5, this.organBaseColors[5]);
     var lungGroup = new THREE.Group();
-    var lungGeo = new THREE.SphereGeometry(0.58, 24, 20);
-    lungGeo.scale(0.75, 1.38, 0.85);
+    var lungGeo = new THREE.SphereGeometry(0.52, 24, 20);
+    lungGeo.scale(0.75, 1.32, 0.85);
     var leftLung = new THREE.Mesh(lungGeo, lungMat);
-    leftLung.position.set(-0.62, 0, -0.05);
+    leftLung.position.set(-0.58, 0, -0.05);
     var rightLung = new THREE.Mesh(lungGeo, lungMat);
-    rightLung.position.set(0.62, 0, -0.05);
+    rightLung.position.set(0.58, 0, -0.05);
     lungGroup.add(leftLung, rightLung);
-    lungGroup.position.set(0, 0.88, -0.05);
+    lungGroup.position.set(0, 0.72, -0.05);
     this.scene.add(lungGroup);
     this.lungGroup = lungGroup;
 
     // 3: Heart & Aortic Arch
     var heartGroup = new THREE.Group();
     var heartMat = this._makeOrganMaterial(3, this.organBaseColors[3]);
-    var heartGeo = new THREE.SphereGeometry(0.36, 24, 20);
+    var heartGeo = new THREE.SphereGeometry(0.34, 24, 20);
     heartGeo.scale(0.88, 1.15, 0.86);
     var heartCore = new THREE.Mesh(heartGeo, heartMat);
     heartCore.rotation.z = 0.28;
     heartCore.userData.organIndex = 3;
     var aortaCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(0, 0.2, 0),
-      new THREE.Vector3(0.08, 0.62, 0.05),
-      new THREE.Vector3(-0.08, 0.55, -0.18),
-      new THREE.Vector3(-0.05, -2.1, -0.22)
+      new THREE.Vector3(0, 0.18, 0),
+      new THREE.Vector3(0.08, 0.56, 0.05),
+      new THREE.Vector3(-0.08, 0.50, -0.18),
+      new THREE.Vector3(-0.05, -1.9, -0.22)
     ]);
-    var aortaMesh = new THREE.Mesh(new THREE.TubeGeometry(aortaCurve, 28, 0.065, 10, false), heartMat);
+    var aortaMesh = new THREE.Mesh(new THREE.TubeGeometry(aortaCurve, 28, 0.06, 10, false), heartMat);
     aortaMesh.userData.organIndex = 3;
     heartGroup.add(heartCore, aortaMesh);
-    this._registerOrgan(3, heartGroup, new THREE.Vector3(0.14, 0.72, 0.28));
+    this._registerOrgan(3, heartGroup, new THREE.Vector3(0.14, 0.58, 0.28));
 
-    // 2: Liver (right-upper-quadrant wedge)
+    // 2: Liver
     var liverMat = this._makeOrganMaterial(2, this.organBaseColors[2]);
-    var liverGeo = new THREE.SphereGeometry(0.56, 26, 20);
+    var liverGeo = new THREE.SphereGeometry(0.52, 26, 20);
     liverGeo.scale(1.25, 0.68, 0.85);
     var liverMesh = new THREE.Mesh(liverGeo, liverMat);
     liverMesh.rotation.z = -0.18;
-    this._registerOrgan(2, liverMesh, new THREE.Vector3(-0.48, -0.06, 0.22));
+    this._registerOrgan(2, liverMesh, new THREE.Vector3(-0.46, -0.12, 0.22));
 
-    // 1: Stomach & Pancreas (J-curve + retroperitoneal pancreas)
+    // 1: Stomach & Pancreas
     var giGroup = new THREE.Group();
     var giMat = this._makeOrganMaterial(1, this.organBaseColors[1]);
     var stomCurve = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(-0.18, 0.35, 0.05),
-      new THREE.Vector3(0.28, 0.10, 0.14),
-      new THREE.Vector3(0.12, -0.28, 0.10),
-      new THREE.Vector3(-0.22, -0.24, 0.02)
+      new THREE.Vector3(-0.18, 0.32, 0.05),
+      new THREE.Vector3(0.26, 0.10, 0.14),
+      new THREE.Vector3(0.12, -0.26, 0.10),
+      new THREE.Vector3(-0.20, -0.22, 0.02)
     ]);
-    var stomMesh = new THREE.Mesh(new THREE.TubeGeometry(stomCurve, 24, 0.20, 14, false), giMat);
+    var stomMesh = new THREE.Mesh(new THREE.TubeGeometry(stomCurve, 24, 0.19, 14, false), giMat);
     stomMesh.userData.organIndex = 1;
-    var pancMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.10, 0.48, 8, 12), giMat);
+    var pancMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.50, 12), giMat);
     pancMesh.rotation.z = 1.42;
-    pancMesh.position.set(0.05, -0.18, -0.10);
+    pancMesh.position.set(0.05, -0.16, -0.10);
     pancMesh.userData.organIndex = 1;
     giGroup.add(stomMesh, pancMesh);
-    this._registerOrgan(1, giGroup, new THREE.Vector3(0.36, -0.22, 0.22));
+    this._registerOrgan(1, giGroup, new THREE.Vector3(0.34, -0.26, 0.22));
 
-    // 4: Bilateral Kidneys + Ureters
+    // 4: Bilateral Kidneys + Bladder
     var kidneyGroup = new THREE.Group();
     var kidneyMat = this._makeOrganMaterial(4, this.organBaseColors[4]);
-    var kGeo = new THREE.SphereGeometry(0.24, 20, 16);
+    var kGeo = new THREE.SphereGeometry(0.22, 20, 16);
     kGeo.scale(0.75, 1.30, 0.68);
     var lk = new THREE.Mesh(kGeo, kidneyMat);
-    lk.position.set(-0.55, 0.06, 0);
+    lk.position.set(-0.52, 0.06, 0);
     lk.rotation.z = -0.15;
     lk.userData.organIndex = 4;
     var rk = new THREE.Mesh(kGeo, kidneyMat);
-    rk.position.set(0.55, -0.04, 0);
+    rk.position.set(0.52, -0.04, 0);
     rk.rotation.z = 0.15;
     rk.userData.organIndex = 4;
-    kidneyGroup.add(lk, rk);
-    this._registerOrgan(4, kidneyGroup, new THREE.Vector3(0, -0.95, -0.25));
+    var bladder = new THREE.Mesh(new THREE.SphereGeometry(0.18, 16, 14), kidneyMat);
+    bladder.position.set(0, -0.78, 0.16);
+    bladder.userData.organIndex = 4;
+    kidneyGroup.add(lk, rk, bladder);
+    this._registerOrgan(4, kidneyGroup, new THREE.Vector3(0, -0.95, -0.20));
   };
 
   OrganMapThreeInstance.prototype._buildPkParticles = function () {
@@ -359,7 +419,7 @@
       size: 0.09,
       vertexColors: true,
       transparent: true,
-      opacity: 0.88,
+      opacity: 0.9,
       blending: THREE.AdditiveBlending,
       depthWrite: false
     });
@@ -373,12 +433,39 @@
     var raycaster = new THREE.Raycaster();
     var pointer = new THREE.Vector2();
     var downPos = null;
+    var dragging = false;
+    var panMode = false;
+    var prevPos = null;
+
+    dom.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
     dom.addEventListener('pointerdown', function (e) {
       downPos = { x: e.clientX, y: e.clientY };
+      prevPos = { x: e.clientX, y: e.clientY };
+      dragging = true;
+      panMode = e.button === 2 || e.shiftKey;
+    });
+
+    dom.addEventListener('pointermove', function (e) {
+      if (!dragging || !prevPos) return;
+      var dx = e.clientX - prevPos.x;
+      var dy = e.clientY - prevPos.y;
+      prevPos = { x: e.clientX, y: e.clientY };
+      self.targetCameraSpherical = null;
+
+      if (panMode) {
+        self.lookAtTarget.x -= dx * 0.006;
+        self.lookAtTarget.y += dy * 0.006;
+      } else {
+        self.spherical.theta -= dx * 0.008;
+        self.spherical.phi = Math.max(0.35, Math.min(2.75, self.spherical.phi - dy * 0.008));
+      }
+      self._syncCameraFromSpherical();
     });
 
     dom.addEventListener('pointerup', function (e) {
+      dragging = false;
+      prevPos = null;
       if (!downPos) return;
       var dist = Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y);
       downPos = null;
@@ -398,7 +485,6 @@
         }
         if (obj && obj.userData.organIndex !== undefined) {
           var idx = obj.userData.organIndex;
-          // Apply soft-body impulse recoil
           var sp = self.organSpring[idx];
           if (sp) {
             sp.vz -= 0.09;
@@ -411,6 +497,11 @@
         }
       }
     });
+
+    dom.addEventListener('wheel', function (e) {
+      e.preventDefault();
+      self.zoomBy(e.deltaY > 0 ? 1.08 : 0.92);
+    }, { passive: false });
 
     dom.addEventListener('dblclick', function () {
       self.resetCamera();
@@ -509,7 +600,6 @@
   OrganMapThreeInstance.prototype.setCutawayDepth = function (depth) {
     this.cutawayDepth = Math.max(0, Math.min(1, Number(depth) || 0));
     if (this.clipPlane) {
-      // Sweeps coronal plane from z=+2.0 (unclipped) to z=-0.8 (deep cutaway)
       this.clipPlane.constant = 2.0 - this.cutawayDepth * 2.8;
     }
   };
@@ -524,21 +614,17 @@
     var base = this.organBasePos[organIndex];
     if (!base) return;
     this.targetLookAt = base.clone();
-    this.targetCameraPos = new THREE.Vector3(base.x * 0.4, base.y + 0.25, 4.2);
+    this.targetCameraSpherical = { theta: 0.12, phi: 1.45, radius: 3.4 };
   };
 
   OrganMapThreeInstance.prototype.zoomBy = function (factor) {
-    if (!this.camera || !this.controls) return;
-    var dir = this.camera.position.clone().sub(this.controls.target);
-    var nextLen = Math.max(2.2, Math.min(16.0, dir.length() * factor));
-    dir.setLength(nextLen);
-    this.camera.position.copy(this.controls.target).add(dir);
-    this.controls.update();
+    this.spherical.radius = Math.max(2.2, Math.min(16.0, this.spherical.radius * factor));
+    this._syncCameraFromSpherical();
   };
 
   OrganMapThreeInstance.prototype.resetCamera = function () {
-    this.targetLookAt = new THREE.Vector3(0, 0.1, 0);
-    this.targetCameraPos = new THREE.Vector3(0.2, 0.6, 8.2);
+    this.targetLookAt = new THREE.Vector3(0, 0.15, 0);
+    this.targetCameraSpherical = { theta: 0.05, phi: 1.48, radius: 5.8 };
   };
 
   OrganMapThreeInstance.prototype.updateTwinState = function (payload) {
@@ -566,37 +652,30 @@
       var dt = Math.min(clock.getDelta(), 0.05);
       var t = clock.elapsedTime;
 
-      // Smooth camera LERP
-      if (self.targetCameraPos && self.controls) {
-        self.camera.position.lerp(self.targetCameraPos, 0.09);
-        self.controls.target.lerp(self.targetLookAt, 0.09);
-        if (self.camera.position.distanceTo(self.targetCameraPos) < 0.04) {
-          self.targetCameraPos = null;
+      if (self.targetCameraSpherical && self.targetLookAt) {
+        self.spherical.theta += (self.targetCameraSpherical.theta - self.spherical.theta) * 0.1;
+        self.spherical.phi += (self.targetCameraSpherical.phi - self.spherical.phi) * 0.1;
+        self.spherical.radius += (self.targetCameraSpherical.radius - self.spherical.radius) * 0.1;
+        self.lookAtTarget.lerp(self.targetLookAt, 0.1);
+        self._syncCameraFromSpherical();
+        if (Math.abs(self.spherical.radius - self.targetCameraSpherical.radius) < 0.03) {
+          self.targetCameraSpherical = null;
         }
       }
-      if (self.controls) self.controls.update();
 
-      // 120-frame physiological kinematics
       var hrFreq = ((self.state.heartRate || 74) / 60.0) * Math.PI * 2;
       var rrFreq = ((self.state.respiratoryRate || 16) / 60.0) * Math.PI * 2;
       var heartPulse = 1.0 + 0.065 * Math.pow(Math.max(0, Math.sin(t * hrFreq)), 2);
       var lungBreath = 1.0 + 0.045 * Math.sin(t * rrFreq);
 
-      if (self.organMeshes[3]) {
-        self.organMeshes[3].scale.setScalar(heartPulse);
-      }
-      if (self.lungGroup) {
-        self.lungGroup.scale.set(lungBreath, 1.0 + (lungBreath - 1.0) * 0.6, lungBreath);
-      }
-      if (self.organMeshes[0]) {
-        self.organMeshes[0].scale.setScalar(1.0 + 0.012 * Math.sin(t * hrFreq));
-      }
+      if (self.organMeshes[3]) self.organMeshes[3].scale.setScalar(heartPulse);
+      if (self.lungGroup) self.lungGroup.scale.set(lungBreath, 1.0 + (lungBreath - 1.0) * 0.6, lungBreath);
+      if (self.organMeshes[0]) self.organMeshes[0].scale.setScalar(1.0 + 0.012 * Math.sin(t * hrFreq));
       if (self.organMeshes[4]) {
         var egfrScale = 0.98 + 0.03 * ((self.state.egfr || 95) / 120.0) * Math.sin(t * hrFreq - 0.6);
         self.organMeshes[4].scale.setScalar(egfrScale);
       }
 
-      // Mass-spring-damper tissue recoil + diaphragmatic coupling
       var springKeys = [0, 1, 2, 3, 4];
       for (var i = 0; i < springKeys.length; i++) {
         var ok = springKeys[i];
@@ -605,9 +684,7 @@
         var mesh = self.organMeshes[ok];
         if (!sp || !base || !mesh) continue;
 
-        var kStiff = 42.0;
-        var cDamp = 6.5;
-        var az = -kStiff * sp.dz - cDamp * sp.vz;
+        var az = -42.0 * sp.dz - 6.5 * sp.vz;
         sp.vz += az * dt;
         sp.dz += sp.vz * dt;
         sp.pulseAmp *= 0.92;
@@ -615,7 +692,6 @@
         var diaphOffset = (ok === 1 || ok === 2) ? -0.035 * Math.sin(t * rrFreq) : 0.0;
         mesh.position.set(base.x, base.y + diaphOffset, base.z + sp.dz);
 
-        // Pathology / toxicity tinting & emissive target highlighting
         var mat = self.organMaterials[ok];
         if (mat) {
           var isTarget = self.selectedOrgan === ok || self.highlightedOrgans.indexOf(ok) !== -1;
@@ -633,7 +709,6 @@
         }
       }
 
-      // Animate PK biodistribution particles
       if (self.pkPoints && self.particleSeeds) {
         var posAttr = self.pkPoints.geometry.getAttribute('position');
         var colAttr = self.pkPoints.geometry.getAttribute('color');
@@ -644,11 +719,12 @@
           var targetPos = self.organBasePos[seed.targetOrgan] || new THREE.Vector3(0, 0, 0);
           var ang = t * seed.speed * speedMult + seed.phase;
           var radius = 0.22 + (1.0 - occ) * 0.55;
-          var px = targetPos.x + Math.cos(ang) * radius;
-          var py = targetPos.y + Math.sin(ang * 0.7) * radius * 0.8;
-          var pz = targetPos.z + Math.sin(ang) * radius;
-          posAttr.setXYZ(p, px, py, pz);
-
+          posAttr.setXYZ(
+            p,
+            targetPos.x + Math.cos(ang) * radius,
+            targetPos.y + Math.sin(ang * 0.7) * radius * 0.8,
+            targetPos.z + Math.sin(ang) * radius
+          );
           if (self.state.antidoteActive) {
             colAttr.setXYZ(p, 0.0, 0.9, 0.46);
           } else if (self.state.toxicAlert) {
@@ -674,22 +750,20 @@
     if (w < 10 || h < 10) return;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
-    this.renderer.setSize(w, h);
+    this.renderer.setSize(w, h, false);
+    this.renderer.render(this.scene, this.camera);
   };
 
   OrganMapThreeInstance.prototype.dispose = function () {
     this.disposed = true;
     if (this._rafId) cancelAnimationFrame(this._rafId);
     if (this.resizeObserver) this.resizeObserver.disconnect();
-    if (this.controls) this.controls.dispose();
     if (this.textures) {
       if (this.textures.albedo) this.textures.albedo.dispose();
       if (this.textures.normal) this.textures.normal.dispose();
       if (this.textures.roughness) this.textures.roughness.dispose();
     }
-    if (this.renderer) {
-      this.renderer.dispose();
-    }
+    if (this.renderer) this.renderer.dispose();
     delete _instances[this.containerId];
   };
 
