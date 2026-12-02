@@ -6,6 +6,7 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import '../../../../core/services/editorial_guide_linker.dart';
 import '../../../../core/services/organ_literature_service.dart';
 import '../../../../core/services/url_service.dart';
 
@@ -198,6 +199,29 @@ class _OrganStructureArticleScreenState extends State<OrganStructureArticleScree
           ],
         ),
         actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            child: OutlinedButton.icon(
+              key: const Key('organ_article_open_web_guide_button'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF00E5FF),
+                side: BorderSide(color: const Color(0xFF00E5FF).withValues(alpha: 0.6)),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              icon: const Icon(Icons.open_in_new_rounded, size: 14),
+              label: const Text(
+                'Open Full Clinical Guide on Web ↗',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+              onPressed: () {
+                final guide = EditorialGuideLinker.resolveGuideForOrganSystem(
+                  '${_monograph.organSystem} ${_monograph.structureName}',
+                );
+                UrlService.launch(guide.url);
+              },
+            ),
+          ),
           IconButton(
             icon: const Icon(Icons.refresh_rounded, size: 20),
             color: subtextColor,

@@ -18,6 +18,8 @@
 
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
+import 'package:quantum_forge/core/services/editorial_guide_linker.dart';
+import 'package:quantum_forge/core/services/url_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
@@ -917,6 +919,31 @@ class _CardiacFullScreenHeartTheaterState
                     bloodSupply: landmark.bloodSupply,
                     contextPearl: landmark.clinicalPearl,
                   );
+                },
+              ),
+              TextButton.icon(
+                key: const Key('cardiac_theater_open_web_guide_button'),
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  backgroundColor: const Color(0xFF00E5FF).withValues(alpha: 0.12),
+                ),
+                icon: const Icon(Icons.open_in_new_rounded,
+                    size: 13, color: Color(0xFF00E5FF)),
+                label: const Text(
+                  'Open Full Clinical Guide on Web ↗',
+                  style: TextStyle(
+                    color: Color(0xFF00E5FF),
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                onPressed: () {
+                  final guide = EditorialGuideLinker.resolveGuideForOrganSystem(
+                    'Cardiovascular ${landmark.name}',
+                  );
+                  UrlService.launch(guide.url);
                 },
               ),
               TextButton.icon(

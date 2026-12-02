@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:quantum_forge/core/services/editorial_guide_linker.dart';
 import 'package:quantum_forge/core/services/reaction_url_resolver.dart';
 import 'package:quantum_forge/core/services/url_service.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
@@ -833,6 +834,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
             iconTheme: IconThemeData(color: palette.textPrimary),
             elevation: 0,
             actions: [
+              if (!isMobile)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+                  child: OutlinedButton.icon(
+                    key: const Key('dashboard_study_guides_button'),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: const Color(0xFF00E5FF),
+                      side: BorderSide(color: const Color(0xFF00E5FF).withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+                    ),
+                    icon: const Icon(Icons.menu_book_rounded, size: 14),
+                    label: const Text(
+                      'Study Guides (26)',
+                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                    onPressed: () => UrlService.launch(EditorialGuideLinker.guidesHomeUrl),
+                  ),
+                ),
               if (!isMobile)
                 Tooltip(
                   message: 'Share Public URL for this reaction',

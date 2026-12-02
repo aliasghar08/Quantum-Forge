@@ -15,6 +15,8 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import '../core/services/editorial_guide_linker.dart';
+import '../core/services/url_service.dart';
 import '../features/clinical_core/data/multi_organ_patient_state.dart';
 import '../features/clinical_core/presentation/widgets/multi_organ_coupling_pill.dart';
 import '../features/clinical_core/presentation/widgets/clinical_safety_proctor_banner.dart';
@@ -166,6 +168,24 @@ class _PulmoVentScreenState extends State<PulmoVentScreen> {
           ],
         ),
         actions: [
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+            child: OutlinedButton.icon(
+              key: const Key('pulmo_open_clinical_guide_button'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: const Color(0xFF00E5FF),
+                side: BorderSide(color: const Color(0xFF00E5FF).withValues(alpha: 0.55)),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              icon: const Icon(Icons.open_in_new_rounded, size: 13),
+              label: const Text(
+                'Open Full Clinical Guide on Web ↗',
+                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+              ),
+              onPressed: () => UrlService.launch(EditorialGuideLinker.ardsVentilation.url),
+            ),
+          ),
           // Multi-Organ Coupling Pill
           MultiOrganCouplingPill(state: _patientState),
           const SizedBox(width: 8),

@@ -9,6 +9,7 @@
 
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/core/services/editorial_guide_linker.dart';
 import 'package:quantum_forge/core/services/url_service.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
 import 'package:quantum_forge/features/clinical_core/data/multi_organ_patient_state.dart';
@@ -385,6 +386,41 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
                         fontSize: 11.5,
                         fontStyle: FontStyle.italic,
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    Builder(
+                      builder: (context) {
+                        final guide = EditorialGuideLinker.resolveGuideForReaction(
+                          '${p.id} ${p.genericName} ${p.chemicalClass}',
+                        );
+                        return OutlinedButton.icon(
+                          key: const Key('dossier_read_monograph_button'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF00E5FF),
+                            side: BorderSide(
+                              color: const Color(0xFF00E5FF).withValues(alpha: 0.65),
+                            ),
+                            backgroundColor: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                          ),
+                          icon: const Icon(Icons.open_in_new_rounded, size: 14),
+                          label: Text(
+                            guide.slug == 'index'
+                                ? '📖 Browse All 26 Monographs ↗'
+                                : '📖 Read Full Peer-Reviewed Monograph ↗',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          onPressed: () => UrlService.launch(guide.url),
+                        );
+                      },
                     ),
                   ],
                 ),
