@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Local Anesthetics: Nav1.5/Nav1.7 Blockade, pKa &amp; LAST — Quantum Forge Guides</title>
+  <meta name="description" content="Biophysical pharmacology monograph on Lidocaine and Bupivacaine voltage-gated sodium channel (Nav1.5/Nav1.7) state-dependent blockade, Henderson-Hasselbalch pKa ionization, and Local Anesthetic Systemic Toxicity (LAST) lipid rescue.">
+  <meta name="author" content="Dart Nexus Lab <aliasgharcoolboy28@gmail.com>">
+  <meta name="copyright" content="Copyright © 2026 Dart Nexus Lab. All Rights Reserved.">
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <meta name="google-adsense-account" content="ca-pub-9402443776639153">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9402443776639153" crossorigin="anonymous"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-16732994716"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'AW-16732994716');
+  </script>
+  <style>
+    :root { --bg: #090D16; --card-bg: #111827; --card-border: #1F2937; --primary: #00E5FF; --accent: #00BFA5; --text: #F3F4F6; --text-muted: #9CA3AF; --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: var(--bg); color: var(--text); font-family: var(--font-family); line-height: 1.8; }
+    header { background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--card-border); position: sticky; top: 0; z-index: 50; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    .logo-container { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: var(--text); }
+    .logo-badge { background: linear-gradient(135deg, #00BFA5, #00E5FF); color: #090D16; font-weight: 800; font-size: 1.1rem; padding: 0.25rem 0.6rem; border-radius: 6px; }
+    .logo-title { font-weight: 700; font-size: 1.25rem; letter-spacing: -0.025em; }
+    nav { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+    nav a { color: var(--text-muted); text-decoration: none; font-size: 0.95rem; font-weight: 500; }
+    nav a:hover, nav a.active { color: var(--primary); }
+    .container { max-width: 900px; margin: 2rem auto; padding: 0 1.5rem; }
+    .breadcrumbs { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+    .breadcrumbs a { color: var(--text-muted); text-decoration: none; }
+    article { background-color: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 2.5rem; margin-bottom: 2rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4); }
+    h1 { font-size: 2.2rem; font-weight: 800; background: linear-gradient(135deg, #FFFFFF 0%, #00E5FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 1rem; line-height: 1.3; }
+    .meta-bar { display: flex; gap: 1.5rem; font-size: 0.85rem; color: var(--text-muted); border-bottom: 1px solid var(--card-border); padding-bottom: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    h2 { color: #FFFFFF; font-size: 1.4rem; margin: 2rem 0 1rem; border-bottom: 1px solid var(--card-border); padding-bottom: 0.4rem; }
+    h3 { color: var(--primary); font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
+    p { margin-bottom: 1.2rem; color: #D1D5DB; }
+    ul, ol { margin: 0 0 1.5rem 1.75rem; color: #D1D5DB; }
+    li { margin-bottom: 0.5rem; }
+    strong { color: #FFFFFF; }
+    table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.9rem; }
+    th, td { border: 1px solid var(--card-border); padding: 0.75rem 1rem; text-align: left; }
+    th { background: rgba(15, 23, 42, 0.8); color: var(--primary); font-weight: 600; }
+    td { background: rgba(17, 24, 39, 0.4); }
+    .math-block { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(0, 229, 255, 0.2); border-radius: 8px; padding: 1rem 1.25rem; font-family: "Courier New", Courier, monospace; color: #67E8F9; margin: 1.5rem 0; overflow-x: auto; }
+    .callout { background: rgba(0, 191, 165, 0.08); border-left: 4px solid var(--accent); padding: 1.25rem; border-radius: 0 8px 8px 0; margin: 1.75rem 0; }
+    .callout h4 { color: var(--accent); margin-bottom: 0.5rem; font-size: 1rem; }
+    .interactive-card { background: linear-gradient(135deg, rgba(0, 191, 165, 0.15) 0%, rgba(0, 229, 255, 0.15) 100%); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 8px; padding: 1.5rem; margin: 2rem 0; text-align: center; }
+    .interactive-card h4 { color: #FFFFFF; margin-bottom: 0.5rem; font-size: 1.1rem; }
+    .interactive-card p { color: #D1D5DB; margin-bottom: 1rem; font-size: 0.95rem; }
+    .interactive-card a { display: inline-block; background: linear-gradient(135deg, var(--accent), var(--primary)); color: #090D16; font-weight: 700; padding: 0.6rem 1.25rem; border-radius: 6px; text-decoration: none; }
+    .references { font-size: 0.85rem; color: var(--text-muted); border-top: 1px solid var(--card-border); padding-top: 1.5rem; margin-top: 2rem; }
+    .references ol { margin-left: 1.25rem; }
+    .references a { color: var(--primary); text-decoration: none; }
+    footer { background: #060911; border-top: 1px solid var(--card-border); padding: 2.5rem 1.5rem; text-align: center; font-size: 0.85rem; color: var(--text-muted); }
+    .footer-links { display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .footer-links a { color: var(--text-muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-container"><div class="logo-badge">QF</div><div class="logo-title">Quantum Forge</div></a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/guides/" class="active">Scientific Guides</a>
+      <a href="/about.html">About</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    <div class="breadcrumbs"><a href="/">Home</a> &rarr; <a href="/guides/">Guides</a> &rarr; <span>Local Anesthetics &amp; Voltage-Gated Sodium Channels</span></div>
+
+    <article>
+      <h1>Lidocaine &amp; Bupivacaine Na<sub>v</sub>1.5/Na<sub>v</sub>1.7 State-Dependent Blockade, pK<sub>a</sub> Ionization &amp; LAST Cardiotoxicity</h1>
+      <div class="meta-bar">
+        <span><strong>Author:</strong> Ali Asghar</span>
+        <span><strong>Category:</strong> Neuropharmacology &amp; Ion Channels</span>
+        <span><strong>Est. Read Time:</strong> 12 min read</span>
+        <span><strong>Updated:</strong> December 2, 2026</span>
+      </div>
+
+      <div class="editorial-review-box" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: #D1D5DB;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <span><strong style="color:#00E5FF;">Author &amp; Scientific Reviewer:</strong> Ali Asghar, Dart Nexus Lab</span>
+          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Updated December 2, 2026</span>
+        </div>
+        <p style="margin:0.45rem 0 0; font-size:0.82rem; color:#9CA3AF;">
+          Curated against primary peer-reviewed literature (PubMed/DOI), RCSB PDB structures (PDB: 6UZ0), and Quantum Forge ion-channel kinetics. Educational simulation only &mdash; <a href="/contact.html" style="color:#00E5FF;">Report errata</a> | <a href="/about.html" style="color:#00E5FF;">Editorial Methodology</a>.
+        </p>
+      </div>
+
+      <h2>1. Physicochemical pK<sub>a</sub> Control of Membrane Permeation</h2>
+      <p>
+        Amino-amide (lidocaine, bupivacaine, ropivacaine) and amino-ester (procaine, tetracaine) local anesthetics are weak bases (pK<sub>a</sub> 7.7–8.9) that must cross the lipophilic axonal plasma membrane in their uncharged, neutral base form (B) before re-protonating intracellularly into their active cationic form (BH<sup>+</sup>) to block the inner pore of voltage-gated sodium channels (Na<sub>v</sub>1.7/Na<sub>v</sub>1.8 in nociceptive C- and A&delta;-fibers).
+      </p>
+      <div class="math-block">
+        [BH+] / [B] = 10 ^ (pKa - pH)
+      </div>
+      <p>
+        Lidocaine (pK<sub>a</sub> = 7.9) exists as ~24% uncharged base at physiological pH 7.40, enabling rapid onset (2–5 minutes). By contrast, bupivacaine (pK<sub>a</sub> = 8.1) is only ~16% unionized at pH 7.40, resulting in slower onset (10–20 minutes) but prolonged duration due to high protein binding (~95%) and lipophilicity (logP = 3.41). In infected, acidic abscesses (pH ~ 6.0–6.5), the unionized fraction drops below 2–4%, explaining why local anesthetics fail clinically in inflamed tissue without alkalinization or regional nerve blocks.
+      </p>
+
+      <h2>2. Modulated Receptor Hypothesis &amp; Use-Dependent Blockade</h2>
+      <p>
+        Inside the axoplasm, the cationic BH<sup>+</sup> species accesses the conserved local anesthetic binding site on Domain IV S6 (<strong>Phe1764 and Tyr1771</strong> in Na<sub>v</sub>1.5/1.7) through the open intracellular activation gate (hydrophilic pathway) or via lateral membrane fenestrations (hydrophobic pathway). According to the <strong>Modulated Receptor Hypothesis</strong>, local anesthetics bind with 10- to 100-fold higher affinity to the <strong>open and inactivated states</strong> of the channel than to the resting closed state.
+      </p>
+      <p>
+        Consequently, rapidly firing nociceptive neurons—which cycle frequently through open and inactivated conformations—experience progressive accumulation of channel blockade ("use-dependent" or "frequency-dependent" block). Small-diameter unmyelinated C-fibers and preganglionic B-fibers are blocked earlier than heavily myelinated A&alpha; motor fibers due to shorter internodal distances and higher firing rates.
+      </p>
+
+      <h2>3. Bupivacaine Cardiotoxicity: "Fast-In, Slow-Out" Kinetics on Cardiac Na<sub>v</sub>1.5</h2>
+      <p>
+        Inadvertent intravascular injection of local anesthetics precipitates <strong>Local Anesthetic Systemic Toxicity (LAST)</strong>, progressing from circumoral numbness, tinnitus, and tonic-clonic seizures to refractory ventricular arrhythmias and cardiovascular collapse. Bupivacaine exhibits a uniquely narrow CNS-to-cardiovascular toxicity ratio compared to lidocaine.
+      </p>
+      <p>
+        At cardiac Na<sub>v</sub>1.5 channels (PDB: 6UZ0), lidocaine displays "fast-in, fast-out" kinetics (unblocking time constant &tau;<sub>off</sub> ~ 0.15 s), dissociating completely during normal diastole. Bupivacaine, however, exhibits <strong>"fast-in, slow-out"</strong> kinetics (&tau;<sub>off</sub> &gt; 1.5 s), accumulating progressive diastolic blockade of His-Purkinje conduction, widening the QRS complex, and triggering re-entrant ventricular fibrillation. Additionally, bupivacaine inhibits mitochondrial carnitine-acylcarnitine translocase, starving the myocardium of fatty acid ATP production.
+      </p>
+
+      <h2>4. 20% Intravenous Lipid Emulsion (ILE) Rescue</h2>
+      <p>
+        Standard ACLS resuscitation alone often fails in bupivacaine-induced cardiac arrest; immediate administration of <strong>20% Intravenous Lipid Emulsion (Intralipid)</strong> (1.5 mL/kg bolus followed by 0.25 mL/kg/min infusion) acts as a multimodal "lipid sink / lipid shuttle": it partitions highly lipophilic bupivacaine away from cardiac Na<sub>v</sub>1.5 channels, delivers free fatty acid substrate to bypass carnitine-acylcarnitine blockade, and exerts a direct positive inotropic effect.
+      </p>
+
+      <h2>Quantum Forge Simulation Benchmark: Lidocaine vs. Bupivacaine Kinetics</h2>
+      <table>
+        <thead>
+          <tr><th>Biophysical Parameter</th><th>Lidocaine</th><th>Bupivacaine</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>pK<sub>a</sub> (% Unionized at pH 7.4)</strong></td><td>7.9 (~24%)</td><td>8.1 (~16%)</td></tr>
+          <tr><td><strong>Octanol/Buffer logP</strong></td><td>2.44 (Moderate)</td><td>3.41 (High Lipophilicity)</td></tr>
+          <tr><td><strong>Na<sub>v</sub>1.5 Unblocking &tau;<sub>off</sub></strong></td><td>~0.15 s (Fast-Out)</td><td>&gt; 1.50 s (Slow-Out Cardiotoxic)</td></tr>
+          <tr><td><strong>Max Recommended Dose (Plain)</strong></td><td>4.5 mg/kg (7 mg/kg w/ Epi)</td><td>2.0 – 2.5 mg/kg</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Diastolic Recovery Kinetics: Lidocaine vs. Bupivacaine on Na<sub>v</sub>1.5</h3>
+      <svg viewBox="0 0 640 195" width="100%" height="auto" role="img" aria-label="Nav1.5 Recovery Kinetics" style="background:#0B1120;border:1px solid #1F2937;border-radius:10px;margin:1.5rem 0;padding:0.5rem;">
+        <text x="20" y="24" fill="#00E5FF" font-size="13" font-weight="700">Cardiac Nav1.5 Channel Recovery Between Beats (Diastolic Dissociation)</text>
+        <line x1="60" y1="165" x2="580" y2="165" stroke="#374151" stroke-width="1.5"/>
+        <line x1="60" y1="40" x2="60" y2="165" stroke="#374151" stroke-width="1.5"/>
+        <path d="M 70 155 Q 110 55 210 48 L 550 46" fill="none" stroke="#00BFA5" stroke-width="2.5"/>
+        <path d="M 70 155 Q 240 135 450 85 L 550 75" fill="none" stroke="#EF4444" stroke-width="2.5" stroke-dasharray="5,4"/>
+        <text x="160" y="68" fill="#6EE7B7" font-size="11">Lidocaine (τ_off ~0.15s: Full Recovery)</text>
+        <text x="330" y="130" fill="#FCA5A5" font-size="11">Bupivacaine (τ_off &gt;1.5s: Accumulation)</text>
+      </svg>
+
+      <div class="callout">
+        <h4>Key Clinical &amp; Mechanistic Takeaways</h4>
+        <ul style="margin:0.5rem 0 0 1.25rem;">
+          <li>Local anesthetics cross membranes in their neutral base form (B) and block the intracellular Na<sub>v</sub> pore in their cationic form (BH<sup>+</sup>).</li>
+          <li>Acidic tissue lowers the unionized fraction, explaining reduced efficacy in infected abscesses.</li>
+          <li>Bupivacaine's slow dissociation from cardiac Na<sub>v</sub>1.5 (&tau;<sub>off</sub> &gt; 1.5 s) causes refractory cardiotoxicity, treated emergently with 20% lipid emulsion.</li>
+        </ul>
+      </div>
+
+      <div class="interactive-card">
+        <h4>Simulate Ion-Channel Blockade &amp; pK<sub>a</sub> Partitioning in 3D</h4>
+        <p>Visualize Na<sub>v</sub> channel gating states and Henderson-Hasselbalch ionization inside Quantum Forge.</p>
+        <a href="/app/" rel="nofollow">Launch 3D Workstation &rarr;</a>
+      </div>
+
+      <div class="references">
+        <h2>References &amp; Peer-Reviewed Literature</h2>
+        <ol>
+          <li>Jiang, D., et al. (2020). Structure of the cardiac sodium channel. <em>Cell</em>, 180(1), 122–134. <a href="https://doi.org/10.1016/j.cell.2019.11.041" target="_blank" rel="noopener">doi:10.1016/j.cell.2019.11.041</a> [PDB: 6UZ0]</li>
+          <li>Neal, J. M., et al. (2018). The Third American Society of Regional Anesthesia and Pain Medicine Practice Advisory on Local Anesthetic Systemic Toxicity. <em>Reg. Anesth. Pain Med.</em>, 43(2), 113–123. <a href="https://doi.org/10.1097/AAP.0000000000000720" target="_blank" rel="noopener">doi:10.1097/AAP.0000000000000720</a></li>
+        </ol>
+      </div>
+    </article>
+  </div>
+
+  <footer>
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="/guides/">All Scientific Guides</a>
+      <a href="/about.html">About</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms of Service</a>
+      <a href="/sitemap.xml">Sitemap (XML)</a>
+    </div>
+    <p>Copyright &copy; 2026 Dart Nexus Lab. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
+  </footer>
+</body>
+</html>

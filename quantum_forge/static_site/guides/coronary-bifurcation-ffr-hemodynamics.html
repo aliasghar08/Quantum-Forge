@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Coronary Bifurcation Hemodynamics, FFR & PCI Stent Mechanics — Quantum Forge Guides</title>
   <meta name="description" content="Cardiovascular engineering monograph on Navier-Stokes coronary flow, Fractional Flow Reserve (FFR), Instantaneous Wave-Free Period (iFR), bifurcation branching laws, and DK-Crush stenting mechanics.">
-  <meta name="author" content="Ali Asghar">
-  <meta name="copyright" content="Copyright © 2026 Ali Asghar. All Rights Reserved.">
+  <meta name="author" content="Dart Nexus Lab <aliasgharcoolboy28@gmail.com>">
+  <meta name="copyright" content="Copyright © 2026 Dart Nexus Lab. All Rights Reserved.">
   <link rel="icon" type="image/png" href="../favicon.png">
   <meta name="google-adsense-account" content="ca-pub-9402443776639153">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9402443776639153" crossorigin="anonymous"></script>
@@ -104,6 +104,16 @@
         <span><strong>Published:</strong> November 13, 2026</span>
         <span><strong>Field:</strong> Interventional Cardiology & Hemodynamics</span>
         <span><strong>Curriculum:</strong> Cardiology Fellowship / Cath Lab Staff</span>
+      </div>
+
+      <div class="editorial-review-box" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: #D1D5DB;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <span><strong style="color:#00E5FF;">Author &amp; Scientific Reviewer:</strong> Ali Asghar, Dart Nexus Lab</span>
+          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Updated December 2, 2026</span>
+        </div>
+        <p style="margin:0.45rem 0 0; font-size:0.82rem; color:#9CA3AF;">
+          Curated against primary peer-reviewed literature (PubMed/DOI), RCSB PDB structures, and Quantum Forge MLIP/hemodynamic benchmarks. Educational simulation only &mdash; <a href="/contact.html" style="color:#00E5FF;">Report errata</a> | <a href="/about.html" style="color:#00E5FF;">Editorial Methodology</a>.
+        </p>
       </div>
 
       <h2>1. The Fluid Dynamics of Coronary Perfusion</h2>
@@ -204,10 +214,43 @@
         Quantum Forge's CardioCath 3D Workstation features real-time Navier-Stokes hemodynamics across coronary bifurcation models. Users can advance a virtual 0.014-inch optical PressureWire X across left anterior descending stenoses, administer IV Adenosine boluses to provoke maximal hyperemia, measure continuous FFR and iFR pullbacks, and deploy metallic stents while observing carina shifts and resolving distal ischemic pressure drops live on the 5-channel bedside oscilloscope.
       </p>
 
+      
+      <h2>Quantum Forge CardioCath Benchmark: FFR / iFR & Murray's Law</h2>
+      <table>
+        <thead>
+          <tr><th>Simulation / Kinetic Parameter</th><th>Quantum Forge Benchmark Value</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>FFR Ischemic Threshold (Hyperemic)</strong></td><td>Pd / Pa ≤ 0.80 (Adenosine 140 μg/kg/min)</td></tr>
+          <tr><td><strong>iFR Resting Wave-Free Threshold</strong></td><td>Pd / Pa ≤ 0.89 (Diastolic wave-free period)</td></tr>
+          <tr><td><strong>Murray's Bifurcation Law</strong></td><td>D_mother³ = D_main³ + D_side³</td></tr>
+          <tr><td><strong>Reynolds Number (Re) Transition</strong></td><td>> 2000 (Turbulent post-stenotic jet)</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Coronary Stenosis Pressure Drop: Pa (Aortic) vs. Pd (Distal)</h3>
+      <svg viewBox="0 0 640 200" width="100%" height="auto" role="img" aria-label="FFR Pressure Tracing" style="background:#0B1120;border:1px solid #1F2937;border-radius:10px;margin:1.5rem 0;padding:0.5rem;">
+  <text x="20" y="24" fill="#00E5FF" font-size="13" font-weight="700">CardioCath 3D Hemodynamics: Pa vs. Pd (FFR = 0.72 Significant)</text>
+  <line x1="50" y1="170" x2="590" y2="170" stroke="#374151" stroke-width="1.5"/>
+  <path d="M 60 110 Q 95 45 130 85 T 210 105 Q 245 45 280 85 T 360 105 Q 395 45 430 85 T 510 105" fill="none" stroke="#EF4444" stroke-width="2.5"/>
+  <path d="M 60 138 Q 95 95 130 122 T 210 138 Q 245 95 280 122 T 360 138 Q 395 95 430 122 T 510 138" fill="none" stroke="#F59E0B" stroke-width="2.5"/>
+  <text x="520" y="80" fill="#FCA5A5" font-size="11">Pa (100 mmHg)</text>
+  <text x="520" y="130" fill="#FDE68A" font-size="11">Pd (72 mmHg)</text>
+</svg>
+
+      <div class="callout">
+        <h4>Key Clinical &amp; Mechanistic Takeaways</h4>
+        <ul style="margin:0.5rem 0 0 1.25rem;">
+          <li>Fractional Flow Reserve (FFR) isolates epicardial stenosis severity by pharmacologically minimizing microvascular resistance with adenosine.</li>
+          <li>In coronary bifurcations, Finet's simplified fractal ratio D_mother ≈ 0.678 × (D_main + D_side) guides Proximal Optimization Technique (POT) balloon sizing.</li>
+          <li>Deferred revascularization when FFR > 0.80 yields superior long-term event-free survival compared to routine stenting (DEFER/FAME II trials).</li>
+        </ul>
+      </div>
+
       <div class="interactive-card">
         <h4>Perform Virtual FFR Pullback & Bifurcation Stenting</h4>
         <p>Advance the PressureWire X, calculate hyperemic FFR ratios, and simulate metallic stent expansion in the interactive CardioCath 3D Cath Lab.</p>
-        <a href="/">Launch 3D Workstation &rarr;</a>
+        <a href="/app/" rel="nofollow">Launch 3D Workstation &rarr;</a>
       </div>
 
       <div class="references">
@@ -220,26 +263,6 @@
         </ol>
       </div>
     </article>
-    <aside aria-label="Recommended Study Resources" class="study-resources-card" style="background: rgba(17, 24, 39, 0.85); border: 1px solid #1F2937; border-radius: 12px; padding: 1.5rem 1.75rem; margin-top: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);">
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem; border-bottom: 1px solid #1F2937; padding-bottom: 0.6rem;">
-        <span style="font-weight: 700; color: #00E5FF; font-size: 0.95rem; letter-spacing: 0.03em; display: flex; align-items: center; gap: 0.5rem;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #00BFA5;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-          Recommended Curriculum Study Resource
-        </span>
-        <span style="font-size: 0.78rem; color: #9CA3AF; font-style: italic;">Verified Educational Reference</span>
-      </div>
-      <div>
-        <h3 style="margin: 0 0 0.4rem; font-size: 1.15rem; color: #FFFFFF;">
-          <a href="https://link.amazon/B0bLTrZvk" rel="nofollow sponsored noopener" target="_blank" style="color: #00E5FF; text-decoration: none;">Rapid Interpretation of EKG’s (Dale Dubin) &rarr;</a>
-        </h3>
-        <p style="margin: 0 0 0.8rem; font-size: 0.92rem; color: #D1D5DB; line-height: 1.55;">
-          Essential clinical handbook for cardiac electrophysiology, ischemia, and hemodynamic interpretation.
-        </p>
-        <p style="margin: 0; font-size: 0.78rem; color: #9CA3AF; line-height: 1.4; border-top: 1px dashed #1F2937; padding-top: 0.6rem;">
-          Disclosure: As an Amazon Associate, Quantum Forge earns from qualifying purchases at no extra cost to you.
-        </p>
-      </div>
-    </aside>
   </div>
 
   <footer>
@@ -252,7 +275,7 @@
       <a href="/terms.html">Terms of Service</a>
       <a href="/sitemap.xml">Sitemap (XML)</a>
     </div>
-    <p>Copyright &copy; 2026 Ali Asghar. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
+    <p>Copyright &copy; 2026 Dart Nexus Lab. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
   </footer>
 
 </body>

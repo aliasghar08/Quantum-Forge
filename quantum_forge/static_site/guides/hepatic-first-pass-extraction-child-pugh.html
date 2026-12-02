@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hepatic First-Pass Extraction &amp; Child-Pugh Dosing — Quantum Forge Guides</title>
+  <meta name="description" content="Clinical pharmacokinetics monograph on hepatic clearance modeling: Rowland well-stirred model, high vs. low extraction ratio drugs, portal-systemic shunting, and Child-Pugh cirrhosis dose adjustments.">
+  <meta name="author" content="Dart Nexus Lab <aliasgharcoolboy28@gmail.com>">
+  <meta name="copyright" content="Copyright © 2026 Dart Nexus Lab. All Rights Reserved.">
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <meta name="google-adsense-account" content="ca-pub-9402443776639153">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9402443776639153" crossorigin="anonymous"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-16732994716"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'AW-16732994716');
+  </script>
+  <style>
+    :root { --bg: #090D16; --card-bg: #111827; --card-border: #1F2937; --primary: #00E5FF; --accent: #00BFA5; --text: #F3F4F6; --text-muted: #9CA3AF; --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: var(--bg); color: var(--text); font-family: var(--font-family); line-height: 1.8; }
+    header { background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--card-border); position: sticky; top: 0; z-index: 50; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    .logo-container { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: var(--text); }
+    .logo-badge { background: linear-gradient(135deg, #00BFA5, #00E5FF); color: #090D16; font-weight: 800; font-size: 1.1rem; padding: 0.25rem 0.6rem; border-radius: 6px; }
+    .logo-title { font-weight: 700; font-size: 1.25rem; letter-spacing: -0.025em; }
+    nav { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+    nav a { color: var(--text-muted); text-decoration: none; font-size: 0.95rem; font-weight: 500; }
+    nav a:hover, nav a.active { color: var(--primary); }
+    .container { max-width: 900px; margin: 2rem auto; padding: 0 1.5rem; }
+    .breadcrumbs { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+    .breadcrumbs a { color: var(--text-muted); text-decoration: none; }
+    article { background-color: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 2.5rem; margin-bottom: 2rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4); }
+    h1 { font-size: 2.2rem; font-weight: 800; background: linear-gradient(135deg, #FFFFFF 0%, #00E5FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 1rem; line-height: 1.3; }
+    .meta-bar { display: flex; gap: 1.5rem; font-size: 0.85rem; color: var(--text-muted); border-bottom: 1px solid var(--card-border); padding-bottom: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    h2 { color: #FFFFFF; font-size: 1.4rem; margin: 2rem 0 1rem; border-bottom: 1px solid var(--card-border); padding-bottom: 0.4rem; }
+    h3 { color: var(--primary); font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
+    p { margin-bottom: 1.2rem; color: #D1D5DB; }
+    ul, ol { margin: 0 0 1.5rem 1.75rem; color: #D1D5DB; }
+    li { margin-bottom: 0.5rem; }
+    strong { color: #FFFFFF; }
+    table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.9rem; }
+    th, td { border: 1px solid var(--card-border); padding: 0.75rem 1rem; text-align: left; }
+    th { background: rgba(15, 23, 42, 0.8); color: var(--primary); font-weight: 600; }
+    td { background: rgba(17, 24, 39, 0.4); }
+    .math-block { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(0, 229, 255, 0.2); border-radius: 8px; padding: 1rem 1.25rem; font-family: "Courier New", Courier, monospace; color: #67E8F9; margin: 1.5rem 0; overflow-x: auto; }
+    .callout { background: rgba(0, 191, 165, 0.08); border-left: 4px solid var(--accent); padding: 1.25rem; border-radius: 0 8px 8px 0; margin: 1.75rem 0; }
+    .callout h4 { color: var(--accent); margin-bottom: 0.5rem; font-size: 1rem; }
+    .interactive-card { background: linear-gradient(135deg, rgba(0, 191, 165, 0.15) 0%, rgba(0, 229, 255, 0.15) 100%); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 8px; padding: 1.5rem; margin: 2rem 0; text-align: center; }
+    .interactive-card h4 { color: #FFFFFF; margin-bottom: 0.5rem; font-size: 1.1rem; }
+    .interactive-card p { color: #D1D5DB; margin-bottom: 1rem; font-size: 0.95rem; }
+    .interactive-card a { display: inline-block; background: linear-gradient(135deg, var(--accent), var(--primary)); color: #090D16; font-weight: 700; padding: 0.6rem 1.25rem; border-radius: 6px; text-decoration: none; }
+    .references { font-size: 0.85rem; color: var(--text-muted); border-top: 1px solid var(--card-border); padding-top: 1.5rem; margin-top: 2rem; }
+    .references ol { margin-left: 1.25rem; }
+    .references a { color: var(--primary); text-decoration: none; }
+    footer { background: #060911; border-top: 1px solid var(--card-border); padding: 2.5rem 1.5rem; text-align: center; font-size: 0.85rem; color: var(--text-muted); }
+    .footer-links { display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .footer-links a { color: var(--text-muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-container"><div class="logo-badge">QF</div><div class="logo-title">Quantum Forge</div></a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/guides/" class="active">Scientific Guides</a>
+      <a href="/about.html">About</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    <div class="breadcrumbs"><a href="/">Home</a> &rarr; <a href="/guides/">Guides</a> &rarr; <span>Hepatic First-Pass Extraction &amp; Child-Pugh</span></div>
+
+    <article>
+      <h1>Hepatic Clearance Modeling: High vs. Low Extraction Ratio Drugs, Portal Shunting &amp; Child-Pugh Dose Adjustments</h1>
+      <div class="meta-bar">
+        <span><strong>Author:</strong> Ali Asghar</span>
+        <span><strong>Category:</strong> Clinical Pharmacokinetics &amp; Hepatology</span>
+        <span><strong>Est. Read Time:</strong> 12 min read</span>
+        <span><strong>Updated:</strong> December 2, 2026</span>
+      </div>
+
+      <div class="editorial-review-box" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: #D1D5DB;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <span><strong style="color:#00E5FF;">Author &amp; Scientific Reviewer:</strong> Ali Asghar, Dart Nexus Lab</span>
+          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Updated December 2, 2026</span>
+        </div>
+        <p style="margin:0.45rem 0 0; font-size:0.82rem; color:#9CA3AF;">
+          Curated against primary peer-reviewed literature (PubMed/DOI) and Quantum Forge PBPK clearance models. Educational simulation only &mdash; <a href="/contact.html" style="color:#00E5FF;">Report errata</a> | <a href="/about.html" style="color:#00E5FF;">Editorial Methodology</a>.
+        </p>
+      </div>
+
+      <h2>1. The Well-Stirred Hepatic Clearance Model</h2>
+      <p>
+        Orally administered drugs absorbed across enterocytes enter the portal vein and traverse the hepatic sinusoids before reaching the systemic circulation. Under the <strong>Rowland Well-Stirred Model</strong>, total hepatic clearance (CL<sub>H</sub>) is governed by three physiological parameters: hepatic blood flow (<strong>Q<sub>H</sub></strong> &approx; 1.5 L/min), unbound fraction in blood (<strong>f<sub>u</sub></strong>), and intrinsic metabolic enzyme capacity (<strong>CL<sub>int</sub></strong>):
+      </p>
+      <div class="math-block">
+        CL_H = Q_H * E_H = Q_H * ( (f_u * CL_int) / (Q_H + f_u * CL_int) )
+      </div>
+      <p>
+        Here, <strong>E<sub>H</sub></strong> is the hepatic extraction ratio (0 &le; E<sub>H</sub> &le; 1), and oral bioavailability (assuming complete gut absorption) is <strong>F<sub>H</sub> = 1 &minus; E<sub>H</sub></strong>.
+      </p>
+
+      <h2>2. High vs. Low Extraction Ratio Drugs in Cirrhosis</h2>
+      <ul>
+        <li><strong>High Extraction Ratio (E<sub>H</sub> &gt; 0.7; e.g., Propranolol, Lidocaine, Morphine, Verapamil):</strong> When f<sub>u</sub>&middot;CL<sub>int</sub> &gg; Q<sub>H</sub>, clearance simplifies to <strong>CL<sub>H</sub> &approx; Q<sub>H</sub></strong> (flow-limited). In cirrhosis, portal-systemic shunting bypasses functional hepatocytes, slashing first-pass extraction and causing dramatic spikes in oral bioavailability (F<sub>H</sub> can jump from 20% to &gt;80%), requiring major reductions in both initial oral and maintenance doses.</li>
+        <li><strong>Low Extraction Ratio (E<sub>H</sub> &lt; 0.3; e.g., Warfarin, Diazepam, Phenytoin, Theophylline):</strong> When f<sub>u</sub>&middot;CL<sub>int</sub> &ll; Q<sub>H</sub>, clearance simplifies to <strong>CL<sub>H</sub> &approx; f<sub>u</sub>&middot;CL<sub>int</sub></strong> (capacity-limited). Hypoalbuminemia in cirrhosis increases f<sub>u</sub>, while loss of CYP450/UGT mass reduces CL<sub>int</sub>, prolonging elimination half-life and requiring maintenance dose reductions.</li>
+      </ul>
+
+      <h2>3. Child-Pugh Classification &amp; Dose Adjustment</h2>
+      <table>
+        <thead>
+          <tr><th>Child-Pugh Class (Score)</th><th>Pathophysiological Impact</th><th>Typical Maintenance Adjustment</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Class A (5–6 points)</strong></td><td>Compensated cirrhosis; mild CL<sub>int</sub> decline</td><td>Usually standard or minor reduction</td></tr>
+          <tr><td><strong>Class B (7–9 points)</strong></td><td>Moderate shunting &amp; hypoalbuminemia</td><td>~25–50% reduction for hepatic drugs</td></tr>
+          <tr><td><strong>Class C (10–15 points)</strong></td><td>Decompensated; severe shunting &amp; ascites</td><td>&ge;50% reduction or avoid hepatically cleared drugs</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Oral Bioavailability (FH) Surge in Portal-Systemic Shunting</h3>
+      <svg viewBox="0 0 640 195" width="100%" height="auto" role="img" aria-label="First-Pass Extraction vs Bioavailability" style="background:#0B1120;border:1px solid #1F2937;border-radius:10px;margin:1.5rem 0;padding:0.5rem;">
+        <text x="20" y="24" fill="#00E5FF" font-size="13" font-weight="700">High-Extraction Drug (EH=0.80): Normal First-Pass vs. Cirrhotic Shunting</text>
+        <rect x="50" y="55" width="240" height="45" rx="8" fill="#111827" stroke="#00BFA5"/><text x="65" y="82" fill="#6EE7B7" font-size="11">Normal Liver: FH = 20% (80% Extracted)</text>
+        <rect x="50" y="120" width="490" height="45" rx="8" fill="#111827" stroke="#EF4444"/><text x="65" y="147" fill="#FCA5A5" font-size="11">Cirrhosis + Shunting: FH surges to ~70–85% (4× Systemic Exposure!)</text>
+      </svg>
+
+      <div class="callout">
+        <h4>Key Clinical &amp; Mechanistic Takeaways</h4>
+        <ul style="margin:0.5rem 0 0 1.25rem;">
+          <li>High-extraction drugs are flow-limited (CL<sub>H</sub> &approx; Q<sub>H</sub>) and experience massive oral bioavailability spikes during portal shunting.</li>
+          <li>Low-extraction drugs are capacity-limited (CL<sub>H</sub> &approx; f<sub>u</sub>&middot;CL<sub>int</sub>); interpret total plasma levels cautiously when serum albumin is low.</li>
+          <li>Child-Pugh Class B/C requires proactive dose reductions for hepatically cleared agents to prevent drug accumulation.</li>
+        </ul>
+      </div>
+
+      <div class="interactive-card">
+        <h4>Simulate Hepatic ADME &amp; Clearance Curves in 3D</h4>
+        <p>Explore CYP450 metabolism, unbound fraction shifts, and compartment pharmacokinetics in Quantum Forge.</p>
+        <a href="/app/" rel="nofollow">Launch 3D Workstation &rarr;</a>
+      </div>
+
+      <div class="references">
+        <h2>References &amp; Peer-Reviewed Literature</h2>
+        <ol>
+          <li>Rowland, M., Benet, L. Z., &amp; Graham, G. G. (1973). Clearance concepts in pharmacokinetics. <em>J. Pharmacokinet. Biopharm.</em>, 1(2), 123–136. <a href="https://doi.org/10.1007/BF01059626" target="_blank" rel="noopener">doi:10.1007/BF01059626</a></li>
+          <li>Verbeeck, R. K. (2008). Pharmacokinetics and dosage adjustment in patients with hepatic dysfunction. <em>Eur. J. Clin. Pharmacol.</em>, 64(12), 1147–1161. <a href="https://doi.org/10.1007/s00228-008-0553-z" target="_blank" rel="noopener">doi:10.1007/s00228-008-0553-z</a></li>
+        </ol>
+      </div>
+    </article>
+  </div>
+
+  <footer>
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="/guides/">All Scientific Guides</a>
+      <a href="/about.html">About</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms of Service</a>
+      <a href="/sitemap.xml">Sitemap (XML)</a>
+    </div>
+    <p>Copyright &copy; 2026 Dart Nexus Lab. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
+  </footer>
+</body>
+</html>

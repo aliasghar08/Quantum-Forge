@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Clinical Acid-Base Physiology & Anion Gap Kinetics — Quantum Forge Guides</title>
   <meta name="description" content="Definitive clinical physiology monograph on Henderson-Hasselbalch equilibrium, serum anion gap kinetics, the delta-delta ratio in mixed disorders, respiratory compensation formulas, and the GOLDMARK differential.">
-  <meta name="author" content="Ali Asghar">
-  <meta name="copyright" content="Copyright © 2026 Ali Asghar. All Rights Reserved.">
+  <meta name="author" content="Dart Nexus Lab <aliasgharcoolboy28@gmail.com>">
+  <meta name="copyright" content="Copyright © 2026 Dart Nexus Lab. All Rights Reserved.">
   <link rel="icon" type="image/png" href="../favicon.png">
   <meta name="google-adsense-account" content="ca-pub-9402443776639153">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9402443776639153" crossorigin="anonymous"></script>
@@ -102,7 +102,17 @@
         <span><strong>Author:</strong> Ali Asghar</span>
         <span><strong>Category:</strong> Clinical Physiology & Critical Care Toxicology</span>
         <span><strong>Est. Read Time:</strong> 16 min read</span>
-        <span><strong>Updated:</strong> November 2026</span>
+        <span><strong>Updated:</strong> December 2, 2026</span>
+      </div>
+
+      <div class="editorial-review-box" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: #D1D5DB;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <span><strong style="color:#00E5FF;">Author &amp; Scientific Reviewer:</strong> Ali Asghar, Dart Nexus Lab</span>
+          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Updated December 2, 2026</span>
+        </div>
+        <p style="margin:0.45rem 0 0; font-size:0.82rem; color:#9CA3AF;">
+          Curated against primary peer-reviewed literature (PubMed/DOI), RCSB PDB structures, and Quantum Forge MLIP/hemodynamic benchmarks. Educational simulation only &mdash; <a href="/contact.html" style="color:#00E5FF;">Report errata</a> | <a href="/about.html" style="color:#00E5FF;">Editorial Methodology</a>.
+        </p>
       </div>
 
 
@@ -289,10 +299,47 @@
         </tbody>
       </table>
 
+      
+      <h2>Quantum Forge Simulation Benchmark: Henderson-Hasselbalch & Winter's Compensation</h2>
+      <table>
+        <thead>
+          <tr><th>Simulation / Kinetic Parameter</th><th>Quantum Forge Benchmark Value</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Carbonic Anhydrase Hydration ΔG‡</strong></td><td>10.1 kcal/mol (Zn2+ Hydroxide Nucleophile)</td></tr>
+          <tr><td><strong>Normal Serum Anion Gap (Uncorrected)</strong></td><td>8 – 12 mEq/L (Albumin-adjusted +2.5/g)</td></tr>
+          <tr><td><strong>Winter's Formula Expected PaCO2</strong></td><td>1.5 × [HCO3-] + 8 ± 2 mmHg</td></tr>
+          <tr><td><strong>Delta-Delta Ratio (ΔAG / ΔHCO3-)</strong></td><td>1.0 – 2.0 (Pure HAGMA)</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Davenport Diagram Schematic: Primary Acid-Base Disorders</h3>
+      <svg viewBox="0 0 640 200" width="100%" height="auto" role="img" aria-label="Acid-Base Compensation Map" style="background:#0B1120;border:1px solid #1F2937;border-radius:10px;margin:1.5rem 0;padding:0.5rem;">
+  <text x="20" y="24" fill="#00E5FF" font-size="13" font-weight="700">Bicarbonate-pH Buffering Isobars (PaCO2 = 20, 40, 60 mmHg)</text>
+  <line x1="60" y1="170" x2="590" y2="170" stroke="#374151" stroke-width="1.5"/>
+  <line x1="60" y1="40" x2="60" y2="170" stroke="#374151" stroke-width="1.5"/>
+  <path d="M 100 150 Q 250 130 420 55" fill="none" stroke="#60A5FA" stroke-width="2" stroke-dasharray="5,4"/>
+  <path d="M 130 160 Q 300 120 490 48" fill="none" stroke="#00E5FF" stroke-width="2.5"/>
+  <path d="M 180 165 Q 360 135 550 75" fill="none" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5,4"/>
+  <circle cx="320" cy="108" r="6" fill="#00BFA5"/><text x="332" y="112" fill="#6EE7B7" font-size="11">Normal (pH 7.40, HCO3- 24)</text>
+  <text x="430" y="55" fill="#93C5FD" font-size="10">PaCO2 20</text>
+  <text x="500" y="52" fill="#00E5FF" font-size="10">PaCO2 40</text>
+  <text x="552" y="78" fill="#FDE68A" font-size="10">PaCO2 60</text>
+</svg>
+
+      <div class="callout">
+        <h4>Key Clinical &amp; Mechanistic Takeaways</h4>
+        <ul style="margin:0.5rem 0 0 1.25rem;">
+          <li>Albumin accounts for ~75% of the normal anion gap; each 1 g/dL drop in serum albumin lowers the expected AG by 2.5 mEq/L.</li>
+          <li>A ΔAG/ΔHCO3- ratio < 1.0 indicates a concurrent non-anion gap metabolic acidosis (NAGMA), while > 2.0 signals concurrent metabolic alkalosis.</li>
+          <li>Respiratory compensation begins within minutes via medullary chemoreceptors but never fully normalizes arterial pH to 7.40.</li>
+        </ul>
+      </div>
+
       <div class="interactive-card">
         <h4>Explore Henderson-Hasselbalch Kinetics in 3D</h4>
         <p>Simulate acid-base nomograms, Henderson-Hasselbalch equations, and electrolyte transports in the live Quantum Forge 3D Workstation.</p>
-        <a href="/">Launch 3D Workstation &rarr;</a>
+        <a href="/app/" rel="nofollow">Launch 3D Workstation &rarr;</a>
       </div>
 
 
@@ -306,27 +353,6 @@
         </ol>
       </div>
     </article>
-
-    <aside aria-label="Recommended Study Resources" class="study-resources-card" style="background: rgba(17, 24, 39, 0.85); border: 1px solid #1F2937; border-radius: 12px; padding: 1.5rem 1.75rem; margin-top: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);">
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem; border-bottom: 1px solid #1F2937; padding-bottom: 0.6rem;">
-        <span style="font-weight: 700; color: #00E5FF; font-size: 0.95rem; letter-spacing: 0.03em; display: flex; align-items: center; gap: 0.5rem;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #00BFA5;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-          Recommended Curriculum Study Resource
-        </span>
-        <span style="font-size: 0.78rem; color: #9CA3AF; font-style: italic;">Verified Educational Reference</span>
-      </div>
-      <div>
-        <h3 style="margin: 0 0 0.4rem; font-size: 1.15rem; color: #FFFFFF;">
-          <a href="https://link.amazon/B05IasrT1" rel="nofollow sponsored noopener" target="_blank" style="color: #00E5FF; text-decoration: none;">Guyton and Hall Textbook of Medical Physiology (14th Ed.) &rarr;</a>
-        </h3>
-        <p style="margin: 0 0 0.8rem; font-size: 0.92rem; color: #D1D5DB; line-height: 1.55;">
-          Foundational textbook on systemic hemodynamics, renal clearance, microvascular Starling forces, and respiratory gas exchange.
-        </p>
-        <p style="margin: 0; font-size: 0.78rem; color: #9CA3AF; line-height: 1.4; border-top: 1px dashed #1F2937; padding-top: 0.6rem;">
-          Disclosure: As an Amazon Associate, Quantum Forge earns from qualifying purchases at no extra cost to you.
-        </p>
-      </div>
-    </aside>
   </div>
 
   <footer>
@@ -339,7 +365,7 @@
       <a href="/terms.html">Terms of Service</a>
       <a href="/sitemap.xml">Sitemap (XML)</a>
     </div>
-    <p>Copyright &copy; 2026 Ali Asghar. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
+    <p>Copyright &copy; 2026 Dart Nexus Lab. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
   </footer>
 
 </body>

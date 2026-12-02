@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Enzyme Kinetics: Michaelis-Menten, Inhibition &amp; Hill Cooperativity — Quantum Forge Guides</title>
+  <meta name="description" content="Quantitative enzymology monograph on Michaelis-Menten steady-state kinetics, Lineweaver-Burk double-reciprocal plots, competitive/uncompetitive/noncompetitive inhibition, and Hill allosteric cooperativity.">
+  <meta name="author" content="Dart Nexus Lab <aliasgharcoolboy28@gmail.com>">
+  <meta name="copyright" content="Copyright © 2026 Dart Nexus Lab. All Rights Reserved.">
+  <link rel="icon" type="image/png" href="../favicon.png">
+  <meta name="google-adsense-account" content="ca-pub-9402443776639153">
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9402443776639153" crossorigin="anonymous"></script>
+  <script async src="https://www.googletagmanager.com/gtag/js?id=AW-16732994716"></script>
+  <script>
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'AW-16732994716');
+  </script>
+  <style>
+    :root { --bg: #090D16; --card-bg: #111827; --card-border: #1F2937; --primary: #00E5FF; --accent: #00BFA5; --text: #F3F4F6; --text-muted: #9CA3AF; --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: var(--bg); color: var(--text); font-family: var(--font-family); line-height: 1.8; }
+    header { background: rgba(17, 24, 39, 0.85); backdrop-filter: blur(12px); border-bottom: 1px solid var(--card-border); position: sticky; top: 0; z-index: 50; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    .logo-container { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: var(--text); }
+    .logo-badge { background: linear-gradient(135deg, #00BFA5, #00E5FF); color: #090D16; font-weight: 800; font-size: 1.1rem; padding: 0.25rem 0.6rem; border-radius: 6px; }
+    .logo-title { font-weight: 700; font-size: 1.25rem; letter-spacing: -0.025em; }
+    nav { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+    nav a { color: var(--text-muted); text-decoration: none; font-size: 0.95rem; font-weight: 500; }
+    nav a:hover, nav a.active { color: var(--primary); }
+    .container { max-width: 900px; margin: 2rem auto; padding: 0 1.5rem; }
+    .breadcrumbs { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 1.5rem; }
+    .breadcrumbs a { color: var(--text-muted); text-decoration: none; }
+    article { background-color: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 2.5rem; margin-bottom: 2rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4); }
+    h1 { font-size: 2.2rem; font-weight: 800; background: linear-gradient(135deg, #FFFFFF 0%, #00E5FF 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 1rem; line-height: 1.3; }
+    .meta-bar { display: flex; gap: 1.5rem; font-size: 0.85rem; color: var(--text-muted); border-bottom: 1px solid var(--card-border); padding-bottom: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+    h2 { color: #FFFFFF; font-size: 1.4rem; margin: 2rem 0 1rem; border-bottom: 1px solid var(--card-border); padding-bottom: 0.4rem; }
+    h3 { color: var(--primary); font-size: 1.15rem; margin: 1.5rem 0 0.5rem; }
+    p { margin-bottom: 1.2rem; color: #D1D5DB; }
+    ul, ol { margin: 0 0 1.5rem 1.75rem; color: #D1D5DB; }
+    li { margin-bottom: 0.5rem; }
+    strong { color: #FFFFFF; }
+    table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; font-size: 0.9rem; }
+    th, td { border: 1px solid var(--card-border); padding: 0.75rem 1rem; text-align: left; }
+    th { background: rgba(15, 23, 42, 0.8); color: var(--primary); font-weight: 600; }
+    td { background: rgba(17, 24, 39, 0.4); }
+    .math-block { background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(0, 229, 255, 0.2); border-radius: 8px; padding: 1rem 1.25rem; font-family: "Courier New", Courier, monospace; color: #67E8F9; margin: 1.5rem 0; overflow-x: auto; }
+    .callout { background: rgba(0, 191, 165, 0.08); border-left: 4px solid var(--accent); padding: 1.25rem; border-radius: 0 8px 8px 0; margin: 1.75rem 0; }
+    .callout h4 { color: var(--accent); margin-bottom: 0.5rem; font-size: 1rem; }
+    .interactive-card { background: linear-gradient(135deg, rgba(0, 191, 165, 0.15) 0%, rgba(0, 229, 255, 0.15) 100%); border: 1px solid rgba(0, 229, 255, 0.3); border-radius: 8px; padding: 1.5rem; margin: 2rem 0; text-align: center; }
+    .interactive-card h4 { color: #FFFFFF; margin-bottom: 0.5rem; font-size: 1.1rem; }
+    .interactive-card p { color: #D1D5DB; margin-bottom: 1rem; font-size: 0.95rem; }
+    .interactive-card a { display: inline-block; background: linear-gradient(135deg, var(--accent), var(--primary)); color: #090D16; font-weight: 700; padding: 0.6rem 1.25rem; border-radius: 6px; text-decoration: none; }
+    .references { font-size: 0.85rem; color: var(--text-muted); border-top: 1px solid var(--card-border); padding-top: 1.5rem; margin-top: 2rem; }
+    .references ol { margin-left: 1.25rem; }
+    .references a { color: var(--primary); text-decoration: none; }
+    footer { background: #060911; border-top: 1px solid var(--card-border); padding: 2.5rem 1.5rem; text-align: center; font-size: 0.85rem; color: var(--text-muted); }
+    .footer-links { display: flex; justify-content: center; gap: 1.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .footer-links a { color: var(--text-muted); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/" class="logo-container"><div class="logo-badge">QF</div><div class="logo-title">Quantum Forge</div></a>
+    <nav>
+      <a href="/">Home</a>
+      <a href="/guides/" class="active">Scientific Guides</a>
+      <a href="/about.html">About</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms</a>
+    </nav>
+  </header>
+
+  <div class="container">
+    <div class="breadcrumbs"><a href="/">Home</a> &rarr; <a href="/guides/">Guides</a> &rarr; <span>Enzyme Kinetics &amp; Allosteric Cooperativity</span></div>
+
+    <article>
+      <h1>Enzyme Kinetics: Michaelis-Menten, Lineweaver-Burk, Inhibition Modes &amp; Hill Cooperativity</h1>
+      <div class="meta-bar">
+        <span><strong>Author:</strong> Ali Asghar</span>
+        <span><strong>Category:</strong> Biochemistry &amp; Quantitative Kinetics</span>
+        <span><strong>Est. Read Time:</strong> 12 min read</span>
+        <span><strong>Updated:</strong> December 2, 2026</span>
+      </div>
+
+      <div class="editorial-review-box" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: #D1D5DB;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <span><strong style="color:#00E5FF;">Author &amp; Scientific Reviewer:</strong> Ali Asghar, Dart Nexus Lab</span>
+          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Updated December 2, 2026</span>
+        </div>
+        <p style="margin:0.45rem 0 0; font-size:0.82rem; color:#9CA3AF;">
+          Curated against primary peer-reviewed literature (PubMed/DOI) and Quantum Forge kinetic ODE solvers. Educational simulation only &mdash; <a href="/contact.html" style="color:#00E5FF;">Report errata</a> | <a href="/about.html" style="color:#00E5FF;">Editorial Methodology</a>.
+        </p>
+      </div>
+
+      <h2>1. Briggs-Haldane Steady-State Derivation</h2>
+      <p>
+        Enzymes accelerate chemical reactions by stabilizing the transition state (&Delta;G&Dagger;) without altering reaction thermodynamics (&Delta;G&deg;). Under the Briggs-Haldane steady-state assumption, the concentration of the enzyme-substrate complex [ES] remains constant (d[ES]/dt &approx; 0) during initial velocity (v<sub>0</sub>) measurements:
+      </p>
+      <div class="math-block">
+        v0 = (Vmax * [S]) / (Km + [S]),   where Km = (k_-1 + k_cat) / k_1
+      </div>
+      <p>
+        Here, <strong>V<sub>max</sub> = k<sub>cat</sub>[E]<sub>total</sub></strong> represents zero-order saturation velocity, and <strong>K<sub>m</sub></strong> is the substrate concentration at which v<sub>0</sub> = V<sub>max</sub>/2. The catalytic efficiency <strong>k<sub>cat</sub>/K<sub>m</sub></strong> measures enzyme performance under physiological sub-saturating conditions, approaching the diffusion-controlled limit (~10<sup>8</sup>–10<sup>9</sup> M<sup>&minus;1</sup>s<sup>&minus;1</sup>) in "catalytically perfect" enzymes such as carbonic anhydrase and triosephosphate isomerase.
+      </p>
+
+      <h2>2. Reversible Inhibition Modes &amp; Lineweaver-Burk Diagnostics</h2>
+      <p>
+        Linearizing the Michaelis-Menten hyperbola via the Lineweaver-Burk double-reciprocal transformation (1/v<sub>0</sub> vs. 1/[S]) yields a line with slope K<sub>m</sub>/V<sub>max</sub>, y-intercept 1/V<sub>max</sub>, and x-intercept &minus;1/K<sub>m</sub>, cleanly distinguishing reversible drug inhibition mechanisms:
+      </p>
+      <table>
+        <thead>
+          <tr><th>Inhibition Mode</th><th>Binding Target</th><th>Apparent Km</th><th>Apparent Vmax</th><th>Clinical Example</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Competitive</strong></td><td>Free Enzyme (E) only</td><td>Increases (&alpha;Km)</td><td>Unchanged</td><td>Statins on HMG-CoA Reductase</td></tr>
+          <tr><td><strong>Uncompetitive</strong></td><td>ES Complex only</td><td>Decreases (Km/&alpha;')</td><td>Decreases (Vmax/&alpha;')</td><td>Lithium on Inositol Monophosphatase</td></tr>
+          <tr><td><strong>Noncompetitive (Pure)</strong></td><td>E and ES equally</td><td>Unchanged</td><td>Decreases (Vmax/&alpha;)</td><td>Heavy metals / Allosteric inhibitors</td></tr>
+        </tbody>
+      </table>
+
+      <h2>3. Allosteric Cooperativity &amp; The Hill Equation</h2>
+      <p>
+        Multimeric regulatory enzymes (e.g., phosphofructokinase-1, aspartate transcarbamoylase) and oxygen-transport proteins (hemoglobin) deviate from hyperbolic Michaelis-Menten kinetics, exhibiting sigmoidal velocity curves governed by the <strong>Hill equation</strong>:
+      </p>
+      <div class="math-block">
+        Y = [S]^nH / (K_0.5^nH + [S]^nH)
+      </div>
+      <p>
+        A Hill coefficient <strong>n<sub>H</sub> &gt; 1</strong> indicates positive cooperativity (ligand binding at one subunit induces a T &rarr; R conformational transition that increases affinity at remaining subunits), whereas n<sub>H</sub> &lt; 1 indicates negative cooperativity.
+      </p>
+
+      <h2>Quantum Forge Simulation Benchmark: Diffusion Limit &amp; Cooperativity</h2>
+      <table>
+        <thead>
+          <tr><th>Enzymology Metric</th><th>Benchmark Value</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Diffusion-Controlled Limit (k<sub>cat</sub>/K<sub>m</sub>)</strong></td><td>10<sup>8</sup> – 10<sup>9</sup> M<sup>&minus;1</sup>s<sup>&minus;1</sup></td></tr>
+          <tr><td><strong>Hemoglobin O<sub>2</sub> Hill Coefficient (n<sub>H</sub>)</strong></td><td>~2.8 (Positive cooperativity)</td></tr>
+          <tr><td><strong>Competitive Inhibitor Slope Factor (&alpha;)</strong></td><td>1 + [I] / K<sub>i</sub></td></tr>
+        </tbody>
+      </table>
+
+      <h3>Michaelis-Menten Hyperbola vs. Sigmoidal Hill Cooperativity</h3>
+      <svg viewBox="0 0 640 195" width="100%" height="auto" role="img" aria-label="Michaelis-Menten vs Hill Curve" style="background:#0B1120;border:1px solid #1F2937;border-radius:10px;margin:1.5rem 0;padding:0.5rem;">
+        <text x="20" y="24" fill="#00E5FF" font-size="13" font-weight="700">Initial Velocity (v0) vs. [S]: Hyperbolic (nH=1) vs. Sigmoidal (nH=2.8)</text>
+        <line x1="60" y1="165" x2="580" y2="165" stroke="#374151" stroke-width="1.5"/>
+        <line x1="60" y1="40" x2="60" y2="165" stroke="#374151" stroke-width="1.5"/>
+        <path d="M 60 165 Q 110 65 260 52 L 550 48" fill="none" stroke="#00E5FF" stroke-width="2.5"/>
+        <path d="M 60 165 C 160 163, 210 140, 270 95 C 320 58, 390 50, 550 49" fill="none" stroke="#00BFA5" stroke-width="2.5" stroke-dasharray="5,4"/>
+        <text x="145" y="75" fill="#00E5FF" font-size="11">Michaelis-Menten (nH = 1)</text>
+        <text x="315" y="110" fill="#6EE7B7" font-size="11">Allosteric Sigmoidal (nH &gt; 1)</text>
+      </svg>
+
+      <div class="callout">
+        <h4>Key Clinical &amp; Mechanistic Takeaways</h4>
+        <ul style="margin:0.5rem 0 0 1.25rem;">
+          <li>Competitive inhibitors raise apparent K<sub>m</sub> without changing V<sub>max</sub> and can be overcome by high substrate concentrations.</li>
+          <li>Uncompetitive inhibitors lower both apparent K<sub>m</sub> and V<sub>max</sub> proportionately, producing parallel lines on a Lineweaver-Burk plot.</li>
+          <li>Positive cooperativity (n<sub>H</sub> &gt; 1) creates a steep switch-like physiological response over narrow substrate ranges.</li>
+        </ul>
+      </div>
+
+      <div class="interactive-card">
+        <h4>Simulate Enzyme Kinetics &amp; Transition States in 3D</h4>
+        <p>Explore active-site catalysis and kinetic rate curves in the Quantum Forge 3D Workstation.</p>
+        <a href="/app/" rel="nofollow">Launch 3D Workstation &rarr;</a>
+      </div>
+
+      <div class="references">
+        <h2>References &amp; Peer-Reviewed Literature</h2>
+        <ol>
+          <li>Johnson, K. A., &amp; Goody, R. S. (2011). The original Michaelis constant: translation of the 1913 Michaelis-Menten paper. <em>Biochemistry</em>, 50(39), 8264–8269. <a href="https://doi.org/10.1021/bi201284u" target="_blank" rel="noopener">doi:10.1021/bi201284u</a></li>
+          <li>Nelson, D. L., &amp; Cox, M. M. (2021). <em>Lehninger Principles of Biochemistry</em> (8th Ed.), Chapter 6: Enzymes. W.H. Freeman.</li>
+        </ol>
+      </div>
+    </article>
+  </div>
+
+  <footer>
+    <div class="footer-links">
+      <a href="/">Home</a>
+      <a href="/guides/">All Scientific Guides</a>
+      <a href="/about.html">About</a>
+      <a href="/contact.html">Contact</a>
+      <a href="/privacy.html">Privacy Policy</a>
+      <a href="/terms.html">Terms of Service</a>
+      <a href="/sitemap.xml">Sitemap (XML)</a>
+    </div>
+    <p>Copyright &copy; 2026 Dart Nexus Lab. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
+  </footer>
+</body>
+</html>

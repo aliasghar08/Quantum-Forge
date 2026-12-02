@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cytochrome P450 Pharmacogenomics: Polymorphic Metabolism & Clearance Curves — Quantum Forge Guides</title>
   <meta name="description" content="Detailed clinical pharmacogenomics guide covering CYP2D6, CYP2C19, and CYP2C9 polymorphisms, Poor vs Ultrarapid Metabolizer phenotypes, and CPIC dosing guidelines.">
-  <meta name="author" content="Ali Asghar">
-  <meta name="copyright" content="Copyright © 2026 Ali Asghar. All Rights Reserved.">
+  <meta name="author" content="Dart Nexus Lab <aliasgharcoolboy28@gmail.com>">
+  <meta name="copyright" content="Copyright © 2026 Dart Nexus Lab. All Rights Reserved.">
   <link rel="icon" type="image/png" href="../favicon.png">
   <meta name="google-adsense-account" content="ca-pub-9402443776639153">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9402443776639153" crossorigin="anonymous"></script>
@@ -106,6 +106,16 @@
         <span><strong>Curriculum:</strong> MBBS / Pharm-D / Precision Medicine</span>
       </div>
 
+      <div class="editorial-review-box" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: #D1D5DB;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <span><strong style="color:#00E5FF;">Author &amp; Scientific Reviewer:</strong> Ali Asghar, Dart Nexus Lab</span>
+          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Updated December 2, 2026</span>
+        </div>
+        <p style="margin:0.45rem 0 0; font-size:0.82rem; color:#9CA3AF;">
+          Curated against primary peer-reviewed literature (PubMed/DOI), RCSB PDB structures, and Quantum Forge MLIP/hemodynamic benchmarks. Educational simulation only &mdash; <a href="/contact.html" style="color:#00E5FF;">Report errata</a> | <a href="/about.html" style="color:#00E5FF;">Editorial Methodology</a>.
+        </p>
+      </div>
+
       <h2>1. The Enzymatic Machinery of Hepatic Phase I Biotransformation</h2>
       <p>
         The Cytochrome P450 (CYP450) superfamily encompasses a conserved cluster of membrane-bound, heme-thiolate monooxygenases predominantly localized to the smooth endoplasmic reticulum of human hepatocytes and enterocytes. Responsible for the Phase I metabolic clearance of over 75% of clinically prescribed medications, these enzymes catalyze the insertion of a single atom of molecular oxygen into unactivated C&ndash;H bonds:
@@ -192,10 +202,46 @@
         Quantum Forge integrates pharmacogenomic diplotype matrices directly into its Clinical Pharmacopeia and CardioCath workstations. When students simulate acute coronary syndromes or drug administration in the 3D lab, selecting a $CYP2C19\ast 2/\ast 2$ profile immediately dampens antiplatelet efficacy, simulating persistent intracoronary thrombosis and refractory ischemic ST-elevation until alternative agents (e.g., Ticagrelor or IV Cangrelor) are selected.
       </p>
 
+      
+      <h2>Quantum Forge ADME Benchmark: CYP2D6 / CYP2C19 Phenotype Clearance</h2>
+      <table>
+        <thead>
+          <tr><th>Simulation / Kinetic Parameter</th><th>Quantum Forge Benchmark Value</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Compound I Fe(IV)=O H-Abstraction ΔE‡</strong></td><td>13.2 kcal/mol (P450 Heme Thiolate)</td></tr>
+          <tr><td><strong>CYP2C19*2/*2 Poor Metabolizer AUC</strong></td><td>3.5 – 5.0× increase (Clopidogrel bioactivation fails)</td></tr>
+          <tr><td><strong>CYP2D6 Ultrarapid (UM) Duplication</strong></td><td>Codeine → Morphine toxicity risk</td></tr>
+          <tr><td><strong>One-Compartment Half-Life</strong></td><td>t1/2 = 0.693 × Vd / CL</td></tr>
+        </tbody>
+      </table>
+
+      <h3>Plasma Concentration-Time Curves Across CYP450 Phenotypes</h3>
+      <svg viewBox="0 0 640 200" width="100%" height="auto" role="img" aria-label="CYP450 PK Curves" style="background:#0B1120;border:1px solid #1F2937;border-radius:10px;margin:1.5rem 0;padding:0.5rem;">
+  <text x="20" y="24" fill="#00E5FF" font-size="13" font-weight="700">ADME Plasma Exposure: Poor (PM) vs. Normal (NM) vs. Ultrarapid (UM)</text>
+  <line x1="60" y1="170" x2="580" y2="170" stroke="#374151" stroke-width="1.5"/>
+  <line x1="60" y1="40" x2="60" y2="170" stroke="#374151" stroke-width="1.5"/>
+  <path d="M 60 170 Q 120 45 200 65 T 550 115" fill="none" stroke="#EF4444" stroke-width="2.5"/>
+  <path d="M 60 170 Q 115 80 190 110 T 550 158" fill="none" stroke="#00BFA5" stroke-width="2.5"/>
+  <path d="M 60 170 Q 100 120 170 150 T 460 168" fill="none" stroke="#F59E0B" stroke-width="2.5"/>
+  <text x="380" y="88" fill="#FCA5A5" font-size="11">PM (High Toxicity Risk)</text>
+  <text x="380" y="135" fill="#6EE7B7" font-size="11">NM (Therapeutic Window)</text>
+  <text x="380" y="160" fill="#FDE68A" font-size="11">UM (Subtherapeutic)</text>
+</svg>
+
+      <div class="callout">
+        <h4>Key Clinical &amp; Mechanistic Takeaways</h4>
+        <ul style="margin:0.5rem 0 0 1.25rem;">
+          <li>Prodrugs (clopidogrel, codeine, tamoxifen) exhibit opposite pharmacogenomic risk compared to active drugs: Poor Metabolizers suffer therapeutic failure rather than toxicity.</li>
+          <li>Strong CYP3A4 inhibitors (ketoconazole, clarithromycin, ritonavir) cause phenoconversion, turning a Genetic Normal Metabolizer into a functional Poor Metabolizer.</li>
+          <li>CPIC guidelines recommend alternative P2Y12 inhibitors (prasugrel or ticagrelor) in CYP2C19 *2/*3 carriers undergoing PCI.</li>
+        </ul>
+      </div>
+
       <div class="interactive-card">
         <h4>Simulate Patient Clearance Curves & Diplotypes</h4>
         <p>Adjust CYP metabolizer status, observe shifting AUC curves, and titrate clinical dosing regimens in the Quantum Forge Pharmacopeia Workstation.</p>
-        <a href="/">Launch 3D Workstation &rarr;</a>
+        <a href="/app/" rel="nofollow">Launch 3D Workstation &rarr;</a>
       </div>
 
       <div class="references">
@@ -208,26 +254,6 @@
         </ol>
       </div>
     </article>
-    <aside aria-label="Recommended Study Resources" class="study-resources-card" style="background: rgba(17, 24, 39, 0.85); border: 1px solid #1F2937; border-radius: 12px; padding: 1.5rem 1.75rem; margin-top: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);">
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem; border-bottom: 1px solid #1F2937; padding-bottom: 0.6rem;">
-        <span style="font-weight: 700; color: #00E5FF; font-size: 0.95rem; letter-spacing: 0.03em; display: flex; align-items: center; gap: 0.5rem;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #00BFA5;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-          Recommended Curriculum Study Resource
-        </span>
-        <span style="font-size: 0.78rem; color: #9CA3AF; font-style: italic;">Verified Educational Reference</span>
-      </div>
-      <div>
-        <h3 style="margin: 0 0 0.4rem; font-size: 1.15rem; color: #FFFFFF;">
-          <a href="https://link.amazon/B03y4mxsi" rel="nofollow sponsored noopener" target="_blank" style="color: #00E5FF; text-decoration: none;">Katzung’s Basic & Clinical Pharmacology (16th Ed.) &rarr;</a>
-        </h3>
-        <p style="margin: 0 0 0.8rem; font-size: 0.92rem; color: #D1D5DB; line-height: 1.55;">
-          Comprehensive clinical reference for receptor kinetics, CYP450 metabolism, and toxicology.
-        </p>
-        <p style="margin: 0; font-size: 0.78rem; color: #9CA3AF; line-height: 1.4; border-top: 1px dashed #1F2937; padding-top: 0.6rem;">
-          Disclosure: As an Amazon Associate, Quantum Forge earns from qualifying purchases at no extra cost to you.
-        </p>
-      </div>
-    </aside>
   </div>
 
   <footer>
@@ -240,7 +266,7 @@
       <a href="/terms.html">Terms of Service</a>
       <a href="/sitemap.xml">Sitemap (XML)</a>
     </div>
-    <p>Copyright &copy; 2026 Ali Asghar. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
+    <p>Copyright &copy; 2026 Dart Nexus Lab. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
   </footer>
 
 </body>

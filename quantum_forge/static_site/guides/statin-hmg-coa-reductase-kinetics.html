@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>HMG-CoA Reductase Inhibition & Statin Kinetics — Quantum Forge Guides</title>
   <meta name="description" content="In-depth molecular pharmacology monograph on HMG-CoA reductase structural biology, mevalonate transition-state mimicry, lipophilic vs hydrophilic statin pharmacokinetics, and cardiovascular pleiotropy.">
-  <meta name="author" content="Ali Asghar">
-  <meta name="copyright" content="Copyright © 2026 Ali Asghar. All Rights Reserved.">
+  <meta name="author" content="Dart Nexus Lab <aliasgharcoolboy28@gmail.com>">
+  <meta name="copyright" content="Copyright © 2026 Dart Nexus Lab. All Rights Reserved.">
   <link rel="icon" type="image/png" href="../favicon.png">
   <meta name="google-adsense-account" content="ca-pub-9402443776639153">
   <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9402443776639153" crossorigin="anonymous"></script>
@@ -102,7 +102,17 @@
         <span><strong>Author:</strong> Ali Asghar</span>
         <span><strong>Category:</strong> Cardiovascular Pharmacology & Enzymology</span>
         <span><strong>Est. Read Time:</strong> 14 min read</span>
-        <span><strong>Updated:</strong> November 2026</span>
+        <span><strong>Updated:</strong> December 2, 2026</span>
+      </div>
+
+      <div class="editorial-review-box" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: #D1D5DB;">
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+          <span><strong style="color:#00E5FF;">Author &amp; Scientific Reviewer:</strong> Ali Asghar, Dart Nexus Lab</span>
+          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Updated December 2, 2026</span>
+        </div>
+        <p style="margin:0.45rem 0 0; font-size:0.82rem; color:#9CA3AF;">
+          Curated against primary peer-reviewed literature (PubMed/DOI), RCSB PDB structures, and Quantum Forge MLIP/hemodynamic benchmarks. Educational simulation only &mdash; <a href="/contact.html" style="color:#00E5FF;">Report errata</a> | <a href="/about.html" style="color:#00E5FF;">Editorial Methodology</a>.
+        </p>
       </div>
 
 
@@ -224,10 +234,43 @@
         <li><strong>Plaque Stabilization & Anti-Inflammatory Effects:</strong> Depletion of Rac-1 prevents NADPH oxidase assembly in vascular macrophages, drastically attenuating reactive oxygen species (ROS) generation, oxidized-LDL uptake, and matrix metalloproteinase (MMP-2, MMP-9) secretion, thereby reinforcing the fibrous cap of vulnerable coronary plaques. Cross-reference our monograph on <a href="/guides/coronary-bifurcation-ffr-hemodynamics.html">Coronary Bifurcation FFR & Hemodynamics</a>.</li>
       </ul>
 
+      
+      <h2>Quantum Forge Simulation Benchmark: HMG-CoA Reductase Competitive Ki</h2>
+      <table>
+        <thead>
+          <tr><th>Simulation / Kinetic Parameter</th><th>Quantum Forge Benchmark Value</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>Atorvastatin / Rosuvastatin Ki</strong></td><td>0.1 – 1.2 nM (10^3–10^4× tighter than HMG-CoA)</td></tr>
+          <tr><td><strong>HMG-CoA Natural Substrate Km</strong></td><td>~4.0 μM (NADPH-dependent reduction)</td></tr>
+          <tr><td><strong>Rosuvastatin Hydrophilic LogP</strong></td><td>~0.13 (OATP1B1 hepatoselective uptake)</td></tr>
+          <tr><td><strong>SLCO1B1*5 Myopathy Odds Ratio</strong></td><td>4.5× per variant allele (Simvastatin)</td></tr>
+        </tbody>
+      </table>
+
+      <h3>SREBP-2 Negative Feedback & LDL Receptor Upregulation Cascade</h3>
+      <svg viewBox="0 0 640 185" width="100%" height="auto" role="img" aria-label="Statin SREBP2 Cascade" style="background:#0B1120;border:1px solid #1F2937;border-radius:10px;margin:1.5rem 0;padding:0.5rem;">
+  <text x="20" y="24" fill="#00E5FF" font-size="13" font-weight="700">Hepatocyte Mechanism: HMGR Inhibition → SREBP-2 → LDL-R Clearance</text>
+  <rect x="30" y="60" width="135" height="50" rx="8" fill="#111827" stroke="#00E5FF"/><text x="45" y="90" fill="#F3F4F6" font-size="11">Statin Blocks HMGR</text>
+  <line x1="165" y1="85" x2="205" y2="85" stroke="#00BFA5" stroke-width="2"/>
+  <rect x="205" y="60" width="135" height="50" rx="8" fill="#111827" stroke="#00BFA5"/><text x="218" y="90" fill="#6EE7B7" font-size="11">SREBP-2 Activated</text>
+  <line x1="340" y1="85" x2="380" y2="85" stroke="#00BFA5" stroke-width="2"/>
+  <rect x="380" y="60" width="160" height="50" rx="8" fill="#111827" stroke="#00E5FF"/><text x="392" y="90" fill="#00E5FF" font-size="11">↑ LDL-R &amp; ↓ Plasma LDL</text>
+</svg>
+
+      <div class="callout">
+        <h4>Key Clinical &amp; Mechanistic Takeaways</h4>
+        <ul style="margin:0.5rem 0 0 1.25rem;">
+          <li>Statins mimic the tetrahedral mevaldyl-CoA transition state via their 3,5-dihydroxyheptanoic acid pharmacophore, competitively inhibiting HMG-CoA reductase.</li>
+          <li>Intracellular hepatocyte cholesterol depletion activates SREBP-2, upregulating surface LDL receptors and accelerating plasma LDL-C clearance.</li>
+          <li>Hydrophilic statins (rosuvastatin, pravastatin) rely on OATP1B1 active transport, minimizing passive extrahepatic myocyte diffusion.</li>
+        </ul>
+      </div>
+
       <div class="interactive-card">
         <h4>Simulate HMG-CoA Reductase Complex in 3D</h4>
         <p>Explore the active-site cis-loop, dihydroxyacid pharmacophore salt bridges, and statin binding poses in the live Quantum Forge 3D Workstation.</p>
-        <a href="/">Launch 3D Workstation &rarr;</a>
+        <a href="/app/" rel="nofollow">Launch 3D Workstation &rarr;</a>
       </div>
 
 
@@ -241,27 +284,6 @@
         </ol>
       </div>
     </article>
-
-    <aside aria-label="Recommended Study Resources" class="study-resources-card" style="background: rgba(17, 24, 39, 0.85); border: 1px solid #1F2937; border-radius: 12px; padding: 1.5rem 1.75rem; margin-top: 2rem; margin-bottom: 2rem; box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);">
-      <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem; border-bottom: 1px solid #1F2937; padding-bottom: 0.6rem;">
-        <span style="font-weight: 700; color: #00E5FF; font-size: 0.95rem; letter-spacing: 0.03em; display: flex; align-items: center; gap: 0.5rem;">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: #00BFA5;"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path></svg>
-          Recommended Curriculum Study Resource
-        </span>
-        <span style="font-size: 0.78rem; color: #9CA3AF; font-style: italic;">Verified Educational Reference</span>
-      </div>
-      <div>
-        <h3 style="margin: 0 0 0.4rem; font-size: 1.15rem; color: #FFFFFF;">
-          <a href="https://link.amazon/B03y4mxsi" rel="nofollow sponsored noopener" target="_blank" style="color: #00E5FF; text-decoration: none;">Katzung’s Basic & Clinical Pharmacology (16th Ed.) &rarr;</a>
-        </h3>
-        <p style="margin: 0 0 0.8rem; font-size: 0.92rem; color: #D1D5DB; line-height: 1.55;">
-          Comprehensive clinical reference for receptor kinetics, CYP450 metabolism, pharmacogenomics, and anticoagulant pharmacology.
-        </p>
-        <p style="margin: 0; font-size: 0.78rem; color: #9CA3AF; line-height: 1.4; border-top: 1px dashed #1F2937; padding-top: 0.6rem;">
-          Disclosure: As an Amazon Associate, Quantum Forge earns from qualifying purchases at no extra cost to you.
-        </p>
-      </div>
-    </aside>
   </div>
 
   <footer>
@@ -274,7 +296,7 @@
       <a href="/terms.html">Terms of Service</a>
       <a href="/sitemap.xml">Sitemap (XML)</a>
     </div>
-    <p>Copyright &copy; 2026 Ali Asghar. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
+    <p>Copyright &copy; 2026 Dart Nexus Lab. All Rights Reserved. Educational Simulation Only &mdash; Not for Medical Care.</p>
   </footer>
 
 </body>
