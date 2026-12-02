@@ -28,6 +28,7 @@
   },
   "hosting": {
     "public": "hosting_dist",
+    "trailingSlash": false,
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -164,6 +165,16 @@
       }
     ],
     "redirects": [
+      {
+        "source": "/index.html",
+        "destination": "/",
+        "type": 301
+      },
+      {
+        "source": "/guides/index.html",
+        "destination": "/guides/",
+        "type": 301
+      },
       {
         "source": "/reaction/:slug*",
         "destination": "/app/reaction/:slug*",

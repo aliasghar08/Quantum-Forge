@@ -2,12 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /app/
 
-User-agent: Mediapartners-Google
-Allow: /
-Disallow: /app/
-
-User-agent: AdsBot-Google
-Allow: /
-Disallow: /app/
-
 Sitemap: https://quantumforgeapp.com/sitemap.xml

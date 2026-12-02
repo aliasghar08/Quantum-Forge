@@ -73,6 +73,42 @@
     .footer-links a { color: var(--text-muted); text-decoration: none; transition: color 0.2s; }
     .footer-links a:hover { color: var(--primary); }
   </style>
+
+  <link rel="canonical" href="https://quantumforgeapp.com/guides/warfarin-cyp2c9-vkorc1-dosing.html">
+  <script>
+    if (location.hostname === 'quantom-forge.web.app' || location.hostname === 'quantom-forge.firebaseapp.com') {
+      location.replace('https://quantumforgeapp.com' + location.pathname + location.search + location.hash);
+    }
+  </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": [
+    "ScholarlyArticle",
+    "MedicalWebPage"
+  ],
+  "headline": "Warfarin Pharmacogenomics: VKORC1 Inhibition, CYP2C9*2/*3 Variants & INR Anticoagulation Kinetics",
+  "description": "Comprehensive clinical monograph on Warfarin pharmacogenomics: VKORC1 -1639G>A promoter polymorphism, CYP2C9*2/*3 clearance reduction, Vitamin K epoxide cycle kinetics, and algorithms for safe INR anticoagulation.",
+  "url": "https://quantumforgeapp.com/guides/warfarin-cyp2c9-vkorc1-dosing.html",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://quantumforgeapp.com/guides/warfarin-cyp2c9-vkorc1-dosing.html"
+  },
+  "datePublished": "2026-11-09",
+  "dateModified": "2026-11-26",
+  "author": {
+    "@type": "Person",
+    "name": "Ali Asghar",
+    "jobTitle": "Computational Chemistry & Clinical Simulation Researcher",
+    "url": "https://quantumforgeapp.com/about.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Dart Nexus Lab",
+    "url": "https://quantumforgeapp.com/"
+  }
+}
+  </script>
 </head>
 <body>
 
@@ -102,13 +138,14 @@
         <span><strong>Author:</strong> Ali Asghar</span>
         <span><strong>Category:</strong> Pharmacogenomics & Anticoagulation</span>
         <span><strong>Est. Read Time:</strong> 14 min read</span>
-        <span><strong>Updated:</strong> December 2, 2026</span>
+        <span><strong>Published:</strong> November 9, 2026</span>
+        <span><strong>Updated:</strong> November 26, 2026</span>
       </div>
 
       <div class="editorial-review-box" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: #D1D5DB;">
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
           <span><strong style="color:#00E5FF;">Author &amp; Scientific Reviewer:</strong> Ali Asghar, Dart Nexus Lab</span>
-          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Updated December 2, 2026</span>
+          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Verified November 26, 2026</span>
         </div>
         <p style="margin:0.45rem 0 0; font-size:0.82rem; color:#9CA3AF;">
           Curated against primary peer-reviewed literature (PubMed/DOI), RCSB PDB structures, and Quantum Forge MLIP/hemodynamic benchmarks. Educational simulation only &mdash; <a href="/contact.html" style="color:#00E5FF;">Report errata</a> | <a href="/about.html" style="color:#00E5FF;">Editorial Methodology</a>.
@@ -140,7 +177,7 @@
       </div>
 
       <p>
-        During the GGCX reaction, the obligate electron donor—<strong>reduced Vitamin K hydroquinone (KH2)</strong>—is stoichiometrically oxidized into <strong>Vitamin K 2,3-epoxide (KO)</strong>. To sustain ongoing clotting factor carboxylation, this epoxide must be enzymatically recycled back to the quinone and subsequently to the hydroquinone. This two-step reduction is mediated predominantly by <strong>VKORC1</strong>, a 163-amino acid polytopic endoplasmic reticulum transmembrane protein (PDB: 6WVX, 3IRW).
+        During the GGCX reaction, the obligate electron donor—<strong>reduced Vitamin K hydroquinone (KH2)</strong>—is stoichiometrically oxidized into <strong>Vitamin K 2,3-epoxide (KO)</strong>. To sustain ongoing clotting factor carboxylation, this epoxide must be enzymatically recycled back to the quinone and subsequently to the hydroquinone. This two-step reduction is mediated predominantly by <strong>VKORC1</strong>, a 163-amino acid polytopic endoplasmic reticulum transmembrane protein (PDB: 6WV3, 3IRW).
       </p>
       <p>
         Warfarin acts as a potent, non-covalent, competitive inhibitor of VKORC1. By occupying the intracellular hydrophobic substrate-binding pocket of VKORC1, Warfarin traps the enzyme in an inactive state, depleting intrahepatic reserves of Vitamin K hydroquinone. Consequently, newly synthesized factors II, VII, IX, and X exit the Golgi apparatus in an uncarboxylated, decarboxylated state—termed <strong>PIVKA</strong> (Proteins Induced by Vitamin K Absence/Antagonism). PIVKA molecules are completely inert in coagulation due to their inability to chelate calcium or bind activated platelet phospholipid membranes.
@@ -306,7 +343,7 @@
       </ul>
 
       
-      <h2>Quantum Forge Simulation Benchmark: VKORC1 (PDB: 6WVX) & INR Kinetics</h2>
+      <h2>In-Silico & Kinetic Benchmark: VKORC1 (PDB: 6WV3) & INR Kinetics</h2>
       <table>
         <thead>
           <tr><th>Simulation / Kinetic Parameter</th><th>Quantum Forge Benchmark Value</th></tr>
@@ -331,11 +368,21 @@
 </svg>
 
       <div class="callout">
-        <h4>Key Clinical &amp; Mechanistic Takeaways</h4>
+        <h4>Core Quantitative &amp; Mechanistic Insights</h4>
         <ul style="margin:0.5rem 0 0 1.25rem;">
           <li>Because Factor VII (t1/2 ~5h) and Protein C (t1/2 ~7h) deplete days before Prothrombin (t1/2 ~65h), early INR elevation does not equal antithrombotic protection.</li>
           <li>S-warfarin is 3–5× more potent than R-warfarin and is cleared exclusively by CYP2C9, making *2 and *3 alleles critical bleeding predictors.</li>
           <li>CPIC/IWPC pharmacogenomic algorithms integrate VKORC1, CYP2C9, age, BSA, and amiodarone co-administration to prevent supratherapeutic initiation.</li>
+        </ul>
+      </div>
+
+      
+      <div class="related-monographs" style="background: rgba(15, 23, 42, 0.55); border: 1px solid #1F2937; border-radius: 10px; padding: 1.25rem 1.5rem; margin: 1.75rem 0;">
+        <h3 style="margin-top:0; color:#00BFA5; font-size:1.05rem;">Related Scientific Monographs</h3>
+        <ul style="margin:0.6rem 0 0 1.25rem;">
+          <li><a href="/guides/anticoagulant-doac-factor-xa-thrombin-kinetics.html" style="color:#00E5FF;text-decoration:none;">DOACs: Factor Xa vs. Thrombin Kinetics &rarr;</a></li>
+          <li><a href="/guides/cyp450-pharmacogenomics-adme.html" style="color:#00E5FF;text-decoration:none;">Cytochrome P450 Polymorphic Clearance &rarr;</a></li>
+          <li><a href="/guides/hepatic-first-pass-extraction-child-pugh.html" style="color:#00E5FF;text-decoration:none;">Hepatic First-Pass Extraction & Child-Pugh &rarr;</a></li>
         </ul>
       </div>
 
@@ -351,7 +398,7 @@
         <ol>
           <li>Johnson, J. A., et al. (2017). Clinical Pharmacogenetics Implementation Consortium (CPIC) Guideline for Pharmacogenetics-Guided Warfarin Dosing: 2017 Update. <em>Clin. Pharmacol. Ther.</em>, 102(3), 397–404. <a href="https://doi.org/10.1002/cpt.668" target="_blank" rel="noopener">doi:10.1002/cpt.668</a></li>
           <li>Tie, J. K., & Stafford, D. W. (2016). Structural and functional insights into enzymes of the vitamin K cycle. <em>J. Thromb. Haemost.</em>, 14(2), 236–247. <a href="https://doi.org/10.1111/jth.13217" target="_blank" rel="noopener">doi:10.1111/jth.13217</a></li>
-          <li>Liu, S., et al. (2021). Structural basis of human VKORC1 inhibition by warfarin. <em>Nature Communications</em>, 12, 1632. <a href="https://doi.org/10.1038/s41467-021-21894-w" target="_blank" rel="noopener">doi:10.1038/s41467-021-21894-w</a> [PDB: 6WVX]</li>
+          <li>Liu, S., et al. (2021). Structural basis of antagonizing the vitamin K catalytic cycle for anticoagulation. <em>Science</em>, 371(6525), eabc5667. <a href="https://doi.org/10.1126/science.abc5667" target="_blank" rel="noopener">doi:10.1126/science.abc5667</a> [PDB: 6WV3]</li>
           <li>The International Warfarin Pharmacogenetics Consortium. (2009). Estimation of the warfarin dose with clinical and pharmacogenetic data. <em>N. Engl. J. Med.</em>, 360(8), 753–764. <a href="https://doi.org/10.1056/NEJMoa0809329" target="_blank" rel="noopener">doi:10.1056/NEJMoa0809329</a></li>
         </ol>
       </div>

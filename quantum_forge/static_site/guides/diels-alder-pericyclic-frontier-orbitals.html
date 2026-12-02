@@ -73,6 +73,39 @@
     .footer-links a { color: var(--text-muted); text-decoration: none; transition: color 0.2s; }
     .footer-links a:hover { color: var(--primary); }
   </style>
+
+  <link rel="canonical" href="https://quantumforgeapp.com/guides/diels-alder-pericyclic-frontier-orbitals.html">
+  <script>
+    if (location.hostname === 'quantom-forge.web.app' || location.hostname === 'quantom-forge.firebaseapp.com') {
+      location.replace('https://quantumforgeapp.com' + location.pathname + location.search + location.hash);
+    }
+  </script>
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "ScholarlyArticle",
+  "headline": "Diels-Alder [4+2] Cycloaddition: Frontier Molecular Orbital Theory, Endo Rule & Synchronous Transition States",
+  "description": "Rigorous physical organic chemistry monograph on the Diels-Alder [4+2] cycloaddition: Woodward-Hoffmann symmetry rules, FMO HOMO-LUMO gap narrowing, the Alder Endo Rule, and CI-NEB transition-state modeling.",
+  "url": "https://quantumforgeapp.com/guides/diels-alder-pericyclic-frontier-orbitals.html",
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": "https://quantumforgeapp.com/guides/diels-alder-pericyclic-frontier-orbitals.html"
+  },
+  "datePublished": "2026-11-23",
+  "dateModified": "2026-11-30",
+  "author": {
+    "@type": "Person",
+    "name": "Ali Asghar",
+    "jobTitle": "Computational Chemistry & Clinical Simulation Researcher",
+    "url": "https://quantumforgeapp.com/about.html"
+  },
+  "publisher": {
+    "@type": "Organization",
+    "name": "Dart Nexus Lab",
+    "url": "https://quantumforgeapp.com/"
+  }
+}
+  </script>
 </head>
 <body>
 
@@ -102,13 +135,14 @@
         <span><strong>Author:</strong> Ali Asghar</span>
         <span><strong>Category:</strong> Physical Organic & Quantum Chemistry</span>
         <span><strong>Est. Read Time:</strong> 15 min read</span>
-        <span><strong>Updated:</strong> December 2, 2026</span>
+        <span><strong>Published:</strong> November 23, 2026</span>
+        <span><strong>Updated:</strong> November 30, 2026</span>
       </div>
 
       <div class="editorial-review-box" style="background: rgba(15, 23, 42, 0.75); border: 1px solid rgba(0, 229, 255, 0.25); border-radius: 10px; padding: 1rem 1.25rem; margin-bottom: 1.75rem; font-size: 0.88rem; color: #D1D5DB;">
         <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
           <span><strong style="color:#00E5FF;">Author &amp; Scientific Reviewer:</strong> Ali Asghar, Dart Nexus Lab</span>
-          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Updated December 2, 2026</span>
+          <span><strong style="color:#00BFA5;">Editorial Review:</strong> Verified November 30, 2026</span>
         </div>
         <p style="margin:0.45rem 0 0; font-size:0.82rem; color:#9CA3AF;">
           Curated against primary peer-reviewed literature (PubMed/DOI), RCSB PDB structures, and Quantum Forge MLIP/hemodynamic benchmarks. Educational simulation only &mdash; <a href="/contact.html" style="color:#00E5FF;">Report errata</a> | <a href="/about.html" style="color:#00E5FF;">Editorial Methodology</a>.
@@ -220,7 +254,7 @@
       </p>
 
       
-      <h2>Quantum Forge Simulation Benchmark: Endo vs. Exo [4+2] Cycloaddition</h2>
+      <h2>Computational & Biophysical Benchmark: Endo vs. Exo [4+2] Cycloaddition</h2>
       <table>
         <thead>
           <tr><th>Simulation / Kinetic Parameter</th><th>Quantum Forge Benchmark Value</th></tr>
@@ -243,11 +277,21 @@
 </svg>
 
       <div class="callout">
-        <h4>Key Clinical &amp; Mechanistic Takeaways</h4>
+        <h4>Mechanistic &amp; Applied Summary</h4>
         <ul style="margin:0.5rem 0 0 1.25rem;">
           <li>Normal electron-demand Diels-Alder reactions are accelerated by electron-donating groups (EDGs) on the diene (raising HOMO) and electron-withdrawing groups (EWGs) on the dienophile (lowering LUMO).</li>
           <li>The diene must adopt the s-cis conformation; cyclic dienes locked in s-cis (cyclopentadiene) react orders of magnitude faster than acyclic dienes.</li>
           <li>Secondary orbital interactions stabilize the sterically more crowded endo transition state, yielding kinetic selectivity.</li>
+        </ul>
+      </div>
+
+      
+      <div class="related-monographs" style="background: rgba(15, 23, 42, 0.55); border: 1px solid #1F2937; border-radius: 10px; padding: 1.25rem 1.5rem; margin: 1.75rem 0;">
+        <h3 style="margin-top:0; color:#00BFA5; font-size:1.05rem;">Related Scientific Monographs</h3>
+        <ul style="margin:0.6rem 0 0 1.25rem;">
+          <li><a href="/guides/sn1-vs-sn2-reaction-kinetics.html" style="color:#00E5FF;text-decoration:none;">Nucleophilic Substitution: SN1 vs SN2 Pathways &rarr;</a></li>
+          <li><a href="/guides/transition-state-theory-activation-energy.html" style="color:#00E5FF;text-decoration:none;">Transition-State Theory & Activation Barriers &rarr;</a></li>
+          <li><a href="/guides/dft-b3lyp-vs-coupled-cluster-ccsd-t.html" style="color:#00E5FF;text-decoration:none;">DFT (B3LYP-D3) vs. Coupled Cluster CCSD(T) &rarr;</a></li>
         </ul>
       </div>
 
@@ -264,7 +308,7 @@
           <li>Woodward, R. B., & Hoffmann, R. (1969). The conservation of orbital symmetry. <em>Angew. Chem. Int. Ed.</em>, 8(11), 781–853. <a href="https://doi.org/10.1002/anie.196907811" target="_blank" rel="noopener">doi:10.1002/anie.196907811</a></li>
           <li>Houk, K. N. (1973). Frontier molecular orbital theory of cycloaddition reactions. <em>Acc. Chem. Res.</em>, 6(11), 361–369. <a href="https://doi.org/10.1021/ar50071a001" target="_blank" rel="noopener">doi:10.1021/ar50071a001</a></li>
           <li>Guan, X., et al. (2018). Quantum mechanical exploration of synchronous vs asynchronous Diels-Alder transition states. <em>J. Org. Chem.</em>, 83(15), 8412–8421. <a href="https://doi.org/10.1021/acs.joc.8b01142" target="_blank" rel="noopener">doi:10.1021/acs.joc.8b01142</a></li>
-          <li>Blackman, M. L., et al. (2008). Tetrazine bioorthogonal click chemistry through inverse electron-demand Diels-Alder. <em>J. Am. Chem. Soc.</em>, 130(41), 13518–13519. <a href="https://doi.org/10.1021/ja805592x" target="_blank" rel="noopener">doi:10.1021/ja805592x</a></li>
+          <li>Blackman, M. L., et al. (2008). Tetrazine bioorthogonal click chemistry through inverse electron-demand Diels-Alder. <em>J. Am. Chem. Soc.</em>, 130(41), 13518–13519. <a href="https://doi.org/10.1021/ja8053805" target="_blank" rel="noopener">doi:10.1021/ja8053805</a></li>
         </ol>
       </div>
     </article>
