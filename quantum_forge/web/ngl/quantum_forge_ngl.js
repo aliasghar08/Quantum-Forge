@@ -186,6 +186,14 @@
       } else if (typeof stage.autoView === 'function') {
         stage.autoView(0);
       }
+      // Tighten NGL's generous default bounding-sphere padding so molecules fill ~65-75% of viewport height
+      if (stage.viewer && stage.viewer.camera && stage.viewer.camera.isPerspectiveCamera) {
+        var cam = stage.viewer.camera;
+        if (cam.position && typeof cam.position.multiplyScalar === 'function') {
+          cam.position.multiplyScalar(0.62);
+          cam.updateProjectionMatrix();
+        }
+      }
       if (typeof stage.viewer.requestRender === 'function') {
         stage.viewer.requestRender();
       }
@@ -311,35 +319,67 @@
   }
 
   /** Adds the requested representation, replacing anything already present. */
+  function _hasProteinCalphas(component) {
+    try {
+      var st = component && component.structure;
+      if (!st || typeof st.eachAtom !== 'function') return false;
+      var found = false;
+      st.eachAtom(function (ap) {
+        if (ap.atomname === 'CA') {
+          found = true;
+        }
+      });
+      return found;
+    } catch (_) {
+      return false;
+    }
+  }
+
   function addRepresentation(component, settings) {
+    var repr = settings.representation || 'ball+stick';
     var params = {
       colorScheme: settings.colorScheme || 'element',
     };
-    if (settings.radiusScale !== undefined) params.radiusScale = settings.radiusScale;
-    if (settings.aspectRatio !== undefined) params.aspectRatio = settings.aspectRatio;
-    // `quality` is a representation parameter (it resolves to sphereDetail /
-    // radialSegments); the stage-level `setParameters({quality})` is ignored.
+    // Fallback for Backbone / Cartoon on .xyz trajectories lacking CA protein records
+    if ((repr === 'backbone' || repr === 'cartoon' || repr === 'ribbon') && !_hasProteinCalphas(component)) {
+      repr = 'licorice';
+      params.sele = 'not _H';
+      params.radiusScale = 0.45;
+      params.multipleBond = false;
+    } else {
+      if (settings.radiusScale !== undefined) params.radiusScale = settings.radiusScale;
+      if (settings.aspectRatio !== undefined) params.aspectRatio = settings.aspectRatio;
+      if (settings.multipleBond !== undefined) params.multipleBond = settings.multipleBond;
+    }
     if (settings.quality !== undefined) params.quality = settings.quality;
-    // `disableImpostor: false` keeps NGL's impostor shaders, which are what give
-    // smooth-edged spheres and the ambient/specular shading at any zoom.
     params.disableImpostor = false;
-    if (settings.multipleBond !== undefined) params.multipleBond = settings.multipleBond;
 
-    component.addRepresentation(settings.representation, params);
+    component.addRepresentation(repr, params);
     return true;
   }
 
   /**
-   * Removes and re-adds a component's representation, so a style change takes
-   * effect without re-sending the structure.
+   * Hot-swaps representations in-place: adds the new representation first,
+   * requests a render frame, and only then removes the previous ones so there
+   * is zero blank black flash and camera orientation stays preserved.
    */
   function replaceRepresentation(component, settings) {
     if (!component) return false;
     try {
-      if (typeof component.removeAllRepresentations === 'function') {
+      var oldReprs = Array.isArray(component.reprList) ? component.reprList.slice() : [];
+      var ok = addRepresentation(component, settings || {});
+      if (component.stage && component.stage.viewer && typeof component.stage.viewer.requestRender === 'function') {
+        component.stage.viewer.requestRender();
+      }
+      for (var i = 0; i < oldReprs.length; i++) {
+        if (typeof component.removeRepresentation === 'function') {
+          component.removeRepresentation(oldReprs[i]);
+        }
+      }
+      if (oldReprs.length === 0 && typeof component.removeAllRepresentations === 'function' && !ok) {
         component.removeAllRepresentations();
       }
-      return addRepresentation(component, settings || {});
+      return ok;
     } catch (error) {
       lastError = describe(error);
       return false;

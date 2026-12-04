@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/core/chemistry/chemical_nomenclature_resolver.dart';
 import 'package:quantum_forge/core/utils/unicode_math.dart';
 import 'package:quantum_forge/core/utils/xyz_parser.dart';
 import 'package:quantum_forge/core/widgets/visualizations/elemental_composition_donut_widget.dart';
@@ -258,13 +259,20 @@ class MolecularDataCards extends StatelessWidget {
     final netFormulaEquation = components.isEmpty
         ? 'Unknown'
         : components.map((c) {
+            final res = ChemicalNomenclatureResolver.resolveSync(c.formula);
             final f = subscriptFormula(c.formula);
-            return c.count > 1 ? '${c.count} $f' : f;
+            final label = res.displayName != c.formula ? '${res.displayName} ($f)' : f;
+            return c.count > 1 ? '${c.count} $label' : label;
           }).join(' + ');
 
     final totalWeight = components.fold<double>(
       0.0,
-      (sum, c) => sum + (c.info.weight * c.count),
+      (sum, c) {
+        final w = c.info.weight > 0
+            ? c.info.weight
+            : ChemicalNomenclatureResolver.molarMassFromFormula(c.formula);
+        return sum + (w * c.count);
+      },
     );
 
     return Container(
@@ -467,14 +475,23 @@ class MolecularDataCards extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Flexible(
-                      child: Text(
-                        subscriptFormula(component.formula),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+                      child: Builder(
+                        builder: (_) {
+                          final resolved = ChemicalNomenclatureResolver.resolveSync(component.formula);
+                          final sub = subscriptFormula(component.formula);
+                          final title = resolved.displayName != component.formula
+                              ? '${resolved.displayName} ($sub)'
+                              : sub;
+                          return Text(
+                            title,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                          );
+                        },
                       ),
                     ),
                     if (component.count > 1) ...[
@@ -541,7 +558,7 @@ class MolecularDataCards extends StatelessWidget {
             children: [
               const Text('Molecular Weight', style: TextStyle(color: Colors.white54, fontSize: 11)),
               Text(
-                '${info.weight.toStringAsFixed(2)} g/mol',
+                '${(info.weight > 0 ? info.weight : ChemicalNomenclatureResolver.molarMassFromFormula(component.formula)).toStringAsFixed(2)} g/mol',
                 style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w600),
               ),
             ],

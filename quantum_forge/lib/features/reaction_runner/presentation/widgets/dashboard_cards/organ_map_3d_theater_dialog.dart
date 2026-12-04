@@ -202,6 +202,7 @@ class _OrganMap3dTheaterDialogState extends State<OrganMap3dTheaterDialog> {
                                       b.setShowTags(_showTags);
                                       b.updateTwinState({
                                         ...widget.initialTwinState,
+                                        'drugName': widget.medicineName,
                                         'selectedOrgan': _selectedOrgan,
                                         'highlightedOrgans': widget.highlightedOrgans,
                                       });

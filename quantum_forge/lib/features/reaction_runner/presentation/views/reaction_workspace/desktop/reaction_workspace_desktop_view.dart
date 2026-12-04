@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/core/chemistry/chemical_nomenclature_resolver.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/state/settings_provider.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/views/reaction_workspace_viewmodel.dart';
@@ -149,7 +150,7 @@ class ReactionWorkspaceDesktopView extends StatelessWidget {
                       // Domain-of-Applicability (DoA) Advisory
                       DomainOfApplicabilityAdvisoryWidget(
                         chemicalName: vm.reactionTitle,
-                        molecularFormula: vm.reactionSubtitle,
+                        molecularFormula: ChemicalNomenclatureResolver.resolveEquation(vm.reactionSubtitle),
                         spinMultiplicity: int.tryParse(vm.spinMultiplicity.replaceAll(RegExp(r'[^0-9]'), '')) ?? 1,
                       ),
                       const SizedBox(height: 10),

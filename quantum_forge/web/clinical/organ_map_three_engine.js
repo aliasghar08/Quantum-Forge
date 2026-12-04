@@ -742,12 +742,28 @@
 
   OrganMapThreeInstance.prototype._createTagElements = function () {
     this.tagNodes = {};
+    this.leaderLines = {};
+    var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.style.position = 'absolute';
+    svg.style.inset = '0';
+    svg.style.width = '100%';
+    svg.style.height = '100%';
+    svg.style.pointerEvents = 'none';
+    this.tagOverlay.appendChild(svg);
+    this.leaderSvg = svg;
+
     var keys = [0, 1, 2, 3, 4];
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
+      var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+      line.setAttribute('stroke', 'rgba(56, 189, 248, 0.55)');
+      line.setAttribute('stroke-width', '1.5');
+      svg.appendChild(line);
+      this.leaderLines[k] = line;
+
       var el = document.createElement('div');
       el.style.position = 'absolute';
-      el.style.transform = 'translate(-50%, -100%)';
+      el.style.transform = 'translate(-50%, -50%)';
       el.style.padding = '3px 7px';
       el.style.borderRadius = '6px';
       el.style.fontSize = '10px';
@@ -755,12 +771,25 @@
       el.style.fontWeight = '700';
       el.style.whiteSpace = 'nowrap';
       el.style.color = '#e2f1ff';
-      el.style.background = 'rgba(8, 15, 28, 0.84)';
+      el.style.background = 'rgba(8, 15, 28, 0.88)';
       el.style.border = '1px solid rgba(56, 189, 248, 0.55)';
       el.style.boxShadow = '0 2px 8px rgba(0,0,0,0.45)';
+      el.style.transition = 'opacity 0.15s ease';
       this.tagOverlay.appendChild(el);
       this.tagNodes[k] = el;
     }
+  };
+
+  OrganMapThreeInstance.prototype._dynamicOrganLabel = function (k) {
+    if (k === 2) {
+      var enz = String(this.state.enzyme || this.state.pathway || '').toLowerCase();
+      var drug = String(this.state.drugName || '').toLowerCase();
+      if (enz.indexOf('proteol') !== -1 || enz.indexOf('dpp') !== -1 || drug.indexOf('tirzepatide') !== -1 || drug.indexOf('semaglutide') !== -1) {
+        return 'Liver (Glucagon / Steatosis)';
+      }
+      if (enz) return 'Liver (' + (this.state.enzyme || 'Hepatic') + ')';
+    }
+    return this.organNames[k];
   };
 
   OrganMapThreeInstance.prototype._updateProjectedTags = function () {
@@ -774,27 +803,77 @@
     var egfr = Math.round(this.state.egfr || 95);
 
     var keys = [0, 1, 2, 3, 4];
+    var visible = [];
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
-      var mesh = this.organMeshes[k];
+      var basePos = this.organBasePos[k] || (this.organMeshes[k] ? this.organMeshes[k].position : null);
       var el = this.tagNodes[k];
-      if (!mesh || !el) continue;
+      var line = this.leaderLines ? this.leaderLines[k] : null;
+      if (!basePos || !el) continue;
 
-      var v = mesh.position.clone().project(this.camera);
+      // Project from static rest-pose anatomical landmark (eliminates respiratory jitter)
+      var v = basePos.clone().project(this.camera);
       if (v.z > 1 || v.z < -1) {
         el.style.display = 'none';
+        if (line) line.style.display = 'none';
         continue;
       }
       el.style.display = 'block';
-      var sx = (v.x * 0.5 + 0.5) * w;
-      var sy = (-v.y * 0.5 + 0.5) * h;
-      el.style.left = Math.max(48, Math.min(w - 48, sx)) + 'px';
-      el.style.top = Math.max(24, Math.min(h - 10, sy - 16)) + 'px';
+      if (line) line.style.display = 'block';
+
+      // Camera-hemisphere backface occlusion check: cos(theta) = n_organ . v_cam
+      var normal = new THREE.Vector3(basePos.x, 0, basePos.z >= 0 ? Math.max(0.35, basePos.z) : basePos.z).normalize();
+      if (k === 4) normal.set(0, 0, -1); // Kidneys are retroperitoneal (posterior)
+      var toCam = this.camera.position.clone().sub(basePos).normalize();
+      var cosTheta = normal.dot(toCam);
+      var isBackface = cosTheta < -0.15;
+      el.style.opacity = isBackface ? '0.18' : '1.0';
+      el.style.pointerEvents = isBackface ? 'none' : 'auto';
+      if (line) line.setAttribute('stroke-opacity', isBackface ? '0.15' : '0.65');
 
       var isActive = this.selectedOrgan === k || this.highlightedOrgans.indexOf(k) !== -1;
       el.style.borderColor = isActive ? '#00e676' : 'rgba(56, 189, 248, 0.45)';
       var metric = k === 4 ? ('eGFR ' + egfr) : ('Occ ' + occPct + '%');
-      el.textContent = this.organNames[k] + ' · ' + metric;
+      el.textContent = this._dynamicOrganLabel(k) + ' · ' + metric;
+
+      var pinX = Math.max(20, Math.min(w - 20, (v.x * 0.5 + 0.5) * w));
+      var pinY = Math.max(20, Math.min(h - 20, (-v.y * 0.5 + 0.5) * h));
+      // Offset initial pill slightly outward from center
+      var lx = Math.max(68, Math.min(w - 68, pinX + (pinX >= w * 0.5 ? 28 : -28)));
+      var ly = Math.max(22, Math.min(h - 22, pinY - 18));
+      visible.push({ k: k, el: el, line: line, pinX: pinX, pinY: pinY, x: lx, y: ly, hw: 74, hh: 14 });
+    }
+
+    // 2D Screen-Space 8-iteration bounding-box repulsion solver (minGap = 8px)
+    var minGap = 8;
+    for (var iter = 0; iter < 8; iter++) {
+      for (var a = 0; a < visible.length; a++) {
+        for (var b = a + 1; b < visible.length; b++) {
+          var pa = visible[a], pb = visible[b];
+          var dx = pb.x - pa.x;
+          var dy = pb.y - pa.y;
+          var overlapX = (pa.hw + pb.hw + minGap) - Math.abs(dx);
+          var overlapY = (pa.hh + pb.hh + minGap) - Math.abs(dy);
+          if (overlapX > 0 && overlapY > 0) {
+            var pushY = (overlapY * 0.55) * (dy >= 0 ? 1 : -1);
+            if (Math.abs(dy) < 1) pushY = (a % 2 === 0 ? -1 : 1) * (overlapY * 0.55);
+            pa.y = Math.max(22, Math.min(h - 22, pa.y - pushY));
+            pb.y = Math.max(22, Math.min(h - 22, pb.y + pushY));
+          }
+        }
+      }
+    }
+
+    for (var m = 0; m < visible.length; m++) {
+      var item = visible[m];
+      item.el.style.left = item.x + 'px';
+      item.el.style.top = item.y + 'px';
+      if (item.line) {
+        item.line.setAttribute('x1', String(item.pinX));
+        item.line.setAttribute('y1', String(item.pinY));
+        item.line.setAttribute('x2', String(item.x));
+        item.line.setAttribute('y2', String(item.y));
+      }
     }
   };
 
@@ -803,21 +882,25 @@
     var keys = Object.keys(this.organMaterials);
     for (var i = 0; i < keys.length; i++) {
       var k = Number(keys[i]);
+      var mesh = this.organMeshes[k];
+      if (mesh) mesh.visible = true;
       var mat = this.organMaterials[k];
       if (!mat) continue;
 
       if (this.renderMode === 'translucent') {
         mat.wireframe = false;
         mat.transparent = true;
-        mat.opacity = 0.42;
+        mat.opacity = 0.24;
         mat.depthWrite = false;
-        mat.roughness = 0.18;
-        mat.clearcoat = 0.92;
+        mat.roughness = 0.16;
+        mat.clearcoat = 0.95;
+        mat.emissiveIntensity = 0.35;
       } else if (this.renderMode === 'schematic') {
         mat.wireframe = true;
         mat.transparent = true;
-        mat.opacity = 0.85;
+        mat.opacity = 0.68;
         mat.depthWrite = true;
+        mat.emissiveIntensity = 0.28;
       } else {
         mat.wireframe = false;
         mat.transparent = false;
@@ -825,6 +908,7 @@
         mat.depthWrite = true;
         mat.roughness = 0.28;
         mat.clearcoat = 0.90;
+        mat.emissiveIntensity = 0.15;
       }
       mat.needsUpdate = true;
     }

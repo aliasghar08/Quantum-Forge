@@ -62,10 +62,3 @@ extension _ReactionAnimationComponentsExt on _ReactionAnimationWidgetState {
 
   
 }
-
-class _CalculatedBond {
-  final Atom a1, a2;
-  final double dist, idealDist;
-  final int index;
-  _CalculatedBond(this.a1, this.a2, this.dist, this.idealDist, this.index);
-}

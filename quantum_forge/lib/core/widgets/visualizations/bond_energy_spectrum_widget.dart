@@ -10,6 +10,9 @@ class BondDataPoint {
   final double distance;
   final double idealDistance;
   final double energy;
+  final double bondIntegrity;
+  final bool isNonCovalent;
+  final String interactionType;
 
   const BondDataPoint({
     required this.index,
@@ -18,16 +21,22 @@ class BondDataPoint {
     required this.distance,
     required this.idealDistance,
     required this.energy,
+    this.bondIntegrity = 1.0,
+    this.isNonCovalent = false,
+    this.interactionType = 'Covalent',
   });
 
   /// Bond strain percentage: positive = stretched, negative = compressed
   double get strainPercentage =>
       idealDistance > 0 ? ((distance - idealDistance) / idealDistance) * 100 : 0.0;
 
-  /// Whether this bond is under critical tension / active reaction cleavage
-  bool get isCriticalReactionBond => strainPercentage > 20.0 || energy < 35.0;
+  /// Whether this bond is active (strain > 2% or non-covalent contact)
+  bool get isActiveBond => strainPercentage.abs() > 2.0 || isNonCovalent;
 
-  String get label => '${a1.symbol}–${a2.symbol}';
+  /// Whether this bond is under critical tension / active reaction cleavage
+  bool get isCriticalReactionBond => bondIntegrity < 0.65 || strainPercentage > 20.0 || (!isNonCovalent && energy < 35.0);
+
+  String get label => isNonCovalent ? '${a1.symbol}···${a2.symbol}' : '${a1.symbol}–${a2.symbol}';
 }
 
 enum BondViewMode { spectrum, heatmap, morse }
@@ -107,6 +116,8 @@ class _BondEnergySpectrumWidgetState extends State<BondEnergySpectrumWidget>
       (max, b) => math.max(max, b.energy),
     );
 
+    final activeCount = widget.bonds.where((b) => b.isActiveBond).length;
+    final breakingCount = widget.bonds.where((b) => b.isCriticalReactionBond).length;
     final criticalBonds = widget.bonds.where((b) => b.isCriticalReactionBond).toList();
 
     final widgetHeight = widget.height ?? 240.0;
@@ -181,7 +192,7 @@ class _BondEnergySpectrumWidgetState extends State<BondEnergySpectrumWidget>
                                       border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.3)),
                                     ),
                                     child: Text(
-                                      '${widget.bonds.length} Bonds',
+                                      '$activeCount/${widget.bonds.length} Active ($breakingCount Breaking)',
                                       style: const TextStyle(
                                         color: Colors.cyanAccent,
                                         fontSize: 9.5,
@@ -257,7 +268,7 @@ class _BondEnergySpectrumWidgetState extends State<BondEnergySpectrumWidget>
                                 border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.3)),
                               ),
                               child: Text(
-                                '${widget.bonds.length} Active Bonds',
+                                '$activeCount/${widget.bonds.length} Active ($breakingCount Breaking)',
                                 style: const TextStyle(
                                   color: Colors.cyanAccent,
                                   fontSize: 10,
@@ -635,9 +646,43 @@ class _BondEnergySpectrumWidgetState extends State<BondEnergySpectrumWidget>
 
     return Column(
       children: [
+        // Interactive Bond Selector Dropdown
+        Row(
+          children: [
+            const Text('Inspect Bond:', style: TextStyle(color: Colors.white54, fontSize: 10.5, fontWeight: FontWeight.w600)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                height: 28,
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: Colors.cyanAccent.withValues(alpha: 0.25)),
+                ),
+                child: DropdownButtonHideUnderline(
+                  child: DropdownButton<int>(
+                    value: activeBond.index,
+                    isDense: true,
+                    dropdownColor: const Color(0xFF101828),
+                    style: const TextStyle(color: Colors.cyanAccent, fontSize: 11, fontWeight: FontWeight.w600),
+                    items: bonds.take(40).map((b) => DropdownMenuItem<int>(
+                      value: b.index,
+                      child: Text('#${b.index} ${b.label} (${b.interactionType}) · ${b.distance.toStringAsFixed(2)} Å'),
+                    )).toList(),
+                    onChanged: (idx) {
+                      if (idx != null) setState(() => _hoveredIndex = idx);
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
         // Curve Plot
         SizedBox(
-          height: 190,
+          height: 162,
           child: CustomPaint(
             painter: _MorsePotentialPainter(
               activeBond: activeBond,
