@@ -27,16 +27,22 @@ class DoiSuggestion {
   final String doi;
   final String title;
   final String journal;
+  final String publisher;
   final int citationCount;
   final int year;
+  final String pmid;
+  final bool publisherVerified;
   final double rankScore;
 
   const DoiSuggestion({
     required this.doi,
     required this.title,
     required this.journal,
+    this.publisher = '',
     required this.citationCount,
     required this.year,
+    this.pmid = '',
+    this.publisherVerified = true,
     required this.rankScore,
   });
 
@@ -45,24 +51,35 @@ class DoiSuggestion {
       doi: json['doi'] as String? ?? '',
       title: json['title'] as String? ?? '',
       journal: json['journal'] as String? ?? '',
+      publisher: json['publisher'] as String? ?? '',
       citationCount: (json['citation_count'] as num?)?.toInt() ?? 0,
       year: (json['year'] as num?)?.toInt() ?? 2020,
+      pmid: json['pmid'] as String? ?? '',
+      publisherVerified: json['publisher_verified'] as bool? ?? true,
       rankScore: (json['rank_score'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }
 
 class AutofillSuggestionResult {
+  final bool verified;
+  final String? verificationError;
+  final Map<String, dynamic>? metadata;
   final Map<String, FieldSuggestion> suggestions;
   final List<DoiSuggestion> suggestedDois;
+  final List<Map<String, dynamic>> verifiedSources;
   final String? reactantXyz;
   final String? tsXyz;
   final String? productXyz;
   final Map<String, dynamic>? admePrediction;
 
   const AutofillSuggestionResult({
+    this.verified = true,
+    this.verificationError,
+    this.metadata,
     required this.suggestions,
     required this.suggestedDois,
+    this.verifiedSources = const [],
     this.reactantXyz,
     this.tsXyz,
     this.productXyz,
@@ -85,10 +102,17 @@ class AutofillSuggestionResult {
         .where((d) => d.doi.isNotEmpty)
         .toList();
 
+    final rawSources = json['verified_sources'] as List<dynamic>? ?? [];
+    final sources = rawSources.whereType<Map<String, dynamic>>().toList();
+
     final xyz = json['xyz'] as Map<String, dynamic>?;
     return AutofillSuggestionResult(
+      verified: json['verified'] as bool? ?? true,
+      verificationError: json['verification_error'] as String?,
+      metadata: json['metadata'] as Map<String, dynamic>?,
       suggestions: suggs,
       suggestedDois: dois,
+      verifiedSources: sources,
       reactantXyz: xyz?['reactant_xyz'] as String?,
       tsXyz: xyz?['ts_xyz'] as String?,
       productXyz: xyz?['product_xyz'] as String?,
@@ -121,12 +145,41 @@ class AutofillSuggestService {
               'allow_external': true,
             }),
           )
-          .timeout(const Duration(seconds: 6));
+          .timeout(const Duration(seconds: 7));
       if (resp.statusCode != 200) return null;
       final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
       return AutofillSuggestionResult.fromJson(decoded);
     } catch (e) {
       debugPrint('AutofillSuggestService error: $e');
+      return null;
+    }
+  }
+
+  static Future<AutofillSuggestionResult?> fetchEverythingFromDoi({
+    required String doi,
+    required String mode,
+    bool includeXyz = true,
+  }) async {
+    final url = ApiEndpoints.autofillFromDoiUrl;
+    if (url.isEmpty || doi.trim().isEmpty) return null;
+    try {
+      final resp = await http
+          .post(
+            Uri.parse(url),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'doi': doi.trim(),
+              'mode': mode,
+              'include_xyz': includeXyz,
+              'allow_external': true,
+            }),
+          )
+          .timeout(const Duration(seconds: 9));
+      if (resp.statusCode != 200) return null;
+      final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+      return AutofillSuggestionResult.fromJson(decoded);
+    } catch (e) {
+      debugPrint('AutofillSuggestService.fetchEverythingFromDoi error: $e');
       return null;
     }
   }

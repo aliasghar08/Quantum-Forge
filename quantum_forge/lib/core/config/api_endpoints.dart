@@ -84,6 +84,10 @@ class ApiEndpoints {
   static String get autofillSuggestUrl =>
       '${sanitize(autofillBackendUrl)}/api/autofill/suggest';
 
+  /// DOI-First Verified Hydration URL
+  static String get autofillFromDoiUrl =>
+      '${sanitize(autofillBackendUrl)}/api/autofill/from-doi';
+
   /// Verified DOI Ranking & Discovery URL
   static String get autofillSuggestDoiUrl =>
       '${sanitize(autofillBackendUrl)}/api/autofill/suggest-doi';

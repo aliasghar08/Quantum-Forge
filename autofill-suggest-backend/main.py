@@ -1,4 +1,4 @@
-"""Standalone FastAPI microservice for Quantum Forge Cross-Field Autofill (quantum-forge-autofill)."""
+"""Standalone FastAPI microservice for Quantum Forge DOI-First Verified Autofill (quantum-forge-autofill)."""
 
 from __future__ import annotations
 
@@ -11,8 +11,8 @@ from pydantic import BaseModel, Field
 from app.cascade_engine import CascadeAutofillEngine
 
 app = FastAPI(
-    title="Quantum Forge Autofill & Cross-Field Suggestion Microservice",
-    version="1.0.0",
+    title="Quantum Forge DOI-First Verified Autofill Microservice",
+    version="2.0.0",
 )
 
 app.add_middleware(
@@ -40,6 +40,14 @@ class AutofillSuggestRequest(BaseModel):
     allow_external: bool = Field(default=True)
 
 
+class FromDoiRequest(BaseModel):
+    doi: str
+    mode: str = Field(default="medication", pattern="^(medication|reaction)$")
+    include_xyz: bool = Field(default=True)
+    allow_external: bool = Field(default=True)
+    expected_hint: Optional[str] = None
+
+
 class DoiSuggestRequest(BaseModel):
     query: str
     fields: Dict[str, Optional[str]] = Field(default_factory=dict)
@@ -56,9 +64,25 @@ async def health():
     return {
         "status": "ok",
         "service": "quantum-forge-autofill",
+        "version": "2.0.0",
+        "doi_first_verified": True,
         "models": ["CrossFieldCascadeNet", "DOIRankCrossEncoder", "PharmaBioNetV2"],
         "indexed_records": len(engine.knowledge_index),
     }
+
+
+@app.post("/api/autofill/from-doi")
+async def autofill_from_doi(req: FromDoiRequest):
+    res = await engine.hydrate_from_doi(
+        doi=req.doi,
+        mode=req.mode,
+        include_xyz=req.include_xyz,
+        allow_external=req.allow_external,
+        expected_hint=req.expected_hint,
+    )
+    if res.get("blocked"):
+        raise HTTPException(status_code=400, detail=res.get("verification_error", "Blocked query"))
+    return res
 
 
 @app.post("/api/autofill/suggest")
@@ -82,7 +106,7 @@ async def autofill_suggest_doi(req: DoiSuggestRequest):
         fields["name"] = req.query
     res = await engine.suggest(
         mode="reaction",
-        trigger_field="doi",
+        trigger_field="name",
         fields=fields,
         include_xyz=False,
         allow_external=req.allow_external,
