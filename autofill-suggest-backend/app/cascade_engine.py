@@ -1,0 +1,265 @@
+"""Cascade Inference Engine uniting CrossFieldCascadeNet, DOIRankCrossEncoder, PharmaBioNetV2, and External Registries."""
+
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any, Dict, List, Optional
+
+import torch
+import torch.nn.functional as F
+from rdkit import Chem
+from rdkit.Chem import AllChem, Crippen, Descriptors, Lipinski, rdMolDescriptors
+
+from app.external_registries import gather_external_evidence
+from app.geometry_builder import synthesize_balanced_xyz
+from app.models_arch import (
+    FIELD_ORDER,
+    CrossFieldCascadeNet,
+    DOIRankCrossEncoder,
+    PharmaBioNetV2,
+    hash_char_trigrams,
+)
+from app.safety_filter import is_safe_query
+
+MODELS_DIR = Path(__file__).resolve().parents[1] / "models"
+
+
+def compute_morgan_fp(smiles: str, n_bits: int = 2048) -> torch.Tensor:
+    vec = torch.zeros(n_bits, dtype=torch.float32)
+    if not smiles:
+        return vec
+    mol = Chem.MolFromSmiles(smiles)
+    if mol is None:
+        return vec
+    gen = AllChem.GetMorganGenerator(radius=2, fpSize=n_bits)
+    fp = gen.GetFingerprint(mol)
+    for bit in fp.GetOnBits():
+        vec[bit] = 1.0
+    return vec
+
+
+def compute_32_descriptors(smiles: str) -> torch.Tensor:
+    vec = torch.zeros(32, dtype=torch.float32)
+    mol = Chem.MolFromSmiles(smiles) if smiles else None
+    if mol is None:
+        vec[0] = 0.35
+        vec[1] = 0.25
+        return vec
+    vals = [
+        Descriptors.MolWt(mol) / 800.0,
+        (Crippen.MolLogP(mol) + 3.0) / 10.0,
+        rdMolDescriptors.CalcTPSA(mol) / 200.0,
+        Lipinski.NumHDonors(mol) / 10.0,
+        Lipinski.NumHAcceptors(mol) / 15.0,
+        Lipinski.NumRotatableBonds(mol) / 15.0,
+        rdMolDescriptors.CalcNumRings(mol) / 8.0,
+        rdMolDescriptors.CalcNumAromaticRings(mol) / 6.0,
+        mol.GetNumHeavyAtoms() / 60.0,
+        rdMolDescriptors.CalcFractionCSP3(mol),
+    ]
+    for i, v in enumerate(vals):
+        vec[i] = float(max(-1.0, min(2.0, v)))
+    fp = compute_morgan_fp(smiles, 2048)
+    for j in range(22):
+        vec[10 + j] = float(fp[j * 90 : (j + 1) * 90].mean())
+    return vec
+
+
+class CascadeAutofillEngine:
+    def __init__(self, models_dir: Path = MODELS_DIR):
+        self.cascade = CrossFieldCascadeNet()
+        self.doi_ranker = DOIRankCrossEncoder()
+        self.bionet = PharmaBioNetV2()
+        self.knowledge_index: List[Dict[str, Any]] = []
+
+        cascade_pt = models_dir / "cross_field_cascade_net.pt"
+        doi_pt = models_dir / "doi_rank_cross_encoder.pt"
+        bionet_pt = models_dir / "pharma_bionet_v2.pt"
+        idx_json = models_dir / "knowledge_index.json"
+
+        if cascade_pt.exists():
+            self.cascade.load_state_dict(torch.load(cascade_pt, map_location="cpu", weights_only=True))
+        if doi_pt.exists():
+            self.doi_ranker.load_state_dict(torch.load(doi_pt, map_location="cpu", weights_only=True))
+        if bionet_pt.exists():
+            self.bionet.load_state_dict(torch.load(bionet_pt, map_location="cpu", weights_only=True))
+        if idx_json.exists():
+            with open(idx_json, "r", encoding="utf-8") as fh:
+                self.knowledge_index = json.load(fh)
+
+        self.cascade.eval()
+        self.doi_ranker.eval()
+        self.bionet.eval()
+
+    def _find_nearest_records(
+        self,
+        query_emb: torch.Tensor,
+        fields: Dict[str, Optional[str]],
+        top_k: int = 3,
+    ) -> List[Dict[str, Any]]:
+        if not self.knowledge_index:
+            return []
+        q_text = " ".join(str(v or "") for v in fields.values()).lower().strip()
+        scored = []
+        for rec in self.knowledge_index:
+            emb = torch.tensor(rec["embedding"], dtype=torch.float32)
+            sim = float(F.cosine_similarity(query_emb.unsqueeze(0), emb.unsqueeze(0)).item())
+            # Exact / substring boost for partial DOI, name, target, or catalyst
+            boost = 0.0
+            for key in ("name", "doi", "target", "catalyst", "smiles", "category"):
+                val = str(rec.get(key) or "").lower()
+                fval = str(fields.get(key) or "").lower().strip()
+                if fval and (fval in val or val in fval):
+                    boost += 0.45
+                elif q_text and any(tok in val for tok in q_text.split() if len(tok) >= 3):
+                    boost += 0.15
+            scored.append((sim + boost, rec))
+        scored.sort(key=lambda x: x[0], reverse=True)
+        return [r for _, r in scored[:top_k]]
+
+    async def suggest(
+        self,
+        mode: str,
+        trigger_field: str,
+        fields: Dict[str, Optional[str]],
+        include_xyz: bool = False,
+        allow_external: bool = True,
+    ) -> Dict[str, Any]:
+        combined_text = " ".join(str(v or "") for v in fields.values())
+        if not is_safe_query(combined_text):
+            return {"blocked": True, "reason": "Prohibited CBRN or dual-use query."}
+
+        name = (fields.get("name") or "").strip()
+        doi = (fields.get("doi") or "").strip()
+        smiles = (fields.get("smiles") or "").strip()
+        target = (fields.get("target") or "").strip()
+        catalyst = (fields.get("catalyst") or "").strip()
+
+        fp_vec = compute_morgan_fp(smiles) if smiles else None
+        ml_pred = self.cascade.predict_fields(fields, fp_vec)
+        nearest = self._find_nearest_records(ml_pred["lookup_embedding"], fields, top_k=3)
+        top_match = nearest[0] if nearest else None
+
+        ext: Dict[str, Any] = {}
+        if allow_external:
+            ext = await gather_external_evidence(name=name, doi=doi, smiles=smiles, target=target, catalyst=catalyst)
+
+        suggestions: Dict[str, Dict[str, Any]] = {}
+
+        # 1. Reverse-DOI Hydration
+        cr_doi = ext.get("crossref_doi")
+        if doi and (cr_doi or (top_match and doi.lower() in str(top_match.get("doi", "")).lower())):
+            if cr_doi:
+                suggestions["name"] = {"value": cr_doi["title"][:120], "confidence": 0.94, "provenance": "CrossRef-DOI"}
+                if cr_doi.get("abstract"):
+                    suggestions["description"] = {"value": cr_doi["abstract"], "confidence": 0.90, "provenance": "CrossRef-DOI"}
+            elif top_match:
+                suggestions["name"] = {"value": top_match["name"], "confidence": 0.95, "provenance": "Curated-Index"}
+                suggestions["description"] = {"value": top_match["summary"], "confidence": 0.92, "provenance": "Curated-Index"}
+        elif not name and top_match:
+            suggestions["name"] = {"value": top_match["name"], "confidence": 0.86, "provenance": "CrossFieldCascadeNet"}
+
+        # 2. SMILES / Formula / IUPAC resolution
+        pc = ext.get("pubchem_name") or ext.get("pubchem_smiles")
+        resolved_smiles = smiles
+        if pc and pc.get("smiles") and not smiles:
+            resolved_smiles = pc["smiles"]
+            suggestions["smiles"] = {"value": resolved_smiles, "confidence": 0.96, "provenance": "PubChem"}
+        elif not smiles and top_match and top_match.get("smiles"):
+            resolved_smiles = top_match["smiles"]
+            suggestions["smiles"] = {"value": resolved_smiles, "confidence": 0.85, "provenance": "Curated-Index"}
+
+        if pc and pc.get("iupac"):
+            suggestions["iupac"] = {"value": pc["iupac"], "confidence": 0.95, "provenance": "PubChem"}
+        if pc and pc.get("formula"):
+            suggestions["formula"] = {"value": pc["formula"], "confidence": 0.97, "provenance": "PubChem"}
+
+        # 3. Category & Curriculum Tags
+        if top_match and (
+            (name and name.lower() in top_match["name"].lower())
+            or (doi and doi.lower() in top_match["doi"].lower())
+            or (catalyst and catalyst.lower() in top_match["catalyst"].lower())
+            or (target and target.lower() in top_match["target"].lower())
+        ):
+            cat_val = top_match["category"]
+            cat_conf = 0.94
+            cat_prov = "Curated-Index"
+            curricula = top_match["curricula"]
+        else:
+            cat_val = ml_pred["primary_category"]
+            cat_conf = ml_pred["category_confidence"]
+            cat_prov = "CrossFieldCascadeNet"
+            curricula = ml_pred["curriculum_tags"]
+
+        suggestions["category"] = {"value": cat_val, "confidence": cat_conf, "provenance": cat_prov}
+        suggestions["curriculum_tags"] = {"value": curricula, "confidence": 0.88, "provenance": cat_prov}
+        suggestions["moa"] = {"value": ml_pred["predicted_moa"], "confidence": ml_pred["moa_confidence"], "provenance": "CrossFieldCascadeNet"}
+
+        # 4. Target & Catalyst
+        if not target and top_match and top_match.get("target"):
+            suggestions["target"] = {"value": top_match["target"], "confidence": 0.89, "provenance": "Curated-Index"}
+        if not catalyst and top_match and top_match.get("catalyst"):
+            suggestions["catalyst"] = {"value": top_match["catalyst"], "confidence": 0.88, "provenance": "Curated-Index"}
+
+        # 5. OpenFDA clinical enrichment
+        fda = ext.get("openfda")
+        if fda:
+            if fda.get("brands"):
+                suggestions["brand_names"] = {"value": ", ".join(fda["brands"]), "confidence": 0.95, "provenance": "OpenFDA"}
+            if fda.get("indications") and "description" not in suggestions:
+                suggestions["description"] = {"value": fda["indications"], "confidence": 0.92, "provenance": "OpenFDA"}
+        elif "description" not in suggestions and top_match:
+            suggestions["description"] = {"value": top_match["summary"], "confidence": 0.84, "provenance": "Curated-Index"}
+
+        # 6. Rank DOI Suggestions using DOIRankCrossEncoder
+        doi_candidates: List[Dict[str, Any]] = []
+        for rec in nearest:
+            doi_candidates.append({
+                "doi": rec["doi"],
+                "title": f"{rec['name']} — {rec['summary']}",
+                "journal": rec["journal"],
+                "citation_count": rec["citation_count"],
+                "year": rec["year"],
+                "source": "curated",
+            })
+        doi_candidates.extend(ext.get("crossref_search") or [])
+        doi_candidates.extend(ext.get("openalex_search") or [])
+
+        # Deduplicate by DOI
+        seen_dois = set()
+        unique_cands = []
+        for c in doi_candidates:
+            d_norm = c["doi"].lower().strip()
+            if d_norm and d_norm not in seen_dois:
+                seen_dois.add(d_norm)
+                unique_cands.append(c)
+
+        query_for_rank = " ".join(x for x in [name, target, catalyst, fields.get("category") or ""] if x).strip() or "pharmacology"
+        ranked_dois = self.doi_ranker.rank_candidates(query_for_rank, unique_cands)[:3]
+
+        # 7. PharmaBioNet-v2 ADME & 5-Species Safety
+        desc_vec = compute_32_descriptors(resolved_smiles)
+        adme = self.bionet.predict_adme(desc_vec)
+
+        # 8. Optional Balanced 3D XYZ Synthesis
+        xyz_bundle = None
+        if include_xyz and resolved_smiles:
+            xyz_bundle = synthesize_balanced_xyz(resolved_smiles, name or "Compound")
+
+        return {
+            "blocked": False,
+            "mode": mode,
+            "trigger_field": trigger_field,
+            "suggestions": suggestions,
+            "suggested_dois": ranked_dois,
+            "top_categories": ml_pred["top_categories"],
+            "predicted_cyps": ml_pred["predicted_cyps"],
+            "adme_prediction": adme,
+            "xyz": xyz_bundle,
+        }
+
+    def predict_adme_only(self, smiles: str) -> Dict[str, Any]:
+        desc_vec = compute_32_descriptors(smiles)
+        return self.bionet.predict_adme(desc_vec)

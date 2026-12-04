@@ -1,0 +1,95 @@
+"""Standalone FastAPI microservice for Quantum Forge Cross-Field Autofill (quantum-forge-autofill)."""
+
+from __future__ import annotations
+
+from typing import Dict, Optional
+
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from app.cascade_engine import CascadeAutofillEngine
+
+app = FastAPI(
+    title="Quantum Forge Autofill & Cross-Field Suggestion Microservice",
+    version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://quantumforgeapp.com",
+        "https://quantom-forge.web.app",
+        "https://quantom-forge.firebaseapp.com",
+        "http://localhost:8080",
+        "http://127.0.0.1:8080",
+        "*",
+    ],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+engine = CascadeAutofillEngine()
+
+
+class AutofillSuggestRequest(BaseModel):
+    mode: str = Field(default="medication", pattern="^(medication|reaction)$")
+    trigger_field: str = Field(default="name")
+    fields: Dict[str, Optional[str]] = Field(default_factory=dict)
+    include_xyz: bool = Field(default=False)
+    allow_external: bool = Field(default=True)
+
+
+class DoiSuggestRequest(BaseModel):
+    query: str
+    fields: Dict[str, Optional[str]] = Field(default_factory=dict)
+    allow_external: bool = Field(default=True)
+
+
+class AdmePredictRequest(BaseModel):
+    smiles: str
+
+
+@app.get("/health")
+@app.get("/api/autofill/health")
+async def health():
+    return {
+        "status": "ok",
+        "service": "quantum-forge-autofill",
+        "models": ["CrossFieldCascadeNet", "DOIRankCrossEncoder", "PharmaBioNetV2"],
+        "indexed_records": len(engine.knowledge_index),
+    }
+
+
+@app.post("/api/autofill/suggest")
+async def autofill_suggest(req: AutofillSuggestRequest):
+    res = await engine.suggest(
+        mode=req.mode,
+        trigger_field=req.trigger_field,
+        fields=req.fields,
+        include_xyz=req.include_xyz,
+        allow_external=req.allow_external,
+    )
+    if res.get("blocked"):
+        raise HTTPException(status_code=400, detail=res.get("reason", "Blocked query"))
+    return res
+
+
+@app.post("/api/autofill/suggest-doi")
+async def autofill_suggest_doi(req: DoiSuggestRequest):
+    fields = dict(req.fields)
+    if req.query and not fields.get("name"):
+        fields["name"] = req.query
+    res = await engine.suggest(
+        mode="reaction",
+        trigger_field="doi",
+        fields=fields,
+        include_xyz=False,
+        allow_external=req.allow_external,
+    )
+    return {"suggested_dois": res.get("suggested_dois", [])}
+
+
+@app.post("/api/autofill/predict-adme")
+async def autofill_predict_adme(req: AdmePredictRequest):
+    return engine.predict_adme_only(req.smiles)

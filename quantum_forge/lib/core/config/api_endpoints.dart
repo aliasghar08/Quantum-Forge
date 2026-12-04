@@ -74,6 +74,28 @@ class ApiEndpoints {
     defaultValue: 'https://quantum-forge-search-227207155336.us-central1.run.app',
   );
 
+  /// Dedicated Google Cloud Run Cross-Field Autofill & DOI Suggestion Backend
+  static const String autofillBackendUrl = String.fromEnvironment(
+    'AUTOFILL_API_BASE_URL',
+    defaultValue: 'https://quantum-forge-autofill-227207155336.us-central1.run.app',
+  );
+
+  /// Cross-Field Autofill Cascade URL
+  static String get autofillSuggestUrl =>
+      '${sanitize(autofillBackendUrl)}/api/autofill/suggest';
+
+  /// Verified DOI Ranking & Discovery URL
+  static String get autofillSuggestDoiUrl =>
+      '${sanitize(autofillBackendUrl)}/api/autofill/suggest-doi';
+
+  /// PharmaBioNet-v2 ADME & 5-Species Toxicity URL
+  static String get autofillPredictAdmeUrl =>
+      '${sanitize(autofillBackendUrl)}/api/autofill/predict-adme';
+
+  /// Autofill Microservice Health URL
+  static String get autofillHealthUrl =>
+      '${sanitize(autofillBackendUrl)}/api/autofill/health';
+
   /// Semantic Search API URL (routed via Firebase Hosting or direct Cloud Run)
   static String get semanticSearchUrl =>
       '${sanitize(searchBackendUrl)}/api/search/semantic';

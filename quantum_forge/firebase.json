@@ -156,6 +156,13 @@
         }
       },
       {
+        "source": "/api/autofill/**",
+        "run": {
+          "serviceId": "quantum-forge-autofill",
+          "region": "us-central1"
+        }
+      },
+      {
         "source": "/app",
         "destination": "/app/index.html"
       },

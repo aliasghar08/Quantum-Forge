@@ -12,6 +12,7 @@ import 'package:quantum_forge/features/reaction_library/data/veterinary_reaction
 import 'package:quantum_forge/features/reaction_library/data/library_search_tokenizer.dart';
 
 enum ReactionCategory {
+  // Chemical & Computational Sciences
   polymer,
   pericyclic,
   radical,
@@ -21,9 +22,57 @@ enum ReactionCategory {
   nucleophilic,
   electrochemistry,
   inorganic,
+  organicSynthesis,
+  photochemistryBenchmark,
+  // Veterinary & Pharmaceutical
   pharmaceutical,
   biochemical,
   veterinary,
+  // Clinical Specialties
+  cardiology,
+  neurology,
+  nephrology,
+  oncology,
+  infectiousDisease,
+  endocrinology,
+  gastroenterology,
+  pulmonology,
+  immunology,
+  toxicology,
+  anesthesiology,
+}
+
+/// Maps backend category slugs (e.g. 'infectious_disease', 'organic_synthesis')
+/// to [ReactionCategory].
+ReactionCategory parseReactionCategorySlug(String slug) {
+  return switch (slug.toLowerCase().trim()) {
+    'cardiology' => ReactionCategory.cardiology,
+    'neurology' => ReactionCategory.neurology,
+    'nephrology' => ReactionCategory.nephrology,
+    'oncology' => ReactionCategory.oncology,
+    'infectious_disease' || 'infectiousdisease' => ReactionCategory.infectiousDisease,
+    'endocrinology' => ReactionCategory.endocrinology,
+    'gastroenterology' => ReactionCategory.gastroenterology,
+    'pulmonology' => ReactionCategory.pulmonology,
+    'immunology' => ReactionCategory.immunology,
+    'toxicology' => ReactionCategory.toxicology,
+    'anesthesiology' => ReactionCategory.anesthesiology,
+    'veterinary' => ReactionCategory.veterinary,
+    'pharmaceutical' => ReactionCategory.pharmaceutical,
+    'biochemical' => ReactionCategory.biochemical,
+    'organic_synthesis' || 'organicsynthesis' => ReactionCategory.organicSynthesis,
+    'polymer' => ReactionCategory.polymer,
+    'organometallic' => ReactionCategory.organometallic,
+    'photochemistry_benchmark' || 'photochemistrybenchmark' => ReactionCategory.photochemistryBenchmark,
+    'pericyclic' => ReactionCategory.pericyclic,
+    'radical' => ReactionCategory.radical,
+    'ionic' => ReactionCategory.ionic,
+    'thermal' => ReactionCategory.thermal,
+    'nucleophilic' => ReactionCategory.nucleophilic,
+    'electrochemistry' => ReactionCategory.electrochemistry,
+    'inorganic' => ReactionCategory.inorganic,
+    _ => ReactionCategory.pharmaceutical,
+  };
 }
 
 class QuantumDefaults {
