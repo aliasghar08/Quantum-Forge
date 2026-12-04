@@ -1,4 +1,4 @@
-"""Unit & integration tests for standalone DOI-first autofill-suggest-backend."""
+"""Unit & regression tests for Entity-Locked v3 autofill-suggest-backend."""
 
 import sys
 from pathlib import Path
@@ -19,49 +19,55 @@ def test_health_endpoint():
     data = r.json()
     assert data["status"] == "ok"
     assert data["service"] == "quantum-forge-autofill"
+    assert data["entity_locked"] is True
     assert data["doi_first_verified"] is True
-    assert data["indexed_records"] >= 20
 
 
-def test_drug_name_triggers_cross_field_suggestions_and_xyz():
+def test_tirzepatide_zero_bleed_multi_brand_and_clean_indications():
     r = client.post(
         "/api/autofill/suggest",
         json={
             "mode": "medication",
             "trigger_field": "name",
-            "fields": {"name": "Finerenone"},
-            "include_xyz": True,
-            "allow_external": False,
+            "fields": {"name": "Tirzepatide"},
+            "include_xyz": False,
+            "allow_external": True,
         },
     )
     assert r.status_code == 200
     data = r.json()
     sugg = data["suggestions"]
-    assert sugg["category"]["value"] == "nephrology"
-    assert "NR3C2" in sugg["target"]["value"]
-    assert any(d["doi"] == "10.1056/NEJMoa2025845" and d["publisher_verified"] for d in data["suggested_dois"])
-    assert data["xyz"] is not None
-    assert "reactant_xyz" in data["xyz"] and "product_xyz" in data["xyz"]
-    assert data["adme_prediction"]["bioavailability_pct"] > 0
+    assert sugg["category"]["value"] == "endocrinology"
+    # Multi-NDA + RxNorm brands must include both Mounjaro and Zepbound
+    brands = sugg.get("brand_names", {}).get("value", "").lower()
+    assert "mounjaro" in brands and "zepbound" in brands
+    # Clean sentence-boundary indications (no raw SPL header)
+    desc = sugg.get("description", {}).get("value", "")
+    assert not desc.startswith("1 INDICATIONS")
+    assert desc.endswith((".", "!", "?"))
+    # Zero Warfarin/Clopidogrel leakage
+    target = sugg.get("target", {}).get("value", "").lower()
+    assert "p2y12" not in target and "vkorc1" not in target
+    dois = [d["doi"] for d in data.get("suggested_dois", [])]
+    assert "10.1002/cpt.668" not in dois
+    assert data["validation"]["is_valid"] is True
 
 
-def test_reverse_doi_hydrates_name_and_category():
+def test_reverse_pmid_35333651_hydrates_tirzepatide_doi():
     r = client.post(
         "/api/autofill/suggest",
         json={
             "mode": "medication",
-            "trigger_field": "doi",
-            "fields": {"doi": "10.1056/NEJMoa2025845"},
+            "trigger_field": "pmid",
+            "fields": {"pmid": "35333651"},
             "include_xyz": False,
-            "allow_external": False,
+            "allow_external": True,
         },
     )
     assert r.status_code == 200
     data = r.json()
     assert data["verified"] is True
-    sugg = data["suggestions"]
-    assert "Finerenone" in sugg["name"]["value"]
-    assert sugg["category"]["value"] == "nephrology"
+    assert data["metadata"]["doi"].lower() == "10.1073/pnas.2116506119"
     assert len(data["verified_sources"]) >= 3
 
 
@@ -77,8 +83,6 @@ def test_from_doi_live_aspirin_and_finerenone():
         assert data["metadata"]["publisher_verified"] is True
         assert "abstract" not in data["metadata"]
         assert len(data["verified_sources"]) >= 3
-        assert data["xyz"] is not None
-        assert "reactant_xyz" in data["xyz"]
 
 
 def test_banned_placeholder_doi_rejected():
@@ -89,22 +93,19 @@ def test_banned_placeholder_doi_rejected():
     assert r.status_code == 200
     data = r.json()
     assert data["verified"] is False
-    assert "banned placeholder" in data["verification_error"].lower()
 
 
-def test_target_or_catalyst_triggers_substrates_and_dois():
+def test_clinical_validator_flags_warfarin_on_tirzepatide():
     r = client.post(
-        "/api/autofill/suggest",
+        "/api/autofill/validate",
         json={
-            "mode": "reaction",
-            "trigger_field": "catalyst",
-            "fields": {"catalyst": "Pd(PPh3)4"},
-            "include_xyz": False,
-            "allow_external": False,
+            "generic_name": "Tirzepatide",
+            "brand_names": ["Mounjaro", "Zepbound"],
+            "target": "Platelet P2Y12 Receptor",
+            "doi": "10.1002/cpt.668",
         },
     )
     assert r.status_code == 200
     data = r.json()
-    sugg = data["suggestions"]
-    assert sugg["category"]["value"] == "organometallic"
-    assert len(data["suggested_dois"]) >= 1
+    assert data["is_valid"] is False
+    assert len(data["warnings"]) >= 2

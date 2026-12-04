@@ -65,6 +65,7 @@ class _CrossFieldAutofillModalState extends State<CrossFieldAutofillModal> {
   bool _isSynthesizingXyz = false;
   AutofillSuggestionResult? _result;
   String? _doiError;
+  int _latestRequestSeq = 0;
 
   static final RegExp _doiRegex = RegExp(r'^10\.\d{4,9}/[^\s]+$');
 
@@ -146,18 +147,22 @@ class _CrossFieldAutofillModalState extends State<CrossFieldAutofillModal> {
     _debounce = Timer(const Duration(milliseconds: 300), () async {
       final hasAnyInput = _nameCtrl.text.trim().isNotEmpty ||
           _doiCtrl.text.trim().isNotEmpty ||
+          _pmidCtrl.text.trim().isNotEmpty ||
           _smilesCtrl.text.trim().isNotEmpty ||
           _targetCtrl.text.trim().isNotEmpty ||
           _catalystCtrl.text.trim().isNotEmpty;
       if (!hasAnyInput && triggerField != 'category') return;
 
+      final seq = ++_latestRequestSeq;
       if (mounted) setState(() => _isLoading = true);
       final res = await AutofillSuggestService.fetchSuggestions(
         mode: widget.mode,
         triggerField: triggerField,
         fields: {
           'name': _nameCtrl.text.trim(),
+          'brand_names': _brandsCtrl.text.trim(),
           'doi': _doiCtrl.text.trim(),
+          'pmid': _pmidCtrl.text.trim(),
           'smiles': _smilesCtrl.text.trim(),
           'target': _targetCtrl.text.trim(),
           'catalyst': _catalystCtrl.text.trim(),
@@ -165,7 +170,7 @@ class _CrossFieldAutofillModalState extends State<CrossFieldAutofillModal> {
         },
         includeXyz: includeXyz,
       );
-      if (!mounted) return;
+      if (!mounted || seq != _latestRequestSeq) return;
       setState(() {
         _isLoading = false;
         _isSynthesizingXyz = false;
@@ -403,11 +408,12 @@ class _CrossFieldAutofillModalState extends State<CrossFieldAutofillModal> {
                     Expanded(
                       child: TextField(
                         controller: _pmidCtrl,
+                        onChanged: (v) => _onFieldChanged('pmid', v),
                         style: const TextStyle(color: Colors.white),
                         decoration: const InputDecoration(
                           labelText: 'PMID',
                           labelStyle: TextStyle(color: Colors.white70),
-                          hintText: '33831374',
+                          hintText: '35333651',
                           hintStyle: TextStyle(color: Colors.white30),
                           border: OutlineInputBorder(),
                         ),
@@ -558,6 +564,54 @@ class _CrossFieldAutofillModalState extends State<CrossFieldAutofillModal> {
                   );
                 }).toList(),
               ),
+              if (_result != null) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: (_result!.validationIsValid ? const Color(0xFF00E676) : Colors.redAccent).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: (_result!.validationIsValid ? const Color(0xFF00E676) : Colors.redAccent).withValues(alpha: 0.45),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _result!.validationIsValid
+                            ? '✓ Entity-Verified • OpenFDA + ChEMBL + CrossRef/PubMed'
+                            : '⚠ Cross-Field Validation Warning',
+                        style: TextStyle(
+                          color: _result!.validationIsValid ? const Color(0xFF6EE7B7) : Colors.redAccent,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      for (final w in _result!.validationWarnings)
+                        Text(w, style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)),
+                    ],
+                  ),
+                ),
+              ],
+              if (_isMed && (_brandsCtrl.text.trim().isNotEmpty || (_result?.suggestions['brand_names'] != null))) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: (_brandsCtrl.text.trim().isNotEmpty
+                          ? _brandsCtrl.text.split(',')
+                          : '${_result!.suggestions['brand_names']!.value}'.split(','))
+                      .map((b) => b.trim())
+                      .where((b) => b.isNotEmpty)
+                      .map((b) => Chip(
+                            backgroundColor: const Color(0xFF0F172A),
+                            side: BorderSide(color: const Color(0xFF00E5FF).withValues(alpha: 0.4)),
+                            label: Text(b, style: const TextStyle(color: Color(0xFF67E8F9), fontSize: 10.5)),
+                          ))
+                      .toList(),
+                ),
+              ],
               if (_isMed) ...[
                 const SizedBox(height: 10),
                 TextField(

@@ -1,18 +1,19 @@
-"""Standalone FastAPI microservice for Quantum Forge DOI-First Verified Autofill (quantum-forge-autofill)."""
+"""Standalone FastAPI microservice for Quantum Forge Entity-Locked Autofill (quantum-forge-autofill v3)."""
 
 from __future__ import annotations
 
-from typing import Dict, Optional
+from typing import Any, Dict, Optional
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 from app.cascade_engine import CascadeAutofillEngine
+from app.clinical_validator import ClinicalDossierValidator
 
 app = FastAPI(
-    title="Quantum Forge DOI-First Verified Autofill Microservice",
-    version="2.0.0",
+    title="Quantum Forge Entity-Locked Autofill Microservice",
+    version="3.0.0",
 )
 
 app.add_middleware(
@@ -64,10 +65,10 @@ async def health():
     return {
         "status": "ok",
         "service": "quantum-forge-autofill",
-        "version": "2.0.0",
+        "version": "3.0.0",
+        "entity_locked": True,
         "doi_first_verified": True,
-        "models": ["CrossFieldCascadeNet", "DOIRankCrossEncoder", "PharmaBioNetV2"],
-        "indexed_records": len(engine.knowledge_index),
+        "models": ["CrossFieldCascadeNetV2", "DOIRankCrossEncoderV2", "PharmaBioNetV2"],
     }
 
 
@@ -117,3 +118,8 @@ async def autofill_suggest_doi(req: DoiSuggestRequest):
 @app.post("/api/autofill/predict-adme")
 async def autofill_predict_adme(req: AdmePredictRequest):
     return engine.predict_adme_only(req.smiles)
+
+
+@app.post("/api/autofill/validate")
+async def autofill_validate(payload: Dict[str, Any]):
+    return ClinicalDossierValidator.validate(payload)

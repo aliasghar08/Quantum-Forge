@@ -72,6 +72,8 @@ class AutofillSuggestionResult {
   final String? tsXyz;
   final String? productXyz;
   final Map<String, dynamic>? admePrediction;
+  final bool validationIsValid;
+  final List<String> validationWarnings;
 
   const AutofillSuggestionResult({
     this.verified = true,
@@ -84,6 +86,8 @@ class AutofillSuggestionResult {
     this.tsXyz,
     this.productXyz,
     this.admePrediction,
+    this.validationIsValid = true,
+    this.validationWarnings = const [],
   });
 
   factory AutofillSuggestionResult.fromJson(Map<String, dynamic> json) {
@@ -106,6 +110,8 @@ class AutofillSuggestionResult {
     final sources = rawSources.whereType<Map<String, dynamic>>().toList();
 
     final xyz = json['xyz'] as Map<String, dynamic>?;
+    final val = json['validation'] as Map<String, dynamic>?;
+    final rawWarns = val?['warnings'] as List<dynamic>? ?? [];
     return AutofillSuggestionResult(
       verified: json['verified'] as bool? ?? true,
       verificationError: json['verification_error'] as String?,
@@ -117,6 +123,8 @@ class AutofillSuggestionResult {
       tsXyz: xyz?['ts_xyz'] as String?,
       productXyz: xyz?['product_xyz'] as String?,
       admePrediction: json['adme_prediction'] as Map<String, dynamic>?,
+      validationIsValid: val?['is_valid'] as bool? ?? true,
+      validationWarnings: rawWarns.map((e) => '$e').toList(),
     );
   }
 }
