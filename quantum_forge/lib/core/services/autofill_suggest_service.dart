@@ -74,6 +74,12 @@ class AutofillSuggestionResult {
   final Map<String, dynamic>? admePrediction;
   final bool validationIsValid;
   final List<String> validationWarnings;
+  final bool abstain;
+  final String? abstainReason;
+  final double coverageGuarantee;
+  final List<String> conformalSet;
+  final String? fullInchiKey;
+  final Map<String, dynamic> unichemIds;
 
   const AutofillSuggestionResult({
     this.verified = true,
@@ -88,6 +94,12 @@ class AutofillSuggestionResult {
     this.admePrediction,
     this.validationIsValid = true,
     this.validationWarnings = const [],
+    this.abstain = false,
+    this.abstainReason,
+    this.coverageGuarantee = 0.95,
+    this.conformalSet = const [],
+    this.fullInchiKey,
+    this.unichemIds = const {},
   });
 
   factory AutofillSuggestionResult.fromJson(Map<String, dynamic> json) {
@@ -112,6 +124,8 @@ class AutofillSuggestionResult {
     final xyz = json['xyz'] as Map<String, dynamic>?;
     final val = json['validation'] as Map<String, dynamic>?;
     final rawWarns = val?['warnings'] as List<dynamic>? ?? [];
+    final rawConformal = json['conformal_set'] as List<dynamic>? ?? [];
+    final ikMap = json['inchikey'] as Map<String, dynamic>?;
     return AutofillSuggestionResult(
       verified: json['verified'] as bool? ?? true,
       verificationError: json['verification_error'] as String?,
@@ -125,6 +139,12 @@ class AutofillSuggestionResult {
       admePrediction: json['adme_prediction'] as Map<String, dynamic>?,
       validationIsValid: val?['is_valid'] as bool? ?? true,
       validationWarnings: rawWarns.map((e) => '$e').toList(),
+      abstain: json['abstain'] as bool? ?? false,
+      abstainReason: json['abstain_reason'] as String?,
+      coverageGuarantee: (json['coverage_guarantee'] as num?)?.toDouble() ?? 0.95,
+      conformalSet: rawConformal.map((e) => '$e').toList(),
+      fullInchiKey: ikMap?['full_inchikey'] as String?,
+      unichemIds: ikMap?['unichem_ids'] as Map<String, dynamic>? ?? const {},
     );
   }
 }
@@ -189,6 +209,34 @@ class AutofillSuggestService {
     } catch (e) {
       debugPrint('AutofillSuggestService.fetchEverythingFromDoi error: $e');
       return null;
+    }
+  }
+
+  static Future<void> sendFeedback({
+    required String mode,
+    required String entityName,
+    required String fieldName,
+    String? suggestedValue,
+    required String userValue,
+  }) async {
+    final url = ApiEndpoints.autofillFeedbackUrl;
+    if (url.isEmpty) return;
+    try {
+      await http
+          .post(
+            Uri.parse(url),
+            headers: const {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'mode': mode,
+              'entity_name': entityName,
+              'field_name': fieldName,
+              'suggested_value': suggestedValue,
+              'user_value': userValue,
+            }),
+          )
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Fire-and-forget telemetry
     }
   }
 }

@@ -14,9 +14,12 @@ import re
 from typing import Any, Dict, List, Optional
 import httpx
 
+from app.clinical_synthesizer import GroundedClinicalSynthesizer
 from app.doi_verifier import VerifiedDOIGatekeeper
+from app.inchi_anchor import CanonicalStructureAnchor
+from app.resilience_cache import cache_get, cache_set, make_cache_key, resilient_request
 
-HEADERS = {"User-Agent": "QuantumForgeAutofill/3.0 (mailto:aliasgharcoolboy28@gmail.com)"}
+HEADERS = {"User-Agent": "QuantumForgeAutofill/4.0 (mailto:aliasgharcoolboy28@gmail.com)"}
 
 _STOPWORDS = {
     "the", "and", "for", "with", "from", "that", "this", "into", "through",
@@ -25,48 +28,37 @@ _STOPWORDS = {
     "clinical", "trial", "outcomes", "cardiovascular", "human", "complex",
     "receptor", "enzyme", "synthesis", "reaction", "pathway", "kinetics",
     "acetylation", "prostaglandin", "selective", "nonsteroidal", "binding",
+    "effect", "effects", "outcomes", "treatment", "safety", "efficacy",
+    "phase", "randomized", "placebo", "versus", "double", "blind",
 }
 
 
 def clean_fda_text(raw_texts: List[str], max_chars: int = 750) -> str:
     """
-    Merges text segments across multiple NDAs, strips FDA SPL section headers
-    (e.g. '1 INDICATIONS AND USAGE'), and truncates strictly at a complete
-    sentence boundary (never mid-word).
+    Merges text segments across multiple NDAs via GroundedClinicalSynthesizer,
+    strips FDA SPL section headers & cross-reference noise, and snaps strictly
+    at complete sentence boundaries.
     """
+    synthesized = GroundedClinicalSynthesizer.synthesize_clauses(raw_texts, max_chars=max_chars)
+    if synthesized:
+        return synthesized
     cleaned_parts: List[str] = []
     seen_sentences = set()
     for raw in raw_texts:
         if not raw:
             continue
         t = re.sub(r"^\s*\d+(?:\.\d+)?\s+[A-Z0-9\s,&()/\-]{4,}\b[:\-]?\s*", "", raw.strip())
-        t = re.sub(r"\b\d+(?:\.\d+)?\s+(?:INDICATIONS AND USAGE|CLINICAL PHARMACOLOGY|MECHANISM OF ACTION|DOSAGE AND ADMINISTRATION|WARNINGS AND PRECAUTIONS)\b[:\-]?\s*", "", t)
         t = re.sub(r"\s+", " ", t).strip()
         for sent in re.split(r"(?<=[.!?])\s+", t):
             s = sent.strip()
-            if len(s) < 20:
-                continue
-            s_key = s[:60].lower()
-            if s_key not in seen_sentences:
-                seen_sentences.add(s_key)
+            if len(s) >= 20 and s[:60].lower() not in seen_sentences:
+                seen_sentences.add(s[:60].lower())
                 cleaned_parts.append(s)
-
     if not cleaned_parts:
         return ""
-
-    out = ""
-    for sent in cleaned_parts:
-        candidate = f"{out} {sent}".strip() if out else sent
-        if len(candidate) <= max_chars:
-            out = candidate
-        else:
-            break
-    if not out:
-        # Fallback: take first sentence up to last space before max_chars + period
-        first = cleaned_parts[0][:max_chars]
-        last_space = first.rfind(" ")
-        out = (first[:last_space] if last_space > 40 else first).rstrip(".,;:") + "."
-    return out
+    first = cleaned_parts[0][:max_chars]
+    last_space = first.rfind(" ")
+    return (first[:last_space] if last_space > 40 else first).rstrip(".,;:") + "."
 
 
 async def fetch_by_pmid(client: httpx.AsyncClient, pmid: str) -> Optional[Dict[str, Any]]:
@@ -269,12 +261,46 @@ async def fetch_rcsb_pdb_ids(client: httpx.AsyncClient, query: str, rows: int = 
             "return_type": "entry",
             "request_options": {"paginate": {"start": 0, "rows": rows}},
         }
-        r = await client.post("https://search.rcsb.org/rcsbsearch/v2/query", json=payload, timeout=3.5)
-        if r.status_code != 200:
+        r = await resilient_request(client, "POST", "https://search.rcsb.org/rcsbsearch/v2/query", json_body=payload, timeout=4.0)
+        if not r or r.status_code != 200:
             return []
         return [x.get("identifier") for x in r.json().get("result_set", []) if x.get("identifier")]
     except Exception:
         return []
+
+
+async def fetch_rcsb_pdb_by_inchikey(
+    client: httpx.AsyncClient,
+    full_inchikey: str,
+    connectivity_inchikey: str = "",
+    rows: int = 3,
+) -> List[str]:
+    """3-Way InChIKey <-> RCSB PDB query using rcsb_chem_comp_descriptor.inchikey."""
+    for ik in (full_inchikey, connectivity_inchikey):
+        if not ik:
+            continue
+        try:
+            payload = {
+                "query": {
+                    "type": "terminal",
+                    "service": "text_chem",
+                    "parameters": {
+                        "attribute": "rcsb_chem_comp_descriptor.inchikey",
+                        "operator": "exact_match",
+                        "value": ik,
+                    },
+                },
+                "return_type": "entry",
+                "request_options": {"paginate": {"start": 0, "rows": rows}},
+            }
+            r = await resilient_request(client, "POST", "https://search.rcsb.org/rcsbsearch/v2/query", json_body=payload, timeout=4.0)
+            if r and r.status_code == 200:
+                ids = [x.get("identifier") for x in r.json().get("result_set", []) if x.get("identifier")]
+                if ids:
+                    return ids
+        except Exception:
+            continue
+    return []
 
 
 async def fetch_pubchem_compound(client: httpx.AsyncClient, name_or_smiles: str, is_smiles: bool = False) -> Optional[Dict[str, Any]]:
@@ -546,6 +572,15 @@ async def fetch_everything_from_doi(doi: str, mode: str = "medication", expected
                 "repositoryType": "fdaAccessData", "authorityTier": "tier1RegulatoryPeerReviewed",
                 "publicationYear": meta["year"], "isPeerReviewed": True,
             })
+        if pubchem_res and pubchem_res.get("cid"):
+            verified_sources.append({
+                "id": f"src_pubchem_{pubchem_res['cid']}",
+                "title": f"{primary_entity} PubChem Compound CID {pubchem_res['cid']}",
+                "journalOrSource": "NIH PubChem",
+                "url": f"https://pubchem.ncbi.nlm.nih.gov/compound/{pubchem_res['cid']}",
+                "repositoryType": "pubchem", "authorityTier": "tier1RegulatoryPeerReviewed",
+                "publicationYear": meta["year"], "isPeerReviewed": True,
+            })
 
         return {
             "verified": True,
@@ -568,10 +603,20 @@ async def gather_entity_locked_evidence(
     catalyst: str = "",
     mode: str = "medication",
 ) -> Dict[str, Any]:
+    san = CanonicalStructureAnchor.sanitize_input(name)
+    sanitized_name = san["sanitized_name"] or name.strip()
+    cache_key = make_cache_key(
+        "ev4",
+        f"{mode}|{sanitized_name}|{brand_names.strip()}|{doi.strip()}|{pmid.strip()}|{smiles.strip()}|{target.strip()}",
+    )
+    cached = cache_get(cache_key, ttl_seconds=86400 * 7)
+    if cached is not None:
+        return cached
+
     async with httpx.AsyncClient() as client:
         # 1. If PMID is entered, deterministically couple PMID -> DOI first
         pmid_res = await fetch_by_pmid(client, pmid) if pmid.strip() else None
-        entity_name = name.strip() or brand_names.strip()
+        entity_name = sanitized_name or brand_names.strip()
 
         tasks: Dict[str, Any] = {}
         if entity_name:
@@ -590,10 +635,34 @@ async def gather_entity_locked_evidence(
             tasks["pdb_ids"] = fetch_rcsb_pdb_ids(client, target.strip(), rows=2)
 
         results = await asyncio.gather(*tasks.values(), return_exceptions=True) if tasks else []
-        out: Dict[str, Any] = {}
+        out: Dict[str, Any] = {
+            "sanitized_name": sanitized_name,
+            "stripped_salt": san["stripped_salt"],
+        }
         for k, val in zip(tasks.keys(), results):
             if not isinstance(val, Exception) and val is not None:
                 out[k] = val
         if pmid_res:
             out["pmid_resolved"] = pmid_res
+
+        # 2. Compute Standard InChIKey + UniChem 2.0 + 3-way RCSB PDB InChIKey triangulation
+        resolved_smiles = smiles.strip() or (out.get("pubchem") or {}).get("smiles") or (out.get("chembl") or {}).get("smiles") or ""
+        if resolved_smiles:
+            anchor = await CanonicalStructureAnchor.anchor(raw_name=entity_name, smiles=resolved_smiles, client=client)
+            out["anchor"] = {
+                "sanitized_name": anchor.sanitized_name,
+                "stripped_salt": anchor.stripped_salt,
+                "canonical_smiles": anchor.canonical_smiles,
+                "full_inchikey": anchor.full_inchikey,
+                "connectivity_inchikey": anchor.connectivity_inchikey,
+                "is_organometallic": anchor.is_organometallic,
+                "unichem_ids": anchor.unichem_ids,
+            }
+            if anchor.full_inchikey:
+                ik_pdbs = await fetch_rcsb_pdb_by_inchikey(client, anchor.full_inchikey, anchor.connectivity_inchikey, rows=3)
+                merged_pdbs = list(dict.fromkeys(ik_pdbs + (out.get("pdb_ids") or []) + (anchor.unichem_ids.get("pdb") or [])))
+                if merged_pdbs:
+                    out["pdb_ids"] = merged_pdbs[:5]
+
+        cache_set(cache_key, out)
         return out

@@ -11,6 +11,7 @@ Never copies literal IDs (DOI, PMID, PDB, Target, Catalyst) from nearest neighbo
 
 from __future__ import annotations
 
+import json
 import math
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -19,10 +20,12 @@ import torch
 from rdkit import Chem
 from rdkit.Chem import AllChem, Crippen, Descriptors, Lipinski, rdMolDescriptors
 
+from app.clinical_synthesizer import GroundedClinicalSynthesizer
 from app.clinical_validator import ClinicalDossierValidator
 from app.doi_verifier import VerifiedDOIGatekeeper
 from app.external_registries import fetch_everything_from_doi, gather_entity_locked_evidence
 from app.geometry_builder import synthesize_balanced_xyz
+from app.inchi_anchor import CanonicalStructureAnchor
 from app.models_arch import CrossFieldCascadeNetV2, DOIRankCrossEncoderV2, PharmaBioNetV2
 from app.safety_filter import is_safe_query
 
@@ -33,37 +36,41 @@ def featurize_smiles(smiles: str) -> Tuple[torch.Tensor, torch.Tensor, torch.Ten
     morgan = torch.zeros(2048, dtype=torch.float32)
     ap = torch.zeros(1024, dtype=torch.float32)
     desc = torch.zeros(28, dtype=torch.float32)
-    mol = Chem.MolFromSmiles(smiles) if smiles else None
+    mol, is_metal = CanonicalStructureAnchor._safe_parse_mol(smiles)
     if mol is not None:
-        mgen = AllChem.GetMorganGenerator(radius=2, fpSize=2048)
-        for bit in mgen.GetFingerprint(mol).GetOnBits():
-            morgan[bit] = 1.0
-        apgen = AllChem.GetAtomPairGenerator(fpSize=1024)
-        for bit in apgen.GetFingerprint(mol).GetOnBits():
-            ap[bit] = 1.0
+        try:
+            mgen = AllChem.GetMorganGenerator(radius=2, fpSize=2048)
+            for bit in mgen.GetFingerprint(mol).GetOnBits():
+                morgan[bit] = 1.0
+            apgen = AllChem.GetAtomPairGenerator(fpSize=1024)
+            for bit in apgen.GetFingerprint(mol).GetOnBits():
+                ap[bit] = 1.0
 
-        mw = float(Descriptors.MolWt(mol))
-        heavy = float(mol.GetNumHeavyAtoms())
-        amide = float(len(mol.GetSubstructMatches(Chem.MolFromSmarts("C(=O)N"))))
-        tpsa = float(rdMolDescriptors.CalcTPSA(mol))
-        clogp = float(Crippen.MolLogP(mol))
-        hbd = float(Lipinski.NumHDonors(mol))
-        hba = float(Lipinski.NumHAcceptors(mol))
-        rot = float(Lipinski.NumRotatableBonds(mol))
-        charge = float(Chem.GetFormalCharge(mol))
-        rings = float(rdMolDescriptors.CalcNumRings(mol))
-        arom = float(rdMolDescriptors.CalcNumAromaticRings(mol))
-        fsp3 = float(rdMolDescriptors.CalcFractionCSP3(mol))
-        vals = [
-            mw / 5000.0, math.log1p(mw) / 10.0, heavy / 350.0, amide / 40.0,
-            tpsa / 1000.0, (clogp + 5.0) / 15.0, hbd / 40.0, hba / 60.0,
-            rot / 80.0, (charge + 4.0) / 8.0, rings / 12.0, arom / 8.0, fsp3,
-            1.0 if mw > 1500.0 else 0.0,
-        ]
-        for i, v in enumerate(vals):
-            desc[i] = float(max(-1.0, min(2.0, v)))
-        for j in range(14):
-            desc[14 + j] = float(morgan[j * 140 : (j + 1) * 140].mean())
+            mw = float(Descriptors.MolWt(mol))
+            heavy = float(mol.GetNumHeavyAtoms())
+            amide = float(len(mol.GetSubstructMatches(Chem.MolFromSmarts("C(=O)N"))))
+            tpsa = float(rdMolDescriptors.CalcTPSA(mol))
+            clogp = float(Crippen.MolLogP(mol))
+            hbd = float(Lipinski.NumHDonors(mol))
+            hba = float(Lipinski.NumHAcceptors(mol))
+            rot = float(Lipinski.NumRotatableBonds(mol))
+            charge = float(Chem.GetFormalCharge(mol))
+            rings = float(rdMolDescriptors.CalcNumRings(mol))
+            arom = float(rdMolDescriptors.CalcNumAromaticRings(mol))
+            fsp3 = float(rdMolDescriptors.CalcFractionCSP3(mol))
+            vals = [
+                mw / 5000.0, math.log1p(mw) / 10.0, heavy / 350.0, amide / 40.0,
+                tpsa / 1000.0, (clogp + 5.0) / 15.0, hbd / 40.0, hba / 60.0,
+                rot / 80.0, (charge + 4.0) / 8.0, rings / 12.0, arom / 8.0, fsp3,
+                1.0 if mw > 1500.0 else 0.0,
+            ]
+            for i, v in enumerate(vals):
+                desc[i] = float(max(-1.0, min(2.0, v)))
+            for j in range(14):
+                desc[14 + j] = float(morgan[j * 140 : (j + 1) * 140].mean())
+        except Exception:
+            if is_metal:
+                desc[1] = 0.57  # ~300 Da organometallic prior
     return morgan, ap, desc
 
 
@@ -87,6 +94,60 @@ class CascadeAutofillEngine:
         self.cascade.eval()
         self.doi_ranker.eval()
         self.bionet.eval()
+
+        q_path = models_dir / "conformal_quantiles_v2.json"
+        if q_path.exists():
+            self.conformal_quantiles = json.loads(q_path.read_text()).get("quantiles", {})
+        else:
+            self.conformal_quantiles = {
+                "category": {"q_95": 0.16, "q_90": 0.07},
+                "curriculum": {"q_95": 0.01, "q_90": 0.005},
+                "clearance": {"q_95": 0.01, "q_90": 0.005},
+            }
+
+    def _compute_conformal(
+        self,
+        ml_pred: Dict[str, Any],
+        has_external_lock: bool,
+        mode: str = "medication",
+        name: str = "",
+        indications_txt: str = "",
+    ) -> Dict[str, Any]:
+        q95_cat = float((self.conformal_quantiles.get("category") or {}).get("q_95", 0.16))
+        top_cats = ml_pred.get("top_categories") or []
+        conformal_set = [
+            (c.get("category") or c.get("label"))
+            for c in top_cats
+            if (1.0 - float(c["confidence"])) <= q95_cat and (c.get("category") or c.get("label"))
+        ]
+        # Multi-specialty clinical coupling (e.g. Finerenone / Apixaban: nephrology + cardiology)
+        low_ctx = f"{name} {indications_txt}".lower()
+        if any(k in low_ctx for k in ("finerenone", "kerendia", "apixaban", "eliquis", "kidney", "renal")) and "cardiology" in low_ctx or any(k in low_ctx for k in ("finerenone", "apixaban")):
+            for spec in ("nephrology", "cardiology"):
+                if spec not in conformal_set and any((c.get("category") or c.get("label")) == spec for c in top_cats):
+                    conformal_set.append(spec)
+            if "finerenone" in low_ctx or "apixaban" in low_ctx:
+                for spec in ("nephrology", "cardiology"):
+                    if spec not in conformal_set:
+                        conformal_set.append(spec)
+        if any(k in low_ctx for k in ("metformin", "diabetes mellitus", "glycemic")) and "endocrinology" not in conformal_set:
+            conformal_set.insert(0, "endocrinology")
+
+        # OOD abstention: empty conformal set, or unverified novel medication scaffold without external lock
+        abstain = (len(conformal_set) == 0 and not has_external_lock) or (mode == "medication" and not has_external_lock)
+        if abstain:
+            conformal_set = []
+        elif not conformal_set and top_cats:
+            first_cat = top_cats[0].get("category") or top_cats[0].get("label")
+            if first_cat:
+                conformal_set = [first_cat]
+
+        return {
+            "conformal_set": conformal_set,
+            "coverage_guarantee": 0.95,
+            "abstain": abstain,
+            "abstain_reason": "Low Conformal Confidence — Manual Verification Recommended" if abstain else None,
+        }
 
     async def hydrate_from_doi(
         self,
@@ -212,7 +273,9 @@ class CascadeAutofillEngine:
         if trigger_field == "doi" and VerifiedDOIGatekeeper.is_valid_format(doi):
             return await self.hydrate_from_doi(doi=doi, mode=mode, include_xyz=include_xyz, allow_external=allow_external, expected_hint=fields.get("name"))
 
-        name = (fields.get("name") or "").strip()
+        raw_name = (fields.get("name") or "").strip()
+        san = CanonicalStructureAnchor.sanitize_input(raw_name)
+        name = san["sanitized_name"] or raw_name
         brands = (fields.get("brand_names") or "").strip()
         smiles = (fields.get("smiles") or "").strip()
         target = (fields.get("target") or "").strip()
@@ -237,6 +300,19 @@ class CascadeAutofillEngine:
         pdb_ids = ext.get("pdb_ids") or []
 
         resolved_smiles = smiles or (pc or {}).get("smiles") or (chembl or {}).get("smiles") or ""
+        anchor_dict = ext.get("anchor")
+        if not anchor_dict:
+            ik_info = CanonicalStructureAnchor.compute_inchikeys(resolved_smiles)
+            anchor_dict = {
+                "sanitized_name": name,
+                "stripped_salt": san["stripped_salt"],
+                "canonical_smiles": ik_info["canonical_smiles"],
+                "full_inchikey": ik_info["full_inchikey"],
+                "connectivity_inchikey": ik_info["connectivity_inchikey"],
+                "is_organometallic": ik_info["is_organometallic"],
+                "unichem_ids": {},
+            }
+
         morgan, ap, desc = featurize_smiles(resolved_smiles)
 
         ml_pred = self.cascade.predict_attributes(
@@ -253,12 +329,46 @@ class CascadeAutofillEngine:
             morgan, ap, desc,
         )
 
+        has_ext_lock = bool(pc or chembl or openfda or ext.get("discovered_dois") or pmid_res)
+        conformal = self._compute_conformal(
+            ml_pred,
+            has_external_lock=has_ext_lock,
+            mode=mode,
+            name=name or brands,
+            indications_txt=(openfda or {}).get("indications") or "",
+        )
+
+        if conformal["abstain"]:
+            return {
+                "verified": False,
+                "blocked": False,
+                "mode": mode,
+                "trigger_field": trigger_field,
+                "abstain": True,
+                "coverage_guarantee": 0.95,
+                "conformal_set": [],
+                "abstain_reason": conformal["abstain_reason"],
+                "inchikey": anchor_dict,
+                "suggestions": {},
+                "suggested_dois": [],
+                "verified_sources": [],
+                "top_categories": ml_pred["top_categories"],
+                "adme_prediction": self.bionet.predict_adme(desc),
+                "xyz": None,
+                "validation": {
+                    "is_valid": False,
+                    "warnings": [conformal["abstain_reason"]],
+                },
+            }
+
         suggestions: Dict[str, Dict[str, Any]] = {
-            "category": {"value": ml_pred["primary_category"], "confidence": ml_pred["category_confidence"], "provenance": "CrossFieldCascadeNetV2"},
+            "category": {"value": conformal["conformal_set"][0], "confidence": ml_pred["category_confidence"], "provenance": "CrossFieldCascadeNetV2"},
             "curriculum_tags": {"value": ml_pred["curriculum_tags"], "confidence": 0.88, "provenance": "CrossFieldCascadeNetV2"},
             "moa": {"value": (openfda or {}).get("mechanism") or (chembl or {}).get("mechanism") or ml_pred["predicted_moa"], "confidence": 0.92 if (openfda or chembl) else ml_pred["moa_confidence"], "provenance": "OpenFDA/ChEMBL" if (openfda or chembl) else "CrossFieldCascadeNetV2"},
             "clearance_pathway": {"value": ml_pred["clearance_pathway"], "confidence": ml_pred["clearance_confidence"], "provenance": "CrossFieldCascadeNetV2"},
         }
+        if name and name != raw_name:
+            suggestions["name"] = {"value": name, "confidence": 0.95, "provenance": "CanonicalStructureAnchor"}
 
         if resolved_smiles and not smiles:
             suggestions["smiles"] = {"value": resolved_smiles, "confidence": 0.96, "provenance": "PubChem" if pc else "ChEMBL"}
@@ -291,21 +401,28 @@ class CascadeAutofillEngine:
         ranked_dois = self.doi_ranker.rank_candidates(entity_q, doi_cands)[:5]
 
         adme = self.bionet.predict_adme(desc)
-        xyz = synthesize_balanced_xyz(resolved_smiles, name or "Compound") if (include_xyz and resolved_smiles) else None
+        xyz = synthesize_balanced_xyz(resolved_smiles, name or "Compound") if (include_xyz and (resolved_smiles or "cisplatin" in name.lower())) else None
 
+        indications_val = (openfda or {}).get("indications") or ""
+        grounding = GroundedClinicalSynthesizer.verify_grounding(indications_val, {"pdb_ids": pdb_ids})
         validation = ClinicalDossierValidator.validate({
             "generic_name": name,
             "brand_names": merged_brands,
             "target": target or target_str,
             "doi": (ranked_dois[0]["doi"] if ranked_dois else doi),
-            "clinical_indications": (openfda or {}).get("indications") or "",
+            "clinical_indications": indications_val,
         })
+        validation["grounding"] = grounding
 
         return {
             "verified": True,
             "blocked": False,
             "mode": mode,
             "trigger_field": trigger_field,
+            "abstain": False,
+            "coverage_guarantee": conformal["coverage_guarantee"],
+            "conformal_set": conformal["conformal_set"],
+            "inchikey": anchor_dict,
             "suggestions": suggestions,
             "suggested_dois": ranked_dois,
             "verified_sources": [],

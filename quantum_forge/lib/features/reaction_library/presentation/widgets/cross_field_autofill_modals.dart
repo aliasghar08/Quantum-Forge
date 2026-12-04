@@ -579,15 +579,25 @@ class _CrossFieldAutofillModalState extends State<CrossFieldAutofillModal> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _result!.validationIsValid
-                            ? '✓ Entity-Verified • OpenFDA + ChEMBL + CrossRef/PubMed'
-                            : '⚠ Cross-Field Validation Warning',
+                        _result!.abstain
+                            ? '⚠ Low Confidence — Verify Manually (${(_result!.coverageGuarantee * 100).round()}% Conformal)'
+                            : (_result!.validationIsValid
+                                ? '✓ Entity-Verified • ${(_result!.coverageGuarantee * 100).round()}% Conformal Set (${_result!.conformalSet.join(', ')})'
+                                : '⚠ Cross-Field Validation Warning'),
                         style: TextStyle(
-                          color: _result!.validationIsValid ? const Color(0xFF6EE7B7) : Colors.redAccent,
+                          color: (_result!.validationIsValid && !_result!.abstain) ? const Color(0xFF6EE7B7) : Colors.redAccent,
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
+                      if ((_result!.fullInchiKey ?? '').isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text(
+                            'InChIKey: ${_result!.fullInchiKey}${_result!.unichemIds.isNotEmpty ? ' • UniChem Locked' : ''}',
+                            style: const TextStyle(color: Colors.white60, fontSize: 9.5, fontFamily: 'monospace'),
+                          ),
+                        ),
                       for (final w in _result!.validationWarnings)
                         Text(w, style: const TextStyle(color: Colors.orangeAccent, fontSize: 10)),
                     ],
@@ -701,6 +711,16 @@ class _CrossFieldAutofillModalState extends State<CrossFieldAutofillModal> {
           onPressed: () async {
             final name = _nameCtrl.text.trim();
             if (name.isEmpty) return;
+            if (_result != null) {
+              final s = _result!.suggestions;
+              final modeStr = _isMed ? 'medication' : 'reaction';
+              if (_editedFields.contains('target') && _targetCtrl.text.trim() != '${s['target']?.value ?? ''}') {
+                AutofillSuggestService.sendFeedback(mode: modeStr, entityName: name, fieldName: 'target', suggestedValue: '${s['target']?.value ?? ''}', userValue: _targetCtrl.text.trim());
+              }
+              if (_editedFields.contains('doi') && _doiCtrl.text.trim() != '${s['doi']?.value ?? ''}') {
+                AutofillSuggestService.sendFeedback(mode: modeStr, entityName: name, fieldName: 'doi', suggestedValue: '${s['doi']?.value ?? ''}', userValue: _doiCtrl.text.trim());
+              }
+            }
             Navigator.of(context).pop();
 
             final tags = <String>{..._selectedCurricula, kStructuredCategories.firstWhere((e) => e.cat == _selectedCat).label}.toList();

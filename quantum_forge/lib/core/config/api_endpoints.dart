@@ -100,6 +100,10 @@ class ApiEndpoints {
   static String get autofillHealthUrl =>
       '${sanitize(autofillBackendUrl)}/api/autofill/health';
 
+  /// Autofill Manual Override Feedback URL
+  static String get autofillFeedbackUrl =>
+      '${sanitize(autofillBackendUrl)}/api/autofill/feedback';
+
   /// Semantic Search API URL (routed via Firebase Hosting or direct Cloud Run)
   static String get semanticSearchUrl =>
       '${sanitize(searchBackendUrl)}/api/search/semantic';

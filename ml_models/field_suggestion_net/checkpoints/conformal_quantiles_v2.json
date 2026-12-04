@@ -1,0 +1,29 @@
+{
+  "alpha_95": 0.05,
+  "alpha_90": 0.1,
+  "quantiles": {
+    "category": {
+      "q_95": 0.152943,
+      "q_90": 0.06472,
+      "n_cal": 382
+    },
+    "curriculum": {
+      "q_95": 0.003253,
+      "q_90": 0.000828,
+      "n_cal": 382
+    },
+    "clearance": {
+      "q_95": 0.001138,
+      "q_90": 0.000582,
+      "n_cal": 382
+    }
+  },
+  "empirical_eval": {
+    "category_coverage_95": 0.9608355091383812,
+    "category_avg_set_size": 0.9686684073107049,
+    "curriculum_coverage_95": 0.9530026109660574,
+    "curriculum_avg_set_size": 1.8694516971279374,
+    "clearance_coverage_95": 0.9503916449086162,
+    "clearance_avg_set_size": 0.9503916449086162
+  }
+}

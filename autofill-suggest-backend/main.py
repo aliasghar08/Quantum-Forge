@@ -10,10 +10,11 @@ from pydantic import BaseModel, Field
 
 from app.cascade_engine import CascadeAutofillEngine
 from app.clinical_validator import ClinicalDossierValidator
+from app.resilience_cache import log_autofill_feedback
 
 app = FastAPI(
-    title="Quantum Forge Entity-Locked Autofill Microservice",
-    version="3.0.0",
+    title="Quantum Forge Entity-Locked & Conformal Autofill Microservice",
+    version="4.0.0",
 )
 
 app.add_middleware(
@@ -59,15 +60,26 @@ class AdmePredictRequest(BaseModel):
     smiles: str
 
 
+class FeedbackRequest(BaseModel):
+    mode: str = Field(default="medication", pattern="^(medication|reaction)$")
+    entity_name: str = ""
+    field_name: str
+    suggested_value: Optional[str] = None
+    user_value: str
+
+
 @app.get("/health")
 @app.get("/api/autofill/health")
 async def health():
     return {
         "status": "ok",
         "service": "quantum-forge-autofill",
-        "version": "3.0.0",
+        "version": "4.0.0",
         "entity_locked": True,
         "doi_first_verified": True,
+        "inchikey_anchored": True,
+        "conformal_calibrated": True,
+        "coverage_guarantee": 0.95,
         "models": ["CrossFieldCascadeNetV2", "DOIRankCrossEncoderV2", "PharmaBioNetV2"],
     }
 
@@ -123,3 +135,8 @@ async def autofill_predict_adme(req: AdmePredictRequest):
 @app.post("/api/autofill/validate")
 async def autofill_validate(payload: Dict[str, Any]):
     return ClinicalDossierValidator.validate(payload)
+
+
+@app.post("/api/autofill/feedback")
+async def autofill_feedback(req: FeedbackRequest):
+    return log_autofill_feedback(req.model_dump())
