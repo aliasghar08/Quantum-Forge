@@ -16,7 +16,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../core/services/editorial_guide_linker.dart';
+import '../core/services/history_activity_logger.dart';
+import '../core/services/reaction_repository.dart';
 import '../core/services/url_service.dart';
+import '../core/state/quantum_provider.dart';
 import '../features/clinical_core/data/multi_organ_patient_state.dart';
 import '../features/clinical_core/presentation/widgets/multi_organ_coupling_pill.dart';
 import '../features/clinical_core/presentation/widgets/clinical_safety_proctor_banner.dart';
@@ -58,6 +61,18 @@ class _PulmoVentScreenState extends State<PulmoVentScreen> {
       );
       _patientState.pulmoVitals.applySituation(situation);
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ReactionRepository? repo;
+      try { repo = context.read<ReactionRepository>(); } catch (_) {}
+      HistoryActivityLogger.logClinicalSession(
+        labId: 'pulmo_vent',
+        labTitle: 'PulmoVent 3D',
+        actionSummary: 'Mechanical ventilation & ECMO simulation (${widget.initialSituationId ?? "baseline"})',
+        category: 'pulmonology',
+        repo: repo,
+      );
+    });
   }
 
   void _showSaMdDialog() {

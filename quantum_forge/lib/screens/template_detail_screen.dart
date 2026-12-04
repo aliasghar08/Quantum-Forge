@@ -14,7 +14,10 @@ import 'package:quantum_forge/core/widgets/locked_animation_placeholder.dart';
 import 'package:quantum_forge/features/pharmacopeia/data/pharmacopeia_repository.dart';
 import 'package:quantum_forge/screens/pharmacopeia_screen.dart';
 import 'package:quantum_forge/core/services/doi_verification_service.dart';
+import 'package:quantum_forge/core/services/history_activity_logger.dart';
+import 'package:quantum_forge/core/services/reaction_repository.dart';
 import 'package:quantum_forge/core/services/url_service.dart';
+import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/algorithms/trajectory_isolate_builder.dart';
 
 class TemplateDetailScreen extends StatefulWidget {
@@ -49,6 +52,11 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         setState(() => _panelsMounted = true);
+        ReactionRepository? repo;
+        try {
+          repo = context.read<ReactionRepository>();
+        } catch (_) {}
+        HistoryActivityLogger.logLibraryInspection(_activeTemplate, repo: repo);
       }
     });
   }

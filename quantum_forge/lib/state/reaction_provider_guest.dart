@@ -6,7 +6,14 @@ extension ReactionProviderGuestExt on ReactionNotifier {
   /// Runs the whole workflow in memory for unauthenticated users, updating the
   /// notifier directly. Nothing is persisted, so "history" remains a signed-in
   /// feature while the app itself stays fully usable without an account.
-  Future<void> _simulateGuestReaction(String reactantXyz, String productXyz, [double? referenceEa]) async {
+  Future<void> _simulateGuestReaction(
+    String reactantXyz,
+    String productXyz, {
+    double? referenceEa,
+    String? reactionName,
+    String? templateId,
+    String? category,
+  }) async {
     final reactionId = 'guest-${UuidUtil.v4()}';
 
     void emit(ReactionState state, double progress, String message) {
@@ -57,6 +64,10 @@ extension ReactionProviderGuestExt on ReactionNotifier {
       state: ReactionState.completed,
       progress: 1.0,
       message: 'TS Search Converged Successfully (Transformer-MP Engine).',
+      reactionName: reactionName,
+      templateId: templateId,
+      activityType: 'local_simulation',
+      category: category,
       energyProfile: result.energyProfile,
       energyProfileEv: result.energyProfileEv,
       trajectoryFrames: result.trajectoryFrames,
@@ -65,6 +76,7 @@ extension ReactionProviderGuestExt on ReactionNotifier {
       fromBackend: false,
       modelUsed: 'Transformer-MP-TS',
       createdAt: DateTime.now(),
+      updatedAt: DateTime.now(),
     );
     value = completedResponse;
     LocalHistoryService.saveReaction(completedResponse);

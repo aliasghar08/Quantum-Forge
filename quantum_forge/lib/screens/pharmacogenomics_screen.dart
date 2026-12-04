@@ -7,6 +7,9 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/core/services/history_activity_logger.dart';
+import 'package:quantum_forge/core/services/reaction_repository.dart';
+import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
 import 'package:quantum_forge/features/pharmacogenomics/presentation/widgets/pharmacogenomics_mutator.dart';
 
@@ -22,6 +25,17 @@ class PharmacogenomicsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ReactionRepository? repo;
+      try { repo = context.read<ReactionRepository>(); } catch (_) {}
+      HistoryActivityLogger.logClinicalSession(
+        labId: 'pharmacogenomics',
+        labTitle: 'Pharmacogenomics Lab',
+        actionSummary: 'CYP450 / UGT mutation & PK toxicity curve inspection',
+        category: 'pharmaceutical',
+        repo: repo,
+      );
+    });
     final palette = ThemeNotifier.paletteOf(context);
     final isMobile = !kIsWeb && MediaQuery.of(context).size.width < 640;
 

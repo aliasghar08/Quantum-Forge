@@ -133,6 +133,18 @@ class ReactionStatusResponse {
   /// ID of the template from which this reaction originated, if applicable.
   final String? templateId;
 
+  /// Activity source: 'backend_lst', 'cached_template', 'local_simulation', 'library_simulation', 'clinical_lab'.
+  final String? activityType;
+
+  /// Reaction / clinical category (e.g. 'cardiology', 'organic_synthesis', 'clinical_lab').
+  final String? category;
+
+  /// Canonical URL slug if applicable.
+  final String? slug;
+
+  /// Last updated timestamp (used for sorting and debounced library/lab updates).
+  final DateTime? updatedAt;
+
   ReactionStatusResponse({
     required this.reactionId,
     required this.state,
@@ -150,6 +162,10 @@ class ReactionStatusResponse {
     this.modelUsed,
     this.reactionName,
     this.templateId,
+    this.activityType,
+    this.category,
+    this.slug,
+    this.updatedAt,
   });
 
   factory ReactionStatusResponse.empty() {
@@ -197,9 +213,13 @@ class ReactionStatusResponse {
           const [],
       fromBackend: json['from_backend'] as bool? ?? false,
       createdAt: json['created_at'] != null ? DateTime.tryParse(json['created_at'] as String) : null,
+      updatedAt: json['updated_at'] != null ? DateTime.tryParse(json['updated_at'] as String) : null,
       modelUsed: json['model_used'] as String?,
       reactionName: (json['template_name'] ?? json['reaction_name'] ?? json['name'] ?? json['title']) as String?,
       templateId: (json['template_id'] ?? json['templateId']) as String?,
+      activityType: json['activity_type'] as String?,
+      category: json['category'] as String?,
+      slug: json['slug'] as String?,
     );
   }
 
@@ -215,9 +235,14 @@ class ReactionStatusResponse {
       if (maxEnergyIndex != null) 'max_energy_index': maxEnergyIndex,
       if (trajectoryFrames != null) 'trajectory_frames': trajectoryFrames,
       if (createdAt != null) 'created_at': createdAt!.toIso8601String(),
+      if (updatedAt != null) 'updated_at': updatedAt!.toIso8601String(),
       if (modelUsed != null) 'model_used': modelUsed,
       if (reactionName != null) 'template_name': reactionName,
+      if (reactionName != null) 'reaction_name': reactionName,
       if (templateId != null) 'template_id': templateId,
+      if (activityType != null) 'activity_type': activityType,
+      if (category != null) 'category': category,
+      if (slug != null) 'slug': slug,
       if (fromBackend) 'from_backend': true,
       if (dftAttachments.isNotEmpty)
         'dft_attachments': dftAttachments

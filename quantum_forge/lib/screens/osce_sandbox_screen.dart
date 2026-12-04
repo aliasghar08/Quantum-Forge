@@ -8,7 +8,10 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/core/services/history_activity_logger.dart';
+import 'package:quantum_forge/core/services/reaction_repository.dart';
 import 'package:quantum_forge/core/services/url_service.dart';
+import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
 import 'package:quantum_forge/features/osce/data/osce_scenarios.dart';
 
@@ -52,6 +55,18 @@ class _OsceSandboxScreenState extends State<OsceSandboxScreen> {
       }
     }
     _initScenario();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ReactionRepository? repo;
+      try { repo = context.read<ReactionRepository>(); } catch (_) {}
+      HistoryActivityLogger.logClinicalSession(
+        labId: 'osce_sandbox',
+        labTitle: 'OSCE Sandbox',
+        actionSummary: 'Timed clinical vignette (${_scenario.title})',
+        category: 'clinical_lab',
+        repo: repo,
+      );
+    });
   }
 
   void _initScenario() {

@@ -16,6 +16,9 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/core/services/history_activity_logger.dart';
+import 'package:quantum_forge/core/services/reaction_repository.dart';
+import 'package:quantum_forge/core/state/quantum_provider.dart';
 import '../features/neuro/data/neuro_pathology_models.dart';
 import '../features/neuro/presentation/widgets/neuro_3d_brain_viewport.dart';
 import '../features/neuro/presentation/widgets/neuro_dsa_viewport.dart';
@@ -98,6 +101,18 @@ class _NeuroLabScreenState extends State<NeuroLabScreen> {
     _activeEegPattern = _activeScenario.eegPattern;
     _syncVitalsWithScenario(_activeScenario);
     _vitals.addListener(_onVitalsChanged);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ReactionRepository? repo;
+      try { repo = context.read<ReactionRepository>(); } catch (_) {}
+      HistoryActivityLogger.logClinicalSession(
+        labId: 'neuro_lab',
+        labTitle: 'NeuroLab 3D',
+        actionSummary: 'Neurovascular & EEG simulation (${_activeScenario.title})',
+        category: 'neurology',
+        repo: repo,
+      );
+    });
   }
 
   @override

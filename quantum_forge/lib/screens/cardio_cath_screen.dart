@@ -17,6 +17,9 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/core/services/history_activity_logger.dart';
+import 'package:quantum_forge/core/services/reaction_repository.dart';
+import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
 import '../features/cardiac/data/cardiac_pathology_models.dart';
 import '../features/cardiac/data/coronary_hemodynamics_engine.dart';
@@ -168,6 +171,18 @@ class CardioCathScreenState extends State<CardioCathScreen>
       vsync: this,
       duration: Duration(milliseconds: cycleDurationMs),
     )..repeat();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ReactionRepository? repo;
+      try { repo = context.read<ReactionRepository>(); } catch (_) {}
+      HistoryActivityLogger.logClinicalSession(
+        labId: 'cardio_cath',
+        labTitle: 'CardioCath 3D',
+        actionSummary: 'Hemodynamic & angiography simulation (${_activeScenario.title})',
+        category: 'cardiology',
+        repo: repo,
+      );
+    });
 
     _cardiacAnimController.addListener(() {
       if (_isPlaying) {

@@ -23,6 +23,8 @@ import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/services/auth_service.dart';
 import 'package:quantum_forge/core/widgets/adsense_banner_web.dart';
 import 'package:quantum_forge/core/utils/avogadro_bridge.dart';
+import 'package:quantum_forge/core/services/history_activity_logger.dart';
+import 'package:quantum_forge/core/services/reaction_repository.dart';
 
 class LibraryScreen extends StatefulWidget {
   final void Function(ReactionTemplate template) onTemplateSelected;
@@ -356,6 +358,11 @@ class _LibraryScreenState extends State<LibraryScreen> {
   Future<void> _handleTemplateSelected(ReactionTemplate item) async {
     // Immediately synchronize the browser URL so the transition is instant
     AvogadroBridge.syncNavPath('/reaction/${item.slug}');
+    ReactionRepository? repo;
+    try {
+      repo = context.read<ReactionRepository>();
+    } catch (_) {}
+    HistoryActivityLogger.logLibraryInspection(item, repo: repo);
     if (item.reactantXyz.isNotEmpty) {
       widget.onTemplateSelected(item);
       return;

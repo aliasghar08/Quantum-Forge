@@ -68,11 +68,15 @@ extension ReactionProviderSimulationExt on ReactionNotifier {
       createdAt: DateTime.now(),
     );
 
+    String? uid;
     if (await _auth.isAuthenticated()) {
-      final uid = await _auth.getUserId();
-      if (uid.isNotEmpty) {
-        await _repo.saveCompletedReaction(completed, uid);
-      }
+      uid = await _auth.getUserId();
     }
+    await HistoryActivityLogger.logSimulationCompletion(
+      completed,
+      repo: _repo,
+      activityType: 'local_simulation',
+      userId: (uid != null && uid.isNotEmpty) ? uid : null,
+    );
   }
 }

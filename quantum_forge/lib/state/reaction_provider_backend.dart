@@ -111,12 +111,16 @@ extension ReactionProviderBackendExt on ReactionNotifier {
           isLoadingNotifier.value = false;
           playbackProgressNotifier.value = 1.0;
           unawaited(() async {
+            String? uid;
             if (await _auth.isAuthenticated()) {
-              final uid = await _auth.getUserId();
-              if (uid.isNotEmpty) {
-                await _repo.saveCompletedReaction(completed, uid);
-              }
+              uid = await _auth.getUserId();
             }
+            await HistoryActivityLogger.logSimulationCompletion(
+              completed,
+              repo: _repo,
+              activityType: 'backend_lst',
+              userId: (uid != null && uid.isNotEmpty) ? uid : null,
+            );
           }());
         } else {
           playbackProgressNotifier.value = result.progress;

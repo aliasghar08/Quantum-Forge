@@ -15,6 +15,7 @@ import 'package:quantum_forge/features/reaction_runner/data/models/reaction_mode
 import 'package:quantum_forge/state/settings_provider.dart';
 import 'package:quantum_forge/core/utils/uuid_util.dart';
 import 'package:quantum_forge/core/services/local_history_service.dart';
+import 'package:quantum_forge/core/services/history_activity_logger.dart';
 import 'package:quantum_forge/core/algorithms/transformer_reaction_compressor.dart';
 import 'dart:convert';
 import 'dart:async';

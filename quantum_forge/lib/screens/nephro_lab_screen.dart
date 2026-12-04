@@ -16,6 +16,9 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/core/services/history_activity_logger.dart';
+import 'package:quantum_forge/core/services/reaction_repository.dart';
+import 'package:quantum_forge/core/state/quantum_provider.dart';
 import '../features/clinical_core/data/multi_organ_patient_state.dart';
 import '../features/clinical_core/presentation/widgets/multi_organ_coupling_pill.dart';
 import '../features/clinical_core/presentation/widgets/clinical_safety_proctor_banner.dart';
@@ -55,12 +58,33 @@ class _NephroLabScreenState extends State<NephroLabScreen> {
       );
       _patientState.nephroVitals.applySituation(situation);
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ReactionRepository? repo;
+      try { repo = context.read<ReactionRepository>(); } catch (_) {}
+      HistoryActivityLogger.logClinicalSession(
+        labId: 'nephro_lab',
+        labTitle: 'NephroLab 3D',
+        actionSummary: 'Renal physiology & CRRT workstation (${widget.initialSituationId ?? "baseline"})',
+        category: 'nephrology',
+        repo: repo,
+      );
+    });
   }
 
   void _onSituationSelected(NephroClinicalSituation situation) {
     setState(() {
       _patientState.nephroVitals.applySituation(situation);
     });
+    ReactionRepository? repo;
+    try { repo = context.read<ReactionRepository>(); } catch (_) {}
+    HistoryActivityLogger.logClinicalSession(
+      labId: 'nephro_lab',
+      labTitle: 'NephroLab 3D',
+      actionSummary: 'Triggered ${situation.label}',
+      category: 'nephrology',
+      repo: repo,
+    );
   }
 
   @override

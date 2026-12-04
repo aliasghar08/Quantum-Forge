@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/services/reaction_repository.dart';
 import 'package:quantum_forge/core/services/auth_service.dart';
+import 'package:quantum_forge/core/services/local_history_service.dart';
+import 'package:quantum_forge/core/services/history_activity_logger.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
 import 'package:quantum_forge/screens/auth_screen.dart';
 import 'package:quantum_forge/features/reaction_runner/data/models/reaction_models.dart';
@@ -44,11 +46,63 @@ class _HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
+    LocalHistoryService.changeNotifier.addListener(_onLocalHistoryChanged);
     _loadReactions();
+  }
+
+  @override
+  void dispose() {
+    LocalHistoryService.changeNotifier.removeListener(_onLocalHistoryChanged);
+    super.dispose();
+  }
+
+  void _onLocalHistoryChanged() {
+    if (!mounted) return;
+    final local = LocalHistoryService.loadHistory();
+    setState(() {
+      _reactions = _mergeAndDeduplicate(local, _reactions);
+    });
+  }
+
+  static List<ReactionStatusResponse> _mergeAndDeduplicate(
+    List<ReactionStatusResponse> primary,
+    List<ReactionStatusResponse> secondary,
+  ) {
+    final byId = <String, ReactionStatusResponse>{};
+    void consider(ReactionStatusResponse item) {
+      if (item.reactionId.isEmpty) return;
+      final existing = byId[item.reactionId];
+      if (existing == null) {
+        byId[item.reactionId] = item;
+        return;
+      }
+      final existingFrames = existing.trajectoryFrames?.length ?? 0;
+      final itemFrames = item.trajectoryFrames?.length ?? 0;
+      final existingTs = existing.updatedAt ?? existing.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final itemTs = item.updatedAt ?? item.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      if (itemFrames > existingFrames || (itemFrames == existingFrames && itemTs.isAfter(existingTs))) {
+        byId[item.reactionId] = item;
+      }
+    }
+
+    for (final r in primary) {
+      consider(r);
+    }
+    for (final r in secondary) {
+      consider(r);
+    }
+    final merged = byId.values.toList();
+    merged.sort((a, b) {
+      final aDate = a.updatedAt ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      final bDate = b.updatedAt ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+      return bDate.compareTo(aDate);
+    });
+    return merged;
   }
 
   Future<void> _loadReactions() async {
     setState(() => _isLoading = true);
+    final localReactions = LocalHistoryService.loadHistory();
     try {
       final auth = context.read<AuthService>();
       final isAuth = await auth.isAuthenticated();
@@ -57,7 +111,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
         if (mounted) {
           setState(() {
             _isAuthenticated = false;
-            _reactions = [];
+            _reactions = localReactions;
             _isLoading = false;
           });
         }
@@ -69,17 +123,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
       final repo = context.read<ReactionRepository>();
       final cloudReactions = await repo.listReactions(userId);
+      final merged = _mergeAndDeduplicate(localReactions, cloudReactions);
 
-      cloudReactions.sort((a, b) {
-        final aDate = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bDate = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        return bDate.compareTo(aDate);
-      });
+      // Auto-sync any local-only guest entries up to Firestore
+      HistoryActivityLogger.syncLocalToCloud(repo, userId, cloudReactions);
 
       if (mounted) {
         setState(() {
           _isAuthenticated = true;
-          _reactions = cloudReactions;
+          _reactions = merged;
         });
         _autoHealRecords(cloudReactions);
       }
@@ -87,7 +139,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       debugPrint('[HistoryScreen] Error loading reactions from cloud: $e');
       if (mounted) {
         setState(() {
-          _reactions = [];
+          _reactions = localReactions;
         });
       }
     } finally {
@@ -134,6 +186,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
 
   Future<void> _deleteReaction(String reactionId) async {
+    LocalHistoryService.deleteReaction(reactionId);
     try {
       final repo = context.read<ReactionRepository>();
       await repo.deleteReaction(reactionId);
@@ -206,8 +259,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
       builder: (context, constraints) {
         final isMobile = !kIsWeb && constraints.maxWidth < 600;
 
-        // If not authenticated, require signing in
-        if (!_isAuthenticated) {
+        // If not authenticated and no local history yet, show sign-in prompt
+        if (!_isAuthenticated && _reactions.isEmpty) {
           return _buildAuthPrompt(palette, isMobile);
         }
 

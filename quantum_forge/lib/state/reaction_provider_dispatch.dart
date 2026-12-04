@@ -17,13 +17,6 @@ extension ReactionProviderDispatchExt on ReactionNotifier {
           ? utf8.decode(productFile.bytes!, allowMalformed: true)
           : '';
 
-      // Running a reaction requires the user to be signed in so history and results are tracked.
-      if (!await _auth.isAuthenticated()) {
-        _setLoading(false);
-        _setError('Sign in required: please log in to run transition-state calculations and save reaction history.');
-        return;
-      }
-
       // 1. A configured ColabReaction (DMF) backend takes precedence — it
       //    runs the real Direct MaxFlux + MLIP optimisation.
       String? customName;
@@ -40,6 +33,11 @@ extension ReactionProviderDispatchExt on ReactionNotifier {
         }
       }
       if (await _dispatchToBackend(reactantXyz, productXyz, settings, customName)) return;
+
+      if (!await _auth.isAuthenticated()) {
+        await _simulateGuestReaction(reactantXyz, productXyz, referenceEa: 21.5, reactionName: customName);
+        return;
+      }
 
       final userId = await _auth.getUserId();
       
@@ -100,16 +98,24 @@ extension ReactionProviderDispatchExt on ReactionNotifier {
   ) async {
     _setLoading(true);
     try {
-      // Running a template reaction requires authentication
-      if (!await _auth.isAuthenticated()) {
-        _setLoading(false);
-        _setError('Sign in required: please log in to run transition-state calculations and save reaction history.');
-        return;
-      }
-
       // A configured compute backend takes precedence (real DMF run).
       if (await _dispatchToBackend(
           template.reactantXyz, template.productXyz, settings, template.name, template.id)) {
+        return;
+      }
+
+      if (!await _auth.isAuthenticated()) {
+        final effectiveEa = (settings.applyLiteratureCatalyst && template.literatureBarrierKcalMol != null)
+            ? template.literatureBarrierKcalMol!
+            : template.referenceEa;
+        await _simulateGuestReaction(
+          template.reactantXyz,
+          template.productXyz,
+          referenceEa: effectiveEa,
+          reactionName: template.name,
+          templateId: template.id,
+          category: template.category.name,
+        );
         return;
       }
 
@@ -142,12 +148,17 @@ extension ReactionProviderDispatchExt on ReactionNotifier {
         }
 
         value = cachedReaction;
+        String? uid;
         if (await _auth.isAuthenticated()) {
-          final uid = await _auth.getUserId();
-          if (uid.isNotEmpty) {
-            await _repo.saveCompletedReaction(cachedReaction, uid);
-          }
+          uid = await _auth.getUserId();
         }
+        await HistoryActivityLogger.logSimulationCompletion(
+          cachedReaction,
+          repo: _repo,
+          activityType: 'cached_template',
+          category: template.category.name,
+          userId: (uid != null && uid.isNotEmpty) ? uid : null,
+        );
         _listenToReactionUpdates(cachedReaction.reactionId);
         return;
       }

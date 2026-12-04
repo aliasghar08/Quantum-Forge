@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+import 'package:quantum_forge/core/services/local_history_service.dart';
 import 'package:quantum_forge/features/reaction_runner/data/models/reaction_models.dart';
 import 'reaction_repository.dart';
 
@@ -163,35 +165,89 @@ class FirestoreReactionRepository implements ReactionRepository {
 
   @override
   Future<void> saveCompletedReaction(ReactionStatusResponse response, [String? userId]) async {
-    final uid = userId ?? _uid;
-    if (uid == null || uid.isEmpty) return;
-
     final targetId = response.reactionId.isNotEmpty
         ? response.reactionId
-        : _firestore.collection('users').doc(uid).collection('reactions').doc().id;
+        : 'rxn_${DateTime.now().millisecondsSinceEpoch}';
 
-    final docRef = _firestore
-        .collection('users')
-        .doc(uid)
-        .collection('reactions')
-        .doc(targetId);
+    final normalized = ReactionStatusResponse(
+      reactionId: targetId,
+      state: ReactionState.completed,
+      progress: 1.0,
+      message: response.message,
+      error: response.error,
+      energyProfile: response.energyProfile,
+      energyProfileEv: response.energyProfileEv,
+      trajectoryFrames: response.trajectoryFrames,
+      vibrationalModes: response.vibrationalModes,
+      maxEnergyIndex: response.maxEnergyIndex,
+      createdAt: response.createdAt ?? DateTime.now(),
+      updatedAt: response.updatedAt ?? DateTime.now(),
+      dftAttachments: response.dftAttachments,
+      fromBackend: response.fromBackend,
+      modelUsed: response.modelUsed,
+      reactionName: response.reactionName ?? response.templateId,
+      templateId: response.templateId,
+      activityType: response.activityType,
+      category: response.category,
+      slug: response.slug,
+    );
 
-    final data = <String, dynamic>{
-      ...response.toJson(),
-      'reaction_id': targetId,
-      'user_id': uid,
-      'state': ReactionState.completed.name,
-      'progress': 1.0,
-      'template_name': ?(response.reactionName ?? response.templateId),
-      'reaction_name': ?response.reactionName,
-      'template_id': ?response.templateId,
-      'created_at': response.createdAt != null
-          ? Timestamp.fromDate(response.createdAt!)
-          : FieldValue.serverTimestamp(),
-      'updated_at': FieldValue.serverTimestamp(),
-    };
+    // 1. Always write-through to LocalHistoryService first (guest, offline, or auth)
+    LocalHistoryService.saveReaction(normalized);
 
-    await docRef.set(data, SetOptions(merge: true));
+    // 2. Concurrently sync to Firestore when authenticated, guarding against 1 MiB ceiling
+    String? uid = userId;
+    if (uid == null || uid.isEmpty) {
+      try {
+        uid = _uid;
+      } catch (_) {
+        uid = null;
+      }
+    }
+    if (uid == null || uid.isEmpty) return;
+
+    try {
+      final docRef = _firestore
+          .collection('users')
+          .doc(uid)
+          .collection('reactions')
+          .doc(targetId);
+
+      final jsonMap = normalized.toJson();
+      final frames = normalized.trajectoryFrames;
+      if (frames != null && frames.isNotEmpty) {
+        final approxBytes = frames.fold<int>(0, (acc, f) => acc + f.length);
+        if (approxBytes > 600000) {
+          // Downsample to [first, TS, last] so cloud document stays safely under 1 MiB
+          final tsIdx = (normalized.maxEnergyIndex ?? (frames.length ~/ 2)).clamp(0, frames.length - 1);
+          jsonMap['trajectory_frames'] = <String>{
+            frames.first,
+            frames[tsIdx],
+            frames.last,
+          }.toList();
+        }
+      }
+
+      final data = <String, dynamic>{
+        ...jsonMap,
+        'reaction_id': targetId,
+        'user_id': uid,
+        'state': ReactionState.completed.name,
+        'progress': 1.0,
+        if (normalized.reactionName != null || normalized.templateId != null)
+          'template_name': normalized.reactionName ?? normalized.templateId,
+        if (normalized.reactionName != null) 'reaction_name': normalized.reactionName,
+        if (normalized.templateId != null) 'template_id': normalized.templateId,
+        'created_at': normalized.createdAt != null
+            ? Timestamp.fromDate(normalized.createdAt!)
+            : FieldValue.serverTimestamp(),
+        'updated_at': FieldValue.serverTimestamp(),
+      };
+
+      await docRef.set(data, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('[FirestoreReactionRepository] Cloud sync skipped/failed (local saved): $e');
+    }
   }
 
   @override
@@ -240,6 +296,13 @@ class FirestoreReactionRepository implements ReactionRepository {
       createdAt = DateTime.tryParse(data['created_at'].toString());
     }
 
+    DateTime? updatedAt;
+    if (data['updated_at'] is Timestamp) {
+      updatedAt = (data['updated_at'] as Timestamp).toDate();
+    } else if (data['updated_at'] != null) {
+      updatedAt = DateTime.tryParse(data['updated_at'].toString());
+    }
+
     return ReactionStatusResponse(
       reactionId: data['reaction_id'] as String? ?? docId,
       state: stateEnum,
@@ -262,7 +325,11 @@ class FirestoreReactionRepository implements ReactionRepository {
       modelUsed: data['model_used'] as String?,
       reactionName: (data['template_name'] ?? data['reaction_name'] ?? data['name'] ?? data['title']) as String?,
       templateId: (data['template_id'] ?? data['templateId']) as String?,
+      activityType: data['activity_type'] as String?,
+      category: data['category'] as String?,
+      slug: data['slug'] as String?,
       createdAt: createdAt,
+      updatedAt: updatedAt,
     );
   }
 }

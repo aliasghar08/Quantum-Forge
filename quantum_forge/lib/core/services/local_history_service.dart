@@ -15,7 +15,10 @@ class LocalHistoryService {
   LocalHistoryService._();
 
   static const String _storageKey = 'quantum_forge_reaction_history_v1';
-  static const int _maxItems = 60;
+  static const int _maxItems = 80;
+
+  /// Broadcasts every local history write/delete so HistoryScreen updates live.
+  static final ValueNotifier<int> changeNotifier = ValueNotifier<int>(0);
 
   /// Loads all locally cached reactions, newest first.
   static List<ReactionStatusResponse> loadHistory() {
@@ -43,8 +46,8 @@ class LocalHistoryService {
       }
 
       list.sort((a, b) {
-        final aDate = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
-        final bDate = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final aDate = a.updatedAt ?? a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bDate = b.updatedAt ?? b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
         return bDate.compareTo(aDate);
       });
 
@@ -63,25 +66,29 @@ class LocalHistoryService {
       // Remove any existing copy with the same ID
       current.removeWhere((r) => r.reactionId == response.reactionId);
 
-      // Ensure createdAt is populated
-      final reactionToSave = response.createdAt == null
-          ? ReactionStatusResponse(
-              reactionId: response.reactionId,
-              state: response.state,
-              progress: response.progress,
-              message: response.message,
-              error: response.error,
-              energyProfile: response.energyProfile,
-              energyProfileEv: response.energyProfileEv,
-              trajectoryFrames: response.trajectoryFrames,
-              vibrationalModes: response.vibrationalModes,
-              maxEnergyIndex: response.maxEnergyIndex,
-              createdAt: DateTime.now(),
-              dftAttachments: response.dftAttachments,
-              fromBackend: response.fromBackend,
-              modelUsed: response.modelUsed,
-            )
-          : response;
+      final now = DateTime.now();
+      final reactionToSave = ReactionStatusResponse(
+        reactionId: response.reactionId,
+        state: response.state,
+        progress: response.progress,
+        message: response.message,
+        error: response.error,
+        energyProfile: response.energyProfile,
+        energyProfileEv: response.energyProfileEv,
+        trajectoryFrames: response.trajectoryFrames,
+        vibrationalModes: response.vibrationalModes,
+        maxEnergyIndex: response.maxEnergyIndex,
+        createdAt: response.createdAt ?? now,
+        updatedAt: response.updatedAt ?? now,
+        dftAttachments: response.dftAttachments,
+        fromBackend: response.fromBackend,
+        modelUsed: response.modelUsed,
+        reactionName: response.reactionName,
+        templateId: response.templateId,
+        activityType: response.activityType,
+        category: response.category,
+        slug: response.slug,
+      );
 
       current.insert(0, reactionToSave);
 
@@ -91,6 +98,7 @@ class LocalHistoryService {
 
       final jsonList = current.map((r) => r.toJson()).toList();
       AppStorage.setString(_storageKey, jsonEncode(jsonList));
+      changeNotifier.value++;
     } catch (e) {
       debugPrint('[LocalHistoryService] Error saving reaction: $e');
     }
@@ -103,6 +111,7 @@ class LocalHistoryService {
       current.removeWhere((r) => r.reactionId == reactionId);
       final jsonList = current.map((r) => r.toJson()).toList();
       AppStorage.setString(_storageKey, jsonEncode(jsonList));
+      changeNotifier.value++;
     } catch (e) {
       debugPrint('[LocalHistoryService] Error deleting reaction: $e');
     }
@@ -112,6 +121,7 @@ class LocalHistoryService {
   static void clearAll() {
     try {
       AppStorage.remove(_storageKey);
+      changeNotifier.value++;
     } catch (e) {
       debugPrint('[LocalHistoryService] Error clearing history: $e');
     }
