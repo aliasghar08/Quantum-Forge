@@ -685,8 +685,22 @@
       this.renderer.setSize(width, height);
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.35;
+      this.renderer.toneMappingExposure = 1.12;
+      if (THREE.SRGBColorSpace) this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.localClippingEnabled = true;
+      try {
+        if (THREE.PMREMGenerator && THREE.RoomEnvironment) {
+          this._pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+          this._pmremGenerator.compileEquirectangularShader();
+          const roomEnv = new THREE.RoomEnvironment();
+          this._envRenderTarget = this._pmremGenerator.fromScene(roomEnv, 0.04);
+          this.scene.environment = this._envRenderTarget.texture;
+          this.scene.environmentIntensity = 0.65;
+          if (typeof roomEnv.dispose === 'function') roomEnv.dispose();
+        }
+      } catch (e) {
+        console.warn('CardioCath 3D: PMREM RoomEnvironment skipped:', e);
+      }
       this.cutawayPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 2.5); // Default: uncut (in front)
 
       this.canvas = this.renderer.domElement;
@@ -3269,11 +3283,12 @@
       this.renderer.setSize(width, height, false);
       const fH = 2.0 * 9.0 * Math.tan((36.0 * Math.PI / 180.0) / 2.0);
       const fW = fH * (width / height);
+      const dpr = this.renderer.getPixelRatio ? this.renderer.getPixelRatio() : Math.min(window.devicePixelRatio || 1, 2);
       if (this.bgDetectorMesh) this.bgDetectorMesh.scale.set(fW, fH, 1.0);
-      if (this.bgDetectorMat) this.bgDetectorMat.uniforms.uResolution.value.set(width, height);
-      if (this.vesselMat) this.vesselMat.uniforms.uResolution.value.set(width, height);
-      if (this.boneMat) this.boneMat.uniforms.uResolution.value.set(width, height);
-      if (this.blushMat) this.blushMat.uniforms.uResolution.value.set(width, height);
+      if (this.bgDetectorMat) this.bgDetectorMat.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      if (this.vesselMat) this.vesselMat.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      if (this.boneMat) this.boneMat.uniforms.uResolution.value.set(width * dpr, height * dpr);
+      if (this.blushMat) this.blushMat.uniforms.uResolution.value.set(width * dpr, height * dpr);
     }
 
     _startRenderLoop() {
@@ -3308,22 +3323,23 @@
           this.bolusFront = 0.0;
         }
 
-        // Resolution & Detector background uniform updates
+        // Resolution & Detector background uniform updates (in physical device pixels to match gl_FragCoord)
+        const dpr = (this.renderer && this.renderer.getPixelRatio) ? this.renderer.getPixelRatio() : Math.min(window.devicePixelRatio || 1, 2);
         if (this.bgDetectorMat) {
           this.bgDetectorMat.uniforms.uTime.value = nowSec;
           this.bgDetectorMat.uniforms.uInvertLut.value = this.invertLut ? 1 : 0;
           if (this.container) {
             const w = this.container.clientWidth || 800;
             const h = this.container.clientHeight || 600;
-            this.bgDetectorMat.uniforms.uResolution.value.set(w, h);
+            this.bgDetectorMat.uniforms.uResolution.value.set(w * dpr, h * dpr);
           }
         }
         if (this.container && this.vesselMat) {
           const w = this.container.clientWidth || 800;
           const h = this.container.clientHeight || 600;
-          this.vesselMat.uniforms.uResolution.value.set(w, h);
-          this.boneMat.uniforms.uResolution.value.set(w, h);
-          if (this.blushMat) this.blushMat.uniforms.uResolution.value.set(w, h);
+          this.vesselMat.uniforms.uResolution.value.set(w * dpr, h * dpr);
+          this.boneMat.uniforms.uResolution.value.set(w * dpr, h * dpr);
+          if (this.blushMat) this.blushMat.uniforms.uResolution.value.set(w * dpr, h * dpr);
         }
 
         if (this.boneMat) {

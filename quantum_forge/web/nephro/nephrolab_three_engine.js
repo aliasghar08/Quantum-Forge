@@ -294,8 +294,21 @@
       this.renderer.setSize(width, height);
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      this.renderer.toneMappingExposure = 1.25;
+      this.renderer.toneMappingExposure = 1.12;
+      if (THREE.SRGBColorSpace) this.renderer.outputColorSpace = THREE.SRGBColorSpace;
       this.renderer.localClippingEnabled = true;
+      try {
+        if (THREE.PMREMGenerator && THREE.RoomEnvironment) {
+          this._pmremGenerator = new THREE.PMREMGenerator(this.renderer);
+          const roomEnv = new THREE.RoomEnvironment();
+          this._envRenderTarget = this._pmremGenerator.fromScene(roomEnv, 0.04);
+          this.scene.environment = this._envRenderTarget.texture;
+          this.scene.environmentIntensity = 0.65;
+          if (typeof roomEnv.dispose === 'function') roomEnv.dispose();
+        }
+      } catch (e) {
+        console.warn('NephroLab 3D: PMREM RoomEnvironment skipped:', e);
+      }
 
       this.container.innerHTML = '';
       this.container.appendChild(this.renderer.domElement);

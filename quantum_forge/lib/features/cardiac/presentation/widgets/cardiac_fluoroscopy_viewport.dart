@@ -112,6 +112,9 @@ class _CardiacFluoroscopyViewportState extends State<CardiacFluoroscopyViewport>
     if (widget.isRevascularized != oldWidget.isRevascularized || widget.scenario != oldWidget.scenario) {
       _computeTrajectory();
       _threeBridge?.setRevascularized(widget.isRevascularized);
+      if (widget.scenario.id != oldWidget.scenario.id) {
+        _threeBridge?.injectContrast();
+      }
     }
     if (widget.contrastIntensity > 0.05 && oldWidget.contrastIntensity <= 0.05) {
       _threeBridge?.injectContrast();
