@@ -830,6 +830,7 @@ class CoronaryHemodynamicsSolver:
             "emax_mmhg_ml": round(contractility_emax, 2),
             "ea_mmhg_ml": round(afterload_ea, 2),
             "stroke_work_mmhg_ml": round(stroke_work, 1),
+            "stroke_work_joules": round(stroke_work * 1.33322e-4, 2),
             "pva_mvo2_mmhg_ml": round(pva_mvo2, 1),
         }
 
@@ -852,7 +853,7 @@ class CoronaryHemodynamicsSolver:
             "secundum_asd": {"svc": 74.0, "ra": 86.0, "rv": 86.0, "pa": 86.0, "la": 98.0, "lv": 98.0, "ao": 98.0},
             "membranous_vsd": {"svc": 75.0, "ra": 75.0, "rv": 87.0, "pa": 87.0, "la": 98.0, "lv": 98.0, "ao": 98.0},
             "pda": {"svc": 75.0, "ra": 75.0, "rv": 75.0, "pa": 86.0, "la": 98.0, "lv": 98.0, "ao": 98.0},
-            "tetralogy_of_fallot": {"svc": 70.0, "ra": 70.0, "rv": 71.0, "pa": 71.0, "la": 98.0, "lv": 83.0, "ao": 81.0},
+            "tetralogy_of_fallot": {"svc": 62.0, "ra": 62.0, "rv": 62.0, "pa": 62.0, "la": 98.0, "lv": 82.0, "ao": 80.0},
             "eisenmenger": {"svc": 68.0, "ra": 68.0, "rv": 70.0, "pa": 70.0, "la": 97.0, "lv": 82.0, "ao": 79.0},
         }
         s = dict(sats.get(d, sats["normal"]))

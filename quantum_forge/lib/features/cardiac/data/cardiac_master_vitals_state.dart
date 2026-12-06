@@ -346,10 +346,15 @@ class CardiacMasterVitalsState extends ChangeNotifier {
   double get cycleLengthMs =>
       _heartRateBpm > 0 ? (60000.0 / _heartRateBpm) : 1000.0;
 
-  /// Estimated Stroke Volume based on baseline 120 mL EDV scaled by LVEF [mL]
+  /// Estimated Stroke Volume based on baseline 120 mL EDV scaled by LVEF [mL],
+  /// with diastolic filling-time attenuation when HR > 130 bpm.
   double get strokeVolumeMl {
     if (_targetRhythm.isArrest) return 0.0;
-    return (120.0 * (_lvefPct / 100.0)).clamp(15.0, 130.0);
+    final svBase = 120.0 * (_lvefPct / 100.0);
+    final fillingScale = _heartRateBpm > 130.0
+        ? (1.0 - (_heartRateBpm - 130.0) * 0.0045).clamp(0.55, 1.0)
+        : 1.0;
+    return (svBase * fillingScale).clamp(15.0, 130.0);
   }
 
   /// Cardiac Output: (HR * SV) / 1000.0 [L/min]

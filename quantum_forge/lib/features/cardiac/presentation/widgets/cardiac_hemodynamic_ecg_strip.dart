@@ -416,7 +416,11 @@ class CardiacHemodynamicEcgStrip extends StatefulWidget {
   }
 
   /// Synthesizes Precordial Lead V1 sample (mV)
-  static double computePrecordialV1Sample(double phase, OscilloscopeRhythmType rhythm) {
+  static double computePrecordialV1Sample(
+    double phase,
+    OscilloscopeRhythmType rhythm, {
+    double stShiftMm = 0.0,
+  }) {
     final phi = phase % 1.0;
     if (rhythm == OscilloscopeRhythmType.vfib) {
       return 0.30 * math.sin(phi * 28.0) + 0.22 * math.sin(phi * 44.0 + 1.2);
@@ -488,17 +492,22 @@ class CardiacHemodynamicEcgStrip extends StatefulWidget {
       return 0.0;
     }
     // Normal V1 morphology: small r +0.2 mV, deep S -0.9 mV
+    double v1 = 0.0;
     if (phi >= 0.250 && phi <= 0.270) {
       final tau = (phi - 0.250) / 0.020;
-      return 0.22 * math.sin(tau * math.pi);
+      v1 = 0.22 * math.sin(tau * math.pi);
     } else if (phi > 0.270 && phi <= 0.315) {
       final tau = (phi - 0.270) / 0.045;
-      return -0.95 * math.sin(tau * math.pi);
+      v1 = -0.95 * math.sin(tau * math.pi);
     } else if (phi > 0.340 && phi <= 0.540) {
       final tau = (phi - 0.340) / 0.200;
-      return 0.16 * math.sin(tau * math.pi);
+      v1 = 0.16 * math.sin(tau * math.pi);
     }
-    return 0.0;
+    if (phi >= 0.30 && phi <= 0.56 && stShiftMm.abs() > 0.05) {
+      final stTau = (phi - 0.30) / 0.26;
+      v1 += (stShiftMm * 0.14) * math.sin(stTau * math.pi * 0.85);
+    }
+    return v1;
   }
 
   /// Synthesizes sample for any of the 12 standard clinical diagnostic ECG leads.
@@ -1138,7 +1147,7 @@ class _CardiacHemodynamicEcgStripState extends State<CardiacHemodynamicEcgStrip>
                 baseSt = 1.2;
                 break;
               case EcgTerritoryLead.leadII:
-                baseSt = widget.scenario.stElevationMm > 0 ? widget.scenario.stElevationMm : 4.5;
+                baseSt = -1.8; // True reciprocal ST depression in inferior Lead II
                 break;
             }
           } else if (isLmLesion) {
@@ -1169,7 +1178,7 @@ class _CardiacHemodynamicEcgStripState extends State<CardiacHemodynamicEcgStrip>
           baseSt = 1.2;
           break;
         case EcgTerritoryLead.leadII:
-          baseSt = widget.scenario.stElevationMm;
+          baseSt = -1.8; // Reciprocal ST depression in Lead II during Anterior STEMI
           break;
       }
     } else if (widget.scenario.id.contains('inferior_mi')) {
@@ -1184,7 +1193,7 @@ class _CardiacHemodynamicEcgStripState extends State<CardiacHemodynamicEcgStrip>
           baseSt = -1.5;
           break;
         case EcgTerritoryLead.leadII:
-          baseSt = widget.scenario.stElevationMm;
+          baseSt = -1.8; // Reciprocal ST depression in Lead II during Anterior STEMI
           break;
       }
     } else {
@@ -1294,6 +1303,8 @@ class _CardiacHemodynamicEcgStripState extends State<CardiacHemodynamicEcgStrip>
                                     mainsHum: _mainsHum,
                                     bpm: widget.masterVitals?.heartRateBpm ?? widget.bpm,
                                     respRate: respRate,
+                                    scenarioId: widget.scenario.id,
+                                    isRevascularized: widget.isRevascularized,
                                   ),
                                 );
                               },
@@ -3142,6 +3153,8 @@ class _FiveChannelHospitalOscilloscopePainter extends CustomPainter {
   final bool mainsHum;
   final double bpm;
   final double respRate;
+  final String scenarioId;
+  final bool isRevascularized;
 
   _FiveChannelHospitalOscilloscopePainter({
     required this.cardiacPhase,
@@ -3165,6 +3178,8 @@ class _FiveChannelHospitalOscilloscopePainter extends CustomPainter {
     required this.mainsHum,
     required this.bpm,
     this.respRate = 14.0,
+    this.scenarioId = '',
+    this.isRevascularized = false,
   });
 
   bool get _isThermal => displayTheme == OscilloscopeDisplayTheme.thermalPaper;
@@ -3371,7 +3386,17 @@ class _FiveChannelHospitalOscilloscopePainter extends CustomPainter {
         continue;
       }
       final localPhase = ((x / bounds.width) * totalBeats) % 1.0;
-      double v = CardiacHemodynamicEcgStrip.computePrecordialV1Sample(localPhase, rhythm);
+      double v1StMm = 0.0;
+      if (scenarioId.contains('anterior_stemi') || scenarioId.contains('anterior_mi')) {
+        v1StMm = isRevascularized ? 1.1 : 4.5;
+      } else if (scenarioId.contains('inferior_mi')) {
+        v1StMm = isRevascularized ? -0.45 : -1.8;
+      }
+      double v = CardiacHemodynamicEcgStrip.computePrecordialV1Sample(
+        localPhase,
+        rhythm,
+        stShiftMm: v1StMm,
+      );
 
       // Authentic physiological signal realism
       if (_isReal) {

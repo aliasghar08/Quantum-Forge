@@ -554,15 +554,15 @@ enum CongenitalShuntDefect {
   ),
   tetralogyOfFallot(
     label: 'Tetralogy of Fallot (R→L Cyanotic Shunt)',
-    svcSat: 70.0,
-    raSat: 70.0,
-    rvSat: 71.0,
-    paSat: 71.0,
+    svcSat: 62.0,
+    raSat: 62.0,
+    rvSat: 62.0,
+    paSat: 62.0,
     laSat: 98.0,
-    lvSat: 83.0,
-    aoSat: 81.0,
+    lvSat: 82.0,
+    aoSat: 80.0,
     shuntDirection: 'Right-to-Left (RV → Overriding Aorta)',
-    stepUpChamber: 'Systemic Desaturation (Ao 81% Cyanosis)',
+    stepUpChamber: 'Systemic Desaturation (Ao 80% Cyanosis)',
     pearl: 'PROVe (Pulmonic infundibular stenosis, RVH, Overriding aorta, VSD). Squatting increases SVR, driving blood into the lungs and relieving hypoxic "Tet spells".',
   ),
   eisenmengerSyndrome(
@@ -1774,7 +1774,11 @@ class _CardiacDiagnosticWorkstationPanelState
               lvef >= 50 ? const Color(0xFF10B981) : const Color(0xFFEF4444),
             ),
             _metricBadge('Peak LVESP / LVEDP', '${esp.round()} / ${edp.round()} mmHg', const Color(0xFFF43F5E)),
-            _metricBadge('Stroke Work / PVA (MVO₂)', '${(strokeWorkMmHgMl / 1000).toStringAsFixed(1)}k / ${(pvaIndex / 1000).toStringAsFixed(1)}k mmHg·mL', const Color(0xFFFFD600)),
+            _metricBadge(
+              'Stroke Work / PVA (MVO₂)',
+              '${(strokeWorkMmHgMl * 1.33322e-4).toStringAsFixed(2)} J · PVA ${pvaIndex.round()} mmHg·mL',
+              const Color(0xFFFFD600),
+            ),
           ],
         ),
         const SizedBox(height: 8),
@@ -1790,26 +1794,33 @@ class _CardiacDiagnosticWorkstationPanelState
     // Adjust oximetry if pharmacological/bedside intervention is active
     CongenitalShuntDefect effectiveDefect = _chdDefect;
     String interventionNote = 'Baseline Congenital Hemodynamics';
-    if (_chdDefect == CongenitalShuntDefect.patentDuctusPda &&
+    if (_chdDefect == CongenitalShuntDefect.eisenmengerSyndrome &&
+        _chdIntervention != ChdIntervention.none) {
+      interventionNote =
+          'Fixed pulmonary vascular obstruction (PVR > SVR) — refractory to PGE1 / Squatting. No shunt reversal or SaO₂ improvement.';
+    } else if (_chdDefect == CongenitalShuntDefect.patentDuctusPda &&
         _chdIntervention == ChdIntervention.indomethacin) {
       effectiveDefect = CongenitalShuntDefect.normalAdult;
       interventionNote =
           'Indomethacin inhibited PGE2 synthesis → Ductus Arteriosus CLOSED (PA O2 step-up eliminated, Qp/Qs restored to 1.00)!';
-    } else if (_chdIntervention == ChdIntervention.alprostadilPge1) {
+    } else if (_chdDefect == CongenitalShuntDefect.patentDuctusPda &&
+        _chdIntervention == ChdIntervention.alprostadilPge1) {
       interventionNote =
           'Prostaglandin E1 (Alprostadil) infusion active → maintains ductal patency for ductal-dependent systemic/pulmonary flow.';
     } else if (_chdDefect == CongenitalShuntDefect.tetralogyOfFallot &&
         _chdIntervention == ChdIntervention.kneeChestSquat) {
       interventionNote =
-          'Knee-Chest Squatting kinked femoral arteries (↑ SVR) → reduced R→L VSD shunting, raising Aortic SaO2 from 81% to 92%!';
+          'Knee-Chest Squatting kinked femoral arteries (↑ SVR) → reduced R→L VSD shunting, raising Aortic SaO2 from 80% to 92%!';
     }
 
-    final aoSatDisplay = widget.masterVitals != null
-        ? widget.masterVitals!.spo2Pct
-        : ((_chdDefect == CongenitalShuntDefect.tetralogyOfFallot &&
-                _chdIntervention == ChdIntervention.kneeChestSquat)
-            ? 92.0
-            : effectiveDefect.aoSat);
+    final aoSatDisplay = (_chdDefect == CongenitalShuntDefect.eisenmengerSyndrome)
+        ? effectiveDefect.aoSat
+        : (widget.masterVitals != null
+            ? widget.masterVitals!.spo2Pct
+            : ((_chdDefect == CongenitalShuntDefect.tetralogyOfFallot &&
+                    _chdIntervention == ChdIntervention.kneeChestSquat)
+                ? 92.0
+                : effectiveDefect.aoSat));
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
