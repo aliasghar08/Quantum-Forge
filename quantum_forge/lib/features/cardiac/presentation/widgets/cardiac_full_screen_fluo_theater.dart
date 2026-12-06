@@ -66,6 +66,7 @@ class CardiacFullScreenFluoTheater extends StatefulWidget {
   final CardiacMasterVitalsState? masterVitals;
   final ValueChanged<double>? onLaoRaoChanged;
   final ValueChanged<double>? onCranCaudChanged;
+  final double? culpritStenosisFraction;
 
   const CardiacFullScreenFluoTheater({
     super.key,
@@ -82,6 +83,7 @@ class CardiacFullScreenFluoTheater extends StatefulWidget {
     this.masterVitals,
     this.onLaoRaoChanged,
     this.onCranCaudChanged,
+    this.culpritStenosisFraction,
   });
 
   @override
@@ -299,6 +301,7 @@ class _CardiacFullScreenFluoTheaterState extends State<CardiacFullScreenFluoThea
     _laoRaoAngle = widget.laoRaoAngle;
     _cranCaudAngle = widget.cranCaudAngle;
     _cinePhase = widget.cardiacPhase;
+    _syncQcaCalipersFromStenosis();
 
     _cineAnimController = AnimationController(
       vsync: this,
@@ -330,6 +333,27 @@ class _CardiacFullScreenFluoTheaterState extends State<CardiacFullScreenFluoThea
       _cranCaudAngle = widget.cranCaudAngle;
       _syncBridge();
     }
+    if (widget.culpritStenosisFraction != oldWidget.culpritStenosisFraction ||
+        widget.scenario.id != oldWidget.scenario.id ||
+        widget.isRevascularized != oldWidget.isRevascularized) {
+      _syncQcaCalipersFromStenosis();
+    }
+  }
+
+  void _syncQcaCalipersFromStenosis() {
+    final scenarioMax = math.max(
+      widget.scenario.ladStenosisFraction,
+      math.max(widget.scenario.lcxStenosisFraction, widget.scenario.rcaStenosisFraction),
+    );
+    final rawFrac = widget.isRevascularized
+        ? 0.08
+        : (widget.culpritStenosisFraction ?? scenarioMax).clamp(0.0, 0.98);
+    const refSpan = 41.25; // 41.25 * 0.08 = 3.30 mm RVD
+    _qcaRefPoint1 = const Offset(180, 240);
+    _qcaRefPoint2 = const Offset(180 + refSpan, 240);
+    final mldSpan = (refSpan * (1.0 - rawFrac)).clamp(2.5, refSpan);
+    _qcaMldPoint1 = const Offset(200, 280);
+    _qcaMldPoint2 = Offset(200 + mldSpan, 280);
   }
 
   @override

@@ -934,40 +934,48 @@ class _CardiacFullScreenCarmTheaterState
                         child: Row(
                           children: kCArmPresets.map((preset) {
                             final isSel = (_laoRaoAngle - preset.laoRaoAngle)
-                                        .abs() <
-                                    1.0 &&
-                                (_cranCaudAngle - preset.cranCaudAngle).abs() <
-                                    1.0;
+                                        .abs() <=
+                                    2.0 &&
+                                (_cranCaudAngle - preset.cranCaudAngle).abs() <=
+                                    2.0;
                             return Padding(
                               padding: const EdgeInsets.only(right: 6),
                               child: Tooltip(
                                 message:
                                     '${preset.formattedAngles} — Optimizes: ${preset.vesselsOptimized}\n${preset.educationalRationale}',
-                                child: ActionChip(
-                                  label: Text(
-                                    '${preset.name} (${preset.clinicalNickname})',
-                                    style: TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: isSel
-                                          ? FontWeight.bold
-                                          : FontWeight.w500,
+                                child: InkWell(
+                                  onTap: () => _applyPreset(preset),
+                                  borderRadius: BorderRadius.circular(16),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 140),
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    decoration: BoxDecoration(
                                       color: isSel
                                           ? const Color(0xFF00E5FF)
-                                          : Colors.white70,
+                                              .withValues(alpha: 0.24)
+                                          : Colors.white.withValues(alpha: 0.06),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: isSel
+                                            ? const Color(0xFF00E5FF)
+                                            : Colors.white24,
+                                        width: isSel ? 1.5 : 1.0,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${preset.name} (${preset.clinicalNickname})',
+                                      style: TextStyle(
+                                        fontSize: 10.5,
+                                        fontWeight: isSel
+                                            ? FontWeight.bold
+                                            : FontWeight.w500,
+                                        color: isSel
+                                            ? const Color(0xFF00E5FF)
+                                            : Colors.white70,
+                                      ),
                                     ),
                                   ),
-                                  backgroundColor: isSel
-                                      ? const Color(0xFF00E5FF)
-                                          .withValues(alpha: 0.18)
-                                      : Colors.white.withValues(alpha: 0.06),
-                                  side: BorderSide(
-                                    color: isSel
-                                        ? const Color(0xFF00E5FF)
-                                        : Colors.white24,
-                                  ),
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 6, vertical: 2),
-                                  onPressed: () => _applyPreset(preset),
                                 ),
                               ),
                             );

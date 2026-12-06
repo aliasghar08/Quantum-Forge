@@ -76,12 +76,14 @@ class CardiacPresurgicalRehearsalPanel extends StatefulWidget {
   final CardiacMasterVitalsState? masterVitals;
   final double animationPhase;
   final VoidCallback? onLaunchFluoroTheater;
+  final ValueChanged<double>? onCulpritStenosisChanged;
 
   const CardiacPresurgicalRehearsalPanel({
     super.key,
     this.masterVitals,
     this.animationPhase = 0.0,
     this.onLaunchFluoroTheater,
+    this.onCulpritStenosisChanged,
   });
 
   @override
@@ -427,10 +429,22 @@ class _CardiacPresurgicalRehearsalPanelState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildSliderRow('Left Main (LMCA) Stenosis', '${_lmStenosis.round()}%', _lmStenosis, 0, 95, (v) => setState(() => _lmStenosis = v)),
-        _buildSliderRow('Left Anterior Descending (LAD)', '${_ladStenosis.round()}%', _ladStenosis, 0, 99, (v) => setState(() => _ladStenosis = v)),
-        _buildSliderRow('Left Circumflex (LCx)', '${_lcxStenosis.round()}%', _lcxStenosis, 0, 99, (v) => setState(() => _lcxStenosis = v)),
-        _buildSliderRow('Right Coronary Artery (RCA)', '${_rcaStenosis.round()}%', _rcaStenosis, 0, 99, (v) => setState(() => _rcaStenosis = v)),
+        _buildSliderRow('Left Main (LMCA) Stenosis', '${_lmStenosis.round()}%', _lmStenosis, 0, 95, (v) {
+          setState(() => _lmStenosis = v);
+          widget.onCulpritStenosisChanged?.call(math.max(_lmStenosis, math.max(_ladStenosis, math.max(_lcxStenosis, _rcaStenosis))));
+        }),
+        _buildSliderRow('Left Anterior Descending (LAD)', '${_ladStenosis.round()}%', _ladStenosis, 0, 99, (v) {
+          setState(() => _ladStenosis = v);
+          widget.onCulpritStenosisChanged?.call(math.max(_lmStenosis, math.max(_ladStenosis, math.max(_lcxStenosis, _rcaStenosis))));
+        }),
+        _buildSliderRow('Left Circumflex (LCx)', '${_lcxStenosis.round()}%', _lcxStenosis, 0, 99, (v) {
+          setState(() => _lcxStenosis = v);
+          widget.onCulpritStenosisChanged?.call(math.max(_lmStenosis, math.max(_ladStenosis, math.max(_lcxStenosis, _rcaStenosis))));
+        }),
+        _buildSliderRow('Right Coronary Artery (RCA)', '${_rcaStenosis.round()}%', _rcaStenosis, 0, 99, (v) {
+          setState(() => _rcaStenosis = v);
+          widget.onCulpritStenosisChanged?.call(math.max(_lmStenosis, math.max(_ladStenosis, math.max(_lcxStenosis, _rcaStenosis))));
+        }),
         const Divider(color: Color(0xFF334155), height: 16),
         _buildSliderRow('Calcification Arc', '${_calcificationArc.round()}°', _calcificationArc, 0, 360, (v) => setState(() => _calcificationArc = v)),
         _buildSliderRow('Calcium Thickness', '${_calciumThicknessMm.toStringAsFixed(1)} mm', _calciumThicknessMm, 0.2, 1.8, (v) => setState(() => _calciumThicknessMm = v)),

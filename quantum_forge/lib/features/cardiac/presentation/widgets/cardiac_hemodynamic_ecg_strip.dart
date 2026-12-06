@@ -529,7 +529,12 @@ class CardiacHemodynamicEcgStrip extends StatefulWidget {
         break;
       case 'V2':
         scale = 0.55;
-        if (phi >= 0.23 && phi <= 0.31) {
+        if (phi >= 0.23 && phi <= 0.31 &&
+            rhythm != OscilloscopeRhythmType.vfib &&
+            rhythm != OscilloscopeRhythmType.asystole &&
+            rhythm != OscilloscopeRhythmType.vtach &&
+            rhythm != OscilloscopeRhythmType.torsades &&
+            rhythm != OscilloscopeRhythmType.hyperkalemia) {
           final tau = (phi - 0.23) / 0.08;
           return 0.45 * math.sin(tau * math.pi * 0.5) - 1.10 * math.pow(math.sin(tau * math.pi), 1.5);
         }
@@ -1362,6 +1367,9 @@ class _CardiacHemodynamicEcgStripState extends State<CardiacHemodynamicEcgStrip>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
+        // ── 14-Rhythm Selector Bar (also active inside 12-Lead Atlas) ───────
+        _isBlindMode ? _buildBlindExamBar() : _buildRhythmSelectorBar(),
+
         // ── Atlas Callout Bar & Wave Chips ─────────────────────────────────
         _buildAtlasCalloutBar(effectiveSt),
 
@@ -1401,6 +1409,35 @@ class _CardiacHemodynamicEcgStripState extends State<CardiacHemodynamicEcgStrip>
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
+                Container(
+                  key: const Key('ecg_atlas_active_rhythm_badge'),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: (_currentRhythm == OscilloscopeRhythmType.nsr
+                            ? const Color(0xFF00E676)
+                            : const Color(0xFFFFB300))
+                        .withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: _currentRhythm == OscilloscopeRhythmType.nsr
+                          ? const Color(0xFF00E676)
+                          : const Color(0xFFFFB300),
+                      width: 0.9,
+                    ),
+                  ),
+                  child: Text(
+                    _currentRhythm.label.toUpperCase(),
+                    style: TextStyle(
+                      color: _currentRhythm == OscilloscopeRhythmType.nsr
+                          ? const Color(0xFF00E676)
+                          : const Color(0xFFFFD54F),
+                      fontSize: 8.5,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'monospace',
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
                   decoration: BoxDecoration(
@@ -1572,7 +1609,21 @@ class _CardiacHemodynamicEcgStripState extends State<CardiacHemodynamicEcgStrip>
         : 'Full 12-Lead Diagnostic Trace: 25 mm/s · 10 mm/mV · Synchronized 1:1 Phase Playhead';
 
     String vectorPathology = 'Normal baseline vector: frontal plane axis +58° aligned with Lead II.';
-    if (widget.scenario.id.contains('anterior_mi')) {
+    if (_currentRhythm == OscilloscopeRhythmType.hyperkalemia) {
+      vectorPathology = 'Hyperkalemia (K+ > 6.5 mEq/L): Tall peaked tented T waves in V2–V5, flattened P waves, and widened QRS.';
+    } else if (_currentRhythm == OscilloscopeRhythmType.hypokalemia) {
+      vectorPathology = 'Hypokalemia (K+ < 2.5 mEq/L): Flattened/inverted T waves, ST depression, and prominent U waves in V2–V4.';
+    } else if (_currentRhythm == OscilloscopeRhythmType.avb1) {
+      vectorPathology = '1st-Degree AV Block: Prolonged PR interval (>200 ms) with 1:1 AV conduction across all 12 leads.';
+    } else if (_currentRhythm == OscilloscopeRhythmType.svt) {
+      vectorPathology = 'Supraventricular Tachycardia (SVT): Narrow-complex tachycardia >150 bpm with retrograde/buried P waves.';
+    } else if (_currentRhythm == OscilloscopeRhythmType.afib) {
+      vectorPathology = 'Atrial Fibrillation: Irregularly irregular R-R intervals with absent P waves and fibrillatory baseline.';
+    } else if (_currentRhythm == OscilloscopeRhythmType.vtach) {
+      vectorPathology = 'Monomorphic Ventricular Tachycardia: Wide QRS (>160 ms) with AV dissociation and concordance in V1–V6.';
+    } else if (_currentRhythm == OscilloscopeRhythmType.avb3Complete) {
+      vectorPathology = '3rd-Degree Complete Heart Block: Complete AV dissociation with slow ventricular escape rhythm.';
+    } else if (widget.scenario.id.contains('anterior_mi')) {
       vectorPathology = 'Anterior STEMI (LAD): ST elevation in V1–V4 with hyperacute T waves; reciprocal depression in III & aVF.';
     } else if (widget.scenario.id.contains('inferior_mi')) {
       vectorPathology = 'Inferior STEMI (RCA): ST elevation in II, III, aVF (III > II); reciprocal ST depression in I & aVL.';

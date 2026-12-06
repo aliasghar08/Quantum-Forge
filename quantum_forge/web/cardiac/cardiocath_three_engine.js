@@ -2108,7 +2108,8 @@
       if (this.valvesGroup) this.valvesGroup.visible = isChambers || isAnat || isFlow || isDoppler || isCutawayEM;
       if (this.ribcageGroup) this.ribcageGroup.visible = isAnat;
       if (this.conductionGroup) this.conductionGroup.visible = isCond || isCutawayEM;
-      if (this.flowParticlesGroup) this.flowParticlesGroup.visible = isFlow || isCond || isAnat || isCoronaries;
+      if (this.flowParticlesGroup) this.flowParticlesGroup.visible = isFlow;
+      if (this.vortexGroup) this.vortexGroup.visible = (isFlow || isChambers);
       if (this.coronaryGroup) this.coronaryGroup.visible = isCoronaries || isAnat || isFlow || isIschemia;
       if (this.vesselsGroup) this.vesselsGroup.visible = !isCond && !isIschemia;
       if (this.ischemiaGroup) this.ischemiaGroup.visible = isIschemia;
@@ -2327,20 +2328,24 @@
           }
         }
 
-        // Animate Intracardiac Vortex & LVOT particles
-        if (this.vortexGroup && (this.viewMode === 'bloodFlow' || this.viewMode === 'chambers' || this.cutawayDepth > 0.05)) {
-          if (this.vortexPoints) {
-            const isDiastole = (phi >= 0.50 && phi <= 0.92);
-            this.vortexPoints.visible = isDiastole;
-            if (isDiastole) {
-              this.vortexPoints.rotation.y += 0.045;
+        // Animate Intracardiac Vortex & LVOT particles (strictly gated to bloodFlow / chambers)
+        if (this.vortexGroup) {
+          const showVortex = (this.viewMode === 'bloodFlow' || this.viewMode === 'chambers');
+          this.vortexGroup.visible = showVortex;
+          if (showVortex) {
+            if (this.vortexPoints) {
+              const isDiastole = (phi >= 0.50 && phi <= 0.92);
+              this.vortexPoints.visible = isDiastole;
+              if (isDiastole) {
+                this.vortexPoints.rotation.y += 0.045;
+              }
             }
-          }
-          if (this.lvotPoints) {
-            const isSystole = (phi >= 0.20 && phi <= 0.52);
-            this.lvotPoints.visible = isSystole;
-            if (isSystole) {
-              this.lvotPoints.rotation.y += 0.025;
+            if (this.lvotPoints) {
+              const isSystole = (phi >= 0.20 && phi <= 0.52);
+              this.lvotPoints.visible = isSystole;
+              if (isSystole) {
+                this.lvotPoints.rotation.y += 0.025;
+              }
             }
           }
         }

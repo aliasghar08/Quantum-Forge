@@ -89,6 +89,8 @@ class _CardiacFullScreenHeartTheaterState
   void initState() {
     super.initState();
     _currentPhase = widget.cardiacPhase;
+    _viewMode = HeartViewMode.anatomy;
+    _cutawayFraction = 0.0;
 
     _phaseAnimController = AnimationController(
       vsync: this,
@@ -216,6 +218,41 @@ class _CardiacFullScreenHeartTheaterState
     _threeBridge?.focusLandmark(landmark.id);
   }
 
+  List<ProjectedLandmark> _declutterProjectedTags(List<ProjectedLandmark> tags, Size size) {
+    final placed = List<ProjectedLandmark>.from(tags);
+
+    const minDx = 110.0;
+    const minDy = 24.0;
+    final maxY = math.max(120.0, size.height - 135.0);
+    for (int iter = 0; iter < 6; iter++) {
+      for (int i = 0; i < placed.length; i++) {
+        for (int j = i + 1; j < placed.length; j++) {
+          final a = placed[i];
+          final b = placed[j];
+          if ((a.x - b.x).abs() < minDx && (a.y - b.y).abs() < minDy) {
+            final dir = (b.y >= a.y) ? 1.0 : -1.0;
+            final shift = (minDy - (a.y - b.y).abs()) * 0.52;
+            final ay = (a.y - dir * shift).clamp(76.0, maxY);
+            final by = (b.y + dir * shift).clamp(76.0, maxY);
+            placed[i] = ProjectedLandmark(
+              id: a.id, name: a.name, category: a.category,
+              x: a.x, y: ay, normX: a.normX, normY: ay / math.max(1.0, size.height),
+              depth: a.depth, visible: a.visible,
+              bloodSupply: a.bloodSupply, description: a.description, clinicalPearl: a.clinicalPearl,
+            );
+            placed[j] = ProjectedLandmark(
+              id: b.id, name: b.name, category: b.category,
+              x: b.x, y: by, normX: b.normX, normY: by / math.max(1.0, size.height),
+              depth: b.depth, visible: b.visible,
+              bloodSupply: b.bloodSupply, description: b.description, clinicalPearl: b.clinicalPearl,
+            );
+          }
+        }
+      }
+    }
+    return placed;
+  }
+
   String _getCardiacPhaseLabel(double phase) {
     if (phase < 0.12) return 'Isovolumetric Contraction (S1)';
     if (phase < 0.38) return 'Systolic Rapid Ejection';
@@ -267,6 +304,9 @@ class _CardiacFullScreenHeartTheaterState
                 ))
             .where((p) => p.visible)
             .toList();
+      }
+      if (projectedTags.length > 1) {
+        projectedTags = _declutterProjectedTags(projectedTags, size);
       }
     }
 

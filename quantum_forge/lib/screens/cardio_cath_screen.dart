@@ -15,6 +15,7 @@
 // ============================================================================
 
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:quantum_forge/core/services/history_activity_logger.dart';
@@ -654,7 +655,16 @@ class CardioCathScreenState extends State<CardioCathScreen>
     );
   }
 
+  double? _presurgicalStenosisPct;
+
   void _openFullScreenFluoTheater() {
+    final scenarioMax = math.max(
+      _activeScenario.ladStenosisFraction,
+      math.max(_activeScenario.lcxStenosisFraction, _activeScenario.rcaStenosisFraction),
+    );
+    final culpritFrac = _presurgicalStenosisPct != null
+        ? (_presurgicalStenosisPct! / 100.0).clamp(0.0, 0.99)
+        : scenarioMax;
     Navigator.of(context).push(
       PageRouteBuilder(
         opaque: false,
@@ -674,6 +684,7 @@ class CardioCathScreenState extends State<CardioCathScreen>
               isRevascularized: _isRevascularized,
               onSimulatePci: _simulatePciDeployment,
               masterVitals: _masterVitals,
+              culpritStenosisFraction: culpritFrac,
               onLaoRaoChanged: (val) => setState(() => _laoRaoAngle = val),
               onCranCaudChanged: (val) => setState(() => _cranCaudAngle = val),
             ),
@@ -1118,6 +1129,7 @@ class CardioCathScreenState extends State<CardioCathScreen>
               animationPhase: _cardiacAnimController.value,
               masterVitals: _masterVitals,
               onLaunchFluoroTheater: _openFullScreenFluoTheater,
+              onCulpritStenosisChanged: (pct) => setState(() => _presurgicalStenosisPct = pct),
             ),
 
             const SizedBox(height: 12),
