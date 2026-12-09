@@ -28,6 +28,15 @@ import 'package:quantum_forge/features/nephro/data/nephro_master_vitals_state.da
 
 export 'package:quantum_forge/features/nephro/data/nephro_master_vitals_state.dart';
 
+enum NeuroSodiumSyndrome {
+  none('Normonatremia'),
+  siadh('SIADH (Euvolemic Hyponatremia)'),
+  csw('Cerebral Salt Wasting (Hypovolemic)');
+
+  final String label;
+  const NeuroSodiumSyndrome(this.label);
+}
+
 /// Unified Multi-Organ Digital Patient State connecting Cardio, Neuro, Pulmo, and Renal.
 class MultiOrganPatientState extends ChangeNotifier {
   static final MultiOrganPatientState instance = MultiOrganPatientState._internal();
@@ -50,13 +59,23 @@ class MultiOrganPatientState extends ChangeNotifier {
   bool _hasEmbolicRisk = false;
   int _cha2ds2VascScore = 0;
 
-  // Cushing reflex state
+  // Cushing reflex & Neuro-Whole-Body Coupling state
   bool _isCushingReflexActive = false;
+  bool _isAutonomicDysreflexiaActive = false;
+  bool _isPhrenicHypoventilationActive = false;
+  NeuroSodiumSyndrome _neuroSodiumSyndrome = NeuroSodiumSyndrome.none;
+  double _serumSodiumMeqL = 139.0;
+  double _urineOsmolalityMosmKg = 420.0;
 
   bool get isCoupled => _isCoupled;
   bool get hasEmbolicRisk => _hasEmbolicRisk;
   int get cha2ds2VascScore => _cha2ds2VascScore;
   bool get isCushingReflexActive => _isCushingReflexActive;
+  bool get isAutonomicDysreflexiaActive => _isAutonomicDysreflexiaActive;
+  bool get isPhrenicHypoventilationActive => _isPhrenicHypoventilationActive;
+  NeuroSodiumSyndrome get neuroSodiumSyndrome => _neuroSodiumSyndrome;
+  double get serumSodiumMeqL => _serumSodiumMeqL;
+  double get urineOsmolalityMosmKg => _urineOsmolalityMosmKg;
 
   void toggleCoupling() {
     _isCoupled = !_isCoupled;
@@ -284,5 +303,79 @@ class MultiOrganPatientState extends ChangeNotifier {
         paco2: paco2,
       );
     }
+  }
+
+  /// T6+ Autonomic Dysreflexia: paroxysmal SBP > 200 mmHg + baroreflex bradycardia (HR < 50 bpm)
+  void triggerAutonomicDysreflexia(bool active) {
+    _isAutonomicDysreflexiaActive = active;
+    if (active && _isCoupled) {
+      cardiacVitals.setBloodPressure(214.0, 118.0);
+      cardiacVitals.setHeartRate(44.0);
+      neuroVitals.setManualMap(150.0);
+    } else if (!active && _isCoupled) {
+      cardiacVitals.setBloodPressure(120.0, 78.0);
+      cardiacVitals.setHeartRate(74.0);
+    }
+    notifyListeners();
+  }
+
+  /// C3-C5 Phrenic Nerve Lesion: diaphragmatic hypoventilation, rising PaCO2 & respiratory acidosis
+  void triggerPhrenicHypoventilation(bool active) {
+    _isPhrenicHypoventilationActive = active;
+    if (active && _isCoupled) {
+      pulmoVitals.setVentilatorSettings(tidalVolumeMl: 250.0, setRespRate: 8);
+      neuroVitals.setManualPaCO2(58.0);
+      nephroVitals.setManualValues(ph: 7.24, paco2: 58.0);
+    } else if (!active && _isCoupled) {
+      pulmoVitals.setVentilatorSettings(tidalVolumeMl: 460.0, setRespRate: 14);
+      neuroVitals.setManualPaCO2(40.0);
+      nephroVitals.setManualValues(ph: 7.40, paco2: 40.0);
+    }
+    notifyListeners();
+  }
+
+  /// SAH / Severe TBI -> SIADH vs. Cerebral Salt Wasting (CSW)
+  void applySodiumSyndrome(NeuroSodiumSyndrome syndrome) {
+    _neuroSodiumSyndrome = syndrome;
+    switch (syndrome) {
+      case NeuroSodiumSyndrome.siadh:
+        _serumSodiumMeqL = 123.0;
+        _urineOsmolalityMosmKg = 680.0;
+        break;
+      case NeuroSodiumSyndrome.csw:
+        _serumSodiumMeqL = 121.0;
+        _urineOsmolalityMosmKg = 540.0;
+        if (_isCoupled) {
+          nephroVitals.setManualValues(urineOutput: 2.8);
+          cardiacVitals.setBloodPressure(96.0, 58.0);
+        }
+        break;
+      case NeuroSodiumSyndrome.none:
+        _serumSodiumMeqL = 139.0;
+        _urineOsmolalityMosmKg = 420.0;
+        break;
+    }
+    notifyListeners();
+  }
+
+  void applyHypertonicSaline3Pct() {
+    _serumSodiumMeqL = math.min(142.0, _serumSodiumMeqL + 6.0);
+    if (_isCoupled) {
+      neuroVitals.setManualIcp(math.max(10.0, neuroVitals.icpMmHg - 5.0));
+    }
+    notifyListeners();
+  }
+
+  void applyFluidRestriction() {
+    if (_neuroSodiumSyndrome == NeuroSodiumSyndrome.siadh) {
+      _serumSodiumMeqL = math.min(138.0, _serumSodiumMeqL + 5.0);
+    } else if (_neuroSodiumSyndrome == NeuroSodiumSyndrome.csw) {
+      // Fluid restriction worsens CSW hypovolemia & vasospasm risk!
+      _serumSodiumMeqL = math.max(116.0, _serumSodiumMeqL - 2.0);
+      if (_isCoupled) {
+        cardiacVitals.setBloodPressure(84.0, 50.0);
+      }
+    }
+    notifyListeners();
   }
 }

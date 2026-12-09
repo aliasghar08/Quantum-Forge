@@ -13,6 +13,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'neuro_master_vitals_state.dart';
+import '../../data/neuro_faculty_case_codec.dart';
 
 class NeuroFrontierNeurosurgeryPanel extends StatefulWidget {
   final NeuroMasterVitalsState vitals;
@@ -390,27 +391,30 @@ class _NeuroFrontierNeurosurgeryPanelState
                   const Text('DBS STEREOTACTIC TARGET & DIRECTIONAL LEAD',
                       style: TextStyle(color: Color(0xFF38BDF8), fontSize: 10, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 6),
-                  Row(
-                    children: [
-                      const Text('Target Nucleus: ', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
-                      ChoiceChip(
-                        label: const Text('STN (Parkinson)', style: TextStyle(fontSize: 9.5)),
-                        selected: _dbsTargetNucleus == 'STN',
-                        onSelected: (s) => setState(() => _dbsTargetNucleus = 'STN'),
-                      ),
-                      const SizedBox(width: 4),
-                      ChoiceChip(
-                        label: const Text('GPi (Dystonia)', style: TextStyle(fontSize: 9.5)),
-                        selected: _dbsTargetNucleus == 'GPi',
-                        onSelected: (s) => setState(() => _dbsTargetNucleus = 'GPi'),
-                      ),
-                      const SizedBox(width: 4),
-                      ChoiceChip(
-                        label: const Text('VIM (Tremor)', style: TextStyle(fontSize: 9.5)),
-                        selected: _dbsTargetNucleus == 'VIM',
-                        onSelected: (s) => setState(() => _dbsTargetNucleus = 'VIM'),
-                      ),
-                    ],
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        const Text('Target Nucleus: ', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+                        ChoiceChip(
+                          label: const Text('STN (Parkinson)', style: TextStyle(fontSize: 9.5)),
+                          selected: _dbsTargetNucleus == 'STN',
+                          onSelected: (s) => setState(() => _dbsTargetNucleus = 'STN'),
+                        ),
+                        const SizedBox(width: 4),
+                        ChoiceChip(
+                          label: const Text('GPi (Dystonia)', style: TextStyle(fontSize: 9.5)),
+                          selected: _dbsTargetNucleus == 'GPi',
+                          onSelected: (s) => setState(() => _dbsTargetNucleus = 'GPi'),
+                        ),
+                        const SizedBox(width: 4),
+                        ChoiceChip(
+                          label: const Text('VIM (Tremor)', style: TextStyle(fontSize: 9.5)),
+                          selected: _dbsTargetNucleus == 'VIM',
+                          onSelected: (s) => setState(() => _dbsTargetNucleus = 'VIM'),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text('Active Contact: C$_activeContactIndex (${_activeContactIndex == 0 ? "Ventral" : (_activeContactIndex == 3 ? "Dorsal" : "Mid-Nucleus")})',
@@ -746,21 +750,24 @@ class _NeuroFrontierNeurosurgeryPanelState
                     ],
                   ),
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      const Text('Role: ', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
-                      ChoiceChip(
-                        label: const Text('Attending Neurosurgeon', style: TextStyle(fontSize: 9.5)),
-                        selected: _isAttendingRole,
-                        onSelected: (s) => setState(() => _isAttendingRole = true),
-                      ),
-                      const SizedBox(width: 6),
-                      ChoiceChip(
-                        label: const Text('Resident / Fellow', style: TextStyle(fontSize: 9.5)),
-                        selected: !_isAttendingRole,
-                        onSelected: (s) => setState(() => _isAttendingRole = false),
-                      ),
-                    ],
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        const Text('Role: ', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 10)),
+                        ChoiceChip(
+                          label: const Text('Attending Neurosurgeon', style: TextStyle(fontSize: 9.5)),
+                          selected: _isAttendingRole,
+                          onSelected: (s) => setState(() => _isAttendingRole = true),
+                        ),
+                        const SizedBox(width: 6),
+                        ChoiceChip(
+                          label: const Text('Resident / Fellow', style: TextStyle(fontSize: 9.5)),
+                          selected: !_isAttendingRole,
+                          onSelected: (s) => setState(() => _isAttendingRole = false),
+                        ),
+                      ],
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Row(
@@ -774,6 +781,19 @@ class _NeuroFrontierNeurosurgeryPanelState
                         onChanged: (v) => setState(() => _controlsHandedOver = v),
                       ),
                     ],
+                  ),
+                  const SizedBox(height: 8),
+                  ElevatedButton.icon(
+                    key: const Key('neuro_faculty_case_builder_btn'),
+                    icon: const Icon(Icons.share_rounded, size: 14, color: Color(0xFF00E5FF)),
+                    label: const Text('Zero-PHI Faculty Case Builder (?case=)', style: TextStyle(fontSize: 10.5)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF1E293B),
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Color(0xFF00E5FF), width: 1.0),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    ),
+                    onPressed: () => _openFacultyCaseBuilder(context),
                   ),
                 ],
               ),
@@ -872,9 +892,152 @@ class _NeuroFrontierNeurosurgeryPanelState
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 9.5)),
-          Text(val, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.bold, fontFamily: 'Courier')),
+          Flexible(
+            child: Text(
+              label,
+              style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 9.5),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              val,
+              style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.bold, fontFamily: 'Courier'),
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.end,
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  void _openFacultyCaseBuilder(BuildContext context) {
+    final titleCtrl = TextEditingController(text: 'Left M1 LVO + Penumbra Mismatch');
+    final rubricCtrl = TextEditingController(text: 'Maintain CPP > 65 mmHg; deploy Solitaire thrombectomy');
+    String scenarioId = 'left_m1_stroke';
+    String imagingId = 'ncct_hyperdense_m1';
+    double mapVal = widget.vitals.mapMmHg;
+    double icpVal = widget.vitals.icpMmHg;
+
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final spec = NeuroFacultyCaseSpec(
+            title: titleCtrl.text.trim().isEmpty ? 'Faculty Case' : titleCtrl.text.trim(),
+            scenarioId: scenarioId,
+            mapMmHg: mapVal,
+            icpMmHg: icpVal,
+            paco2MmHg: 40.0,
+            gcsScore: 10,
+            imagingPresetId: imagingId,
+            tcdNote: 'MCA MFV 145 cm/s | Lindegaard 3.4',
+            qeegNote: 'Left hemispheric delta slowing (ADR 0.32)',
+            pnsNote: 'Intact peripheral conduction',
+            osceRubricTarget: rubricCtrl.text.trim(),
+          );
+          final shareUrl = spec.toShareableUrl();
+          return AlertDialog(
+            backgroundColor: const Color(0xFF0F172A),
+            title: const Text(
+              'Zero-PHI Faculty Case Builder (?case=)',
+              style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold),
+            ),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Encodes vitals, pathology, neuroimaging preset, and OSCE rubric into a client-side URL with zero server-side PHI.',
+                      style: TextStyle(color: Colors.white60, fontSize: 11),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: titleCtrl,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      decoration: const InputDecoration(
+                        labelText: 'Case Title',
+                        labelStyle: TextStyle(color: Color(0xFF38BDF8), fontSize: 11),
+                      ),
+                      onChanged: (_) => setDlgState(() {}),
+                    ),
+                    const SizedBox(height: 8),
+                    DropdownButtonFormField<String>(
+                      initialValue: scenarioId,
+                      dropdownColor: const Color(0xFF1E293B),
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      decoration: const InputDecoration(
+                        labelText: 'Active Pathology Scenario',
+                        labelStyle: TextStyle(color: Color(0xFF38BDF8), fontSize: 11),
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: 'left_m1_stroke', child: Text('Acute Left M1 Stroke')),
+                        DropdownMenuItem(value: 'ruptured_acom_sah', child: Text('Ruptured ACom SAH')),
+                        DropdownMenuItem(value: 'status_epilepticus', child: Text('Status Epilepticus')),
+                        DropdownMenuItem(value: 'uncal_herniation', child: Text('Uncal Herniation')),
+                      ],
+                      onChanged: (v) => setDlgState(() => scenarioId = v ?? 'left_m1_stroke'),
+                    ),
+                    const SizedBox(height: 8),
+                    Text('MAP: ${mapVal.round()} mmHg | ICP: ${icpVal.round()} mmHg',
+                        style: const TextStyle(color: Colors.white70, fontSize: 11)),
+                    Slider(
+                      value: icpVal,
+                      min: 5,
+                      max: 40,
+                      activeColor: const Color(0xFFF59E0B),
+                      onChanged: (v) => setDlgState(() => icpVal = v),
+                    ),
+                    TextField(
+                      controller: rubricCtrl,
+                      style: const TextStyle(color: Colors.white, fontSize: 12),
+                      decoration: const InputDecoration(
+                        labelText: 'OSCE Grading Rubric Target',
+                        labelStyle: TextStyle(color: Color(0xFF10B981), fontSize: 11),
+                      ),
+                      onChanged: (_) => setDlgState(() {}),
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF060911),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: const Color(0xFF1E293B)),
+                      ),
+                      child: SelectableText(
+                        shareUrl,
+                        style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 9.5, fontFamily: 'monospace'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('Close'),
+              ),
+              FilledButton.icon(
+                icon: const Icon(Icons.copy_rounded, size: 14),
+                label: const Text('Copy ?case= Link'),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: shareUrl));
+                  Navigator.of(ctx).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Zero-PHI Faculty ?case= URL copied!')),
+                  );
+                },
+              ),
+            ],
+          );
+        },
       ),
     );
   }

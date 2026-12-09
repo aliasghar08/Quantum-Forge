@@ -13,6 +13,8 @@
 import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/core/performance/adaptive_quality_governor.dart';
+import 'package:quantum_forge/core/services/js_loader_service.dart';
 import '../../data/neuro_pathology_models.dart';
 import 'neuro_three_engine.dart';
 import 'neuro_clinical_info_system.dart';
@@ -47,17 +49,61 @@ class Neuro3DBrainViewport extends StatefulWidget {
 
 class _Neuro3DBrainViewportState extends State<Neuro3DBrainViewport> {
   NeuroLabThreeBridge? _bridge;
+  bool _jsReady = false;
+  bool _lowFpsFallback = false;
+  double _cutawayFraction = 0.0;
 
   @override
   void initState() {
     super.initState();
+    AdaptiveQualityGovernor.instance.budgetNotifier.addListener(_onQualityBudgetChanged);
     if (kIsWeb) {
-      NeuroLabThreeBridge.ensureViewFactories();
+      if (NeuroLabThreeBridge.isSupported) {
+        _jsReady = true;
+        NeuroLabThreeBridge.ensureViewFactories();
+      } else {
+        JsLoaderService.ensureScriptLoaded('neuro/neurolab_three_engine.js?v=2.0.0').then((_) {
+          if (!mounted) return;
+          if (NeuroLabThreeBridge.isSupported) {
+            NeuroLabThreeBridge.ensureViewFactories();
+            setState(() => _jsReady = true);
+          }
+        });
+      }
     }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final routeActive = ModalRoute.of(context)?.isCurrent ?? true;
+    final tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if (routeActive && tickerEnabled && !_lowFpsFallback) {
+      _bridge?.resumeRenderLoop();
+    } else {
+      _bridge?.pauseRenderLoop();
+    }
+  }
+
+  void _onQualityBudgetChanged() {
+    final b = _bridge ?? NeuroLabThreeBridge.latestBrainBridge;
+    if (b == null) return;
+    final budget = AdaptiveQualityGovernor.instance.currentBudget;
+    b.setQualityBudget(
+      tierName: budget.tier.shortName,
+      maxWebGlPixelRatio: budget.maxWebGlPixelRatio,
+      sphereSegments: budget.sphereSegments,
+    );
   }
 
   void _onPlatformViewCreated(int id) {
     _bridge = NeuroLabThreeBridge.forBrainView(id) ?? NeuroLabThreeBridge.latestBrainBridge;
+    _bridge?.setLowFpsFallback(() {
+      if (mounted) {
+        setState(() => _lowFpsFallback = true);
+      }
+    });
+    _onQualityBudgetChanged();
     _syncBridgeState();
   }
 
@@ -67,6 +113,7 @@ class _Neuro3DBrainViewportState extends State<Neuro3DBrainViewport> {
     b.setLayer(widget.selectedLayer.id);
     b.setAneurysmActive(widget.scenario.hasAneurysm);
     b.setM1OcclusionActive(widget.scenario.hasM1Occlusion && !widget.isThrombectomized);
+    b.setCutawayDepth(_cutawayFraction);
     if (widget.isThrombectomized) {
       b.deployThrombectomy();
     }
@@ -86,8 +133,17 @@ class _Neuro3DBrainViewportState extends State<Neuro3DBrainViewport> {
     }
   }
 
-  void _openFullScreenTheater() {
-    Navigator.of(context).push(
+  @override
+  void dispose() {
+    AdaptiveQualityGovernor.instance.budgetNotifier.removeListener(_onQualityBudgetChanged);
+    _bridge?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openFullScreenTheater() async {
+    final initialCam = _bridge?.getCameraState();
+    _bridge?.pauseRenderLoop();
+    final result = await Navigator.of(context).push<Map<String, dynamic>>(
       PageRouteBuilder(
         opaque: false,
         barrierColor: Colors.black.withValues(alpha: 0.88),
@@ -103,11 +159,28 @@ class _Neuro3DBrainViewportState extends State<Neuro3DBrainViewport> {
               onDeployThrombectomy: widget.onDeployThrombectomy,
               onDeployCoils: widget.onDeployCoils,
               vitals: widget.vitals,
+              initialCameraState: initialCam,
+              initialCutawayFraction: _cutawayFraction,
             ),
           );
         },
       ),
     );
+    if (!mounted) return;
+    if (result != null) {
+      final returnedCutaway = result['cutaway'] as double?;
+      if (returnedCutaway != null) {
+        _cutawayFraction = returnedCutaway;
+        _bridge?.setCutawayDepth(_cutawayFraction);
+      }
+      final returnedCam = result['cameraState'] as Map<String, double>?;
+      if (returnedCam != null) {
+        _bridge?.setCameraState(returnedCam);
+      }
+    }
+    if (!_lowFpsFallback) {
+      _bridge?.resumeRenderLoop();
+    }
   }
 
   @override
@@ -123,7 +196,7 @@ class _Neuro3DBrainViewportState extends State<Neuro3DBrainViewport> {
         children: [
           // 3D Canvas / PlatformView or Fallback
           Positioned.fill(
-            child: kIsWeb
+            child: (kIsWeb && _jsReady && !_lowFpsFallback)
                 ? HtmlElementView(
                     viewType: NeuroLabThreeBridge.brainViewType,
                     onPlatformViewCreated: _onPlatformViewCreated,

@@ -199,6 +199,113 @@ class NeuroLabThreeBridge {
     } catch (_) {}
   }
 
+  void pauseRenderLoop() {
+    if (_viewer == null) return;
+    try {
+      _viewer!.callMethod('pauseRenderLoop'.toJS);
+    } catch (_) {}
+  }
+
+  void resumeRenderLoop() {
+    if (_viewer == null) return;
+    try {
+      _viewer!.callMethod('resumeRenderLoop'.toJS);
+    } catch (_) {}
+  }
+
+  void setQualityBudget({
+    required String tierName,
+    required double maxWebGlPixelRatio,
+    required int sphereSegments,
+  }) {
+    if (_viewer == null) return;
+    try {
+      final budget = JSObject();
+      budget.setProperty('tierName'.toJS, tierName.toJS);
+      budget.setProperty('maxWebGlPixelRatio'.toJS, maxWebGlPixelRatio.toJS);
+      budget.setProperty('sphereSegments'.toJS, sphereSegments.toJS);
+      _viewer!.callMethod('setQualityBudget'.toJS, budget);
+    } catch (_) {}
+  }
+
+  void setLowFpsFallback(void Function()? callback) {
+    if (_viewer == null) return;
+    try {
+      if (callback == null) {
+        _viewer!.callMethod('setLowFpsFallback'.toJS, null);
+      } else {
+        _viewer!.callMethod('setLowFpsFallback'.toJS, (() => callback()).toJS);
+      }
+    } catch (_) {}
+  }
+
+  void setCutawayDepth(double depth) {
+    if (_viewer == null) return;
+    try {
+      _viewer!.callMethod('setCutawayDepth'.toJS, depth.toJS);
+    } catch (_) {}
+  }
+
+  Map<String, double>? getCameraState() {
+    if (_viewer == null) return null;
+    try {
+      final res = _viewer!.callMethod('getCameraState'.toJS) as JSObject?;
+      if (res == null) return null;
+      return {
+        'px': (res.getProperty('px'.toJS) as JSNumber?)?.toDartDouble ?? 0.0,
+        'py': (res.getProperty('py'.toJS) as JSNumber?)?.toDartDouble ?? 15.0,
+        'pz': (res.getProperty('pz'.toJS) as JSNumber?)?.toDartDouble ?? 55.0,
+        'tx': (res.getProperty('tx'.toJS) as JSNumber?)?.toDartDouble ?? 0.0,
+        'ty': (res.getProperty('ty'.toJS) as JSNumber?)?.toDartDouble ?? 2.0,
+        'tz': (res.getProperty('tz'.toJS) as JSNumber?)?.toDartDouble ?? 0.0,
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void setCameraState(Map<String, double>? state) {
+    if (_viewer == null || state == null) return;
+    try {
+      final obj = JSObject();
+      state.forEach((k, v) => obj.setProperty(k.toJS, v.toJS));
+      _viewer!.callMethod('setCameraState'.toJS, obj);
+    } catch (_) {}
+  }
+
+  List<Map<String, dynamic>> projectLandmarks(List<Map<String, dynamic>> landmarks) {
+    if (_viewer == null) return const [];
+    try {
+      final jsArr = landmarks.map((lm) {
+        final obj = JSObject();
+        obj.setProperty('id'.toJS, (lm['id']?.toString() ?? '').toJS);
+        obj.setProperty('label'.toJS, (lm['label']?.toString() ?? '').toJS);
+        obj.setProperty('x'.toJS, ((lm['x'] as num?)?.toDouble() ?? 0.0).toJS);
+        obj.setProperty('y'.toJS, ((lm['y'] as num?)?.toDouble() ?? 0.0).toJS);
+        obj.setProperty('z'.toJS, ((lm['z'] as num?)?.toDouble() ?? 0.0).toJS);
+        return obj;
+      }).toList().toJS;
+      final res = _viewer!.callMethod('projectLandmarks'.toJS, jsArr) as JSArray?;
+      if (res == null) return const [];
+      final out = <Map<String, dynamic>>[];
+      for (final item in res.toDart) {
+        final o = item as JSObject;
+        out.add({
+          'id': (o.getProperty('id'.toJS) as JSString?)?.toDart ?? '',
+          'anchorX': (o.getProperty('anchorX'.toJS) as JSNumber?)?.toDartDouble ?? 0.0,
+          'anchorY': (o.getProperty('anchorY'.toJS) as JSNumber?)?.toDartDouble ?? 0.0,
+          'labelX': (o.getProperty('labelX'.toJS) as JSNumber?)?.toDartDouble ?? 0.0,
+          'labelY': (o.getProperty('labelY'.toJS) as JSNumber?)?.toDartDouble ?? 0.0,
+          'opacity': (o.getProperty('opacity'.toJS) as JSNumber?)?.toDartDouble ?? 1.0,
+          'interactive': (o.getProperty('interactive'.toJS) as JSBoolean?)?.toDart ?? true,
+        });
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   void handleResize() {
     if (_viewer == null) return;
     try {

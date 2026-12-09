@@ -24,14 +24,17 @@
 // ============================================================================
 
 import 'dart:math' as math;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:quantum_forge/core/performance/adaptive_quality_governor.dart';
 import 'package:quantum_forge/core/services/editorial_guide_linker.dart';
 import 'package:quantum_forge/core/services/url_service.dart';
 import '../../data/neuro_pathology_models.dart';
 import '../../data/neuro_brain_landmark_models.dart';
 import 'neuro_brain_theater_painter.dart';
 import 'neuro_master_vitals_state.dart';
+import 'neuro_three_engine.dart';
 import 'package:quantum_forge/features/organ_articles/presentation/organ_structure_article_screen.dart';
 
 export '../../data/neuro_brain_landmark_models.dart';
@@ -46,6 +49,8 @@ class NeuroFullScreenBrainTheater extends StatefulWidget {
   final VoidCallback? onDeployThrombectomy;
   final VoidCallback? onDeployCoils;
   final NeuroMasterVitalsState? vitals;
+  final Map<String, double>? initialCameraState;
+  final double initialCutawayFraction;
 
   const NeuroFullScreenBrainTheater({
     super.key,
@@ -57,6 +62,8 @@ class NeuroFullScreenBrainTheater extends StatefulWidget {
     this.onDeployThrombectomy,
     this.onDeployCoils,
     this.vitals,
+    this.initialCameraState,
+    this.initialCutawayFraction = 0.0,
   });
 
   @override
@@ -85,6 +92,8 @@ class _NeuroFullScreenBrainTheaterState
 
   NeuroLandmarkTag? _selectedTag;
   final FocusNode _focusNode = FocusNode();
+  NeuroLabThreeBridge? _threeBridge;
+  bool _lowFpsFallback = false;
 
   static const List<NeuroLandmarkTag> kNeuroTags = kDefaultNeuroBrainTags;
 
@@ -94,6 +103,48 @@ class _NeuroFullScreenBrainTheaterState
     _selectedLayer = widget.selectedLayer;
     _isThrombectomized = widget.isThrombectomized;
     _isCoiled = widget.isCoiled;
+    _cutawayFraction = widget.initialCutawayFraction;
+    if (kIsWeb) {
+      NeuroLabThreeBridge.ensureViewFactories();
+    }
+  }
+
+  void _onFullScreenWebGlCreated(int id) {
+    _threeBridge = NeuroLabThreeBridge.forBrainView(id) ?? NeuroLabThreeBridge.latestBrainBridge;
+    final b = _threeBridge;
+    if (b == null) return;
+    b.setLowFpsFallback(() {
+      if (mounted) setState(() => _lowFpsFallback = true);
+    });
+    final budget = AdaptiveQualityGovernor.instance.currentBudget;
+    b.setQualityBudget(
+      tierName: budget.tier.shortName,
+      maxWebGlPixelRatio: budget.maxWebGlPixelRatio,
+      sphereSegments: budget.sphereSegments,
+    );
+    b.setLayer(_selectedLayer.id);
+    b.setAneurysmActive(widget.scenario.hasAneurysm);
+    b.setM1OcclusionActive(widget.scenario.hasM1Occlusion && !_isThrombectomized);
+    b.setCutawayDepth(_cutawayFraction);
+    if (widget.initialCameraState != null) {
+      b.setCameraState(widget.initialCameraState);
+    }
+    if (_isThrombectomized) b.deployThrombectomy();
+    if (_isCoiled) b.deployAneurysmCoils();
+  }
+
+  @override
+  void dispose() {
+    _threeBridge?.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  void _closeTheater() {
+    Navigator.of(context).pop(<String, dynamic>{
+      'cameraState': _threeBridge?.getCameraState(),
+      'cutaway': _cutawayFraction,
+    });
   }
 
   void _resetCamera() {
@@ -152,51 +203,56 @@ class _NeuroFullScreenBrainTheaterState
         onKeyEvent: (node, event) {
           if (event is KeyDownEvent &&
               event.logicalKey == LogicalKeyboardKey.escape) {
-            Navigator.of(context).pop();
+            _closeTheater();
             return KeyEventResult.handled;
           }
           return KeyEventResult.ignored;
         },
         child: Stack(
           children: [
-            // ── 360° Interactive Orbit Canvas ───────────────────────────────
+            // ── 360° Interactive Orbit Canvas (Unified Live WebGL or 2D Fallback) ──
             Positioned.fill(
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onScaleStart: (details) => _lastPanPos = details.localFocalPoint,
-                onScaleUpdate: (details) {
-                  if (details.scale != 1.0) {
-                    setState(() {
-                      _zoom = (_zoom * details.scale).clamp(0.6, 2.5);
-                    });
-                  } else if (_lastPanPos != null) {
-                    final delta = details.localFocalPoint - _lastPanPos!;
-                    setState(() {
-                      _rotationY += delta.dx * 0.007;
-                      _rotationX =
-                          (_rotationX + delta.dy * 0.007).clamp(-1.2, 1.2);
-                    });
-                  }
-                  _lastPanPos = details.localFocalPoint;
-                },
-                onScaleEnd: (_) => _lastPanPos = null,
-                child: CustomPaint(
-                  painter: NeuroBrainTheater3DPainter(
-                    rotationY: _rotationY,
-                    rotationX: _rotationX,
-                    zoom: _zoom,
-                    layer: _selectedLayer,
-                    cutaway: _cutawayFraction,
-                    impulseSpeed: _impulseSpeed,
-                    hasAneurysm: widget.scenario.hasAneurysm,
-                    hasM1Occlusion: widget.scenario.hasM1Occlusion && !_isThrombectomized,
-                    isCoiled: _isCoiled,
-                  ),
-                ),
-              ),
+              child: (kIsWeb && NeuroLabThreeBridge.isSupported && !_lowFpsFallback)
+                  ? HtmlElementView(
+                      viewType: NeuroLabThreeBridge.brainViewType,
+                      onPlatformViewCreated: _onFullScreenWebGlCreated,
+                    )
+                  : GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onScaleStart: (details) => _lastPanPos = details.localFocalPoint,
+                      onScaleUpdate: (details) {
+                        if (details.scale != 1.0) {
+                          setState(() {
+                            _zoom = (_zoom * details.scale).clamp(0.6, 2.5);
+                          });
+                        } else if (_lastPanPos != null) {
+                          final delta = details.localFocalPoint - _lastPanPos!;
+                          setState(() {
+                            _rotationY += delta.dx * 0.007;
+                            _rotationX =
+                                (_rotationX + delta.dy * 0.007).clamp(-1.2, 1.2);
+                          });
+                        }
+                        _lastPanPos = details.localFocalPoint;
+                      },
+                      onScaleEnd: (_) => _lastPanPos = null,
+                      child: CustomPaint(
+                        painter: NeuroBrainTheater3DPainter(
+                          rotationY: _rotationY,
+                          rotationX: _rotationX,
+                          zoom: _zoom,
+                          layer: _selectedLayer,
+                          cutaway: _cutawayFraction,
+                          impulseSpeed: _impulseSpeed,
+                          hasAneurysm: widget.scenario.hasAneurysm,
+                          hasM1Occlusion: widget.scenario.hasM1Occlusion && !_isThrombectomized,
+                          isCoiled: _isCoiled,
+                        ),
+                      ),
+                    ),
             ),
 
-            // ── 3D Projected Name Tags Overlay ──────────────────────────────
+            // ── 3D Projected Name Tags Overlay (Backface Occlusion + Repulsion Solver + Leader Lines) ──
             if (_showNameTags)
               Positioned.fill(
                 child: LayoutBuilder(
@@ -204,45 +260,115 @@ class _NeuroFullScreenBrainTheaterState
                     final cx = constraints.maxWidth / 2;
                     final cy = constraints.maxHeight / 2 - 15;
                     final scale = constraints.maxHeight / 300.0;
+                    final cosY = math.cos(_rotationY);
+                    final sinY = math.sin(_rotationY);
+                    final cosX = math.cos(_rotationX);
+                    final sinX = math.sin(_rotationX);
+
+                    // Compute rest-pose projections + backface cos(theta)
+                    final List<_DeclutteredTag> solved = [];
+                    for (final tag in _filteredTags) {
+                      final p = _project3D(tag.x3D, tag.y3D, tag.z3D, cx, cy, scale);
+                      if (p.dx < 40 ||
+                          p.dx > constraints.maxWidth - 40 ||
+                          p.dy < 95 ||
+                          p.dy > constraints.maxHeight - 145) {
+                        continue;
+                      }
+                      // Camera-hemisphere backface occlusion
+                      final z1 = tag.x3D * sinY + tag.z3D * cosY;
+                      final z2 = tag.y3D * sinX + z1 * cosX;
+                      final rLen = math.sqrt(tag.x3D * tag.x3D + tag.y3D * tag.y3D + tag.z3D * tag.z3D);
+                      final cosTheta = rLen > 0.001 ? (-z2 / rLen) : 1.0;
+                      final isPosterior = cosTheta < -0.15;
+                      final estW = (tag.shortCode.length * 6.5 + 20.0).clamp(52.0, 128.0);
+                      solved.add(_DeclutteredTag(
+                        tag: tag,
+                        anchor: p,
+                        labelPos: p,
+                        width: estW,
+                        height: 22.0,
+                        opacity: isPosterior ? 0.18 : 1.0,
+                        interactive: !isPosterior,
+                      ));
+                    }
+
+                    // 8-iteration 2D screen-space bounding-box repulsion solver (minGap = 8px)
+                    const double minGap = 8.0;
+                    for (int iter = 0; iter < 8; iter++) {
+                      for (int i = 0; i < solved.length; i++) {
+                        final a = solved[i];
+                        if (!a.interactive) continue;
+                        for (int j = i + 1; j < solved.length; j++) {
+                          final b = solved[j];
+                          if (!b.interactive) continue;
+                          final dx = b.labelPos.dx - a.labelPos.dx;
+                          final dy = b.labelPos.dy - a.labelPos.dy;
+                          final reqX = (a.width + b.width) * 0.5 + minGap;
+                          final reqY = (a.height + b.height) * 0.5 + minGap;
+                          if (dx.abs() < reqX && dy.abs() < reqY) {
+                            final overlapX = reqX - dx.abs();
+                            final overlapY = reqY - dy.abs();
+                            if (overlapY <= overlapX) {
+                              final push = overlapY * 0.5 * (dy >= 0 ? 1.0 : -1.0);
+                              a.labelPos = Offset(a.labelPos.dx, a.labelPos.dy - push);
+                              b.labelPos = Offset(b.labelPos.dx, b.labelPos.dy + push);
+                            } else {
+                              final push = overlapX * 0.5 * (dx >= 0 ? 1.0 : -1.0);
+                              a.labelPos = Offset(a.labelPos.dx - push, a.labelPos.dy);
+                              b.labelPos = Offset(b.labelPos.dx + push, b.labelPos.dy);
+                            }
+                          }
+                        }
+                        a.labelPos = Offset(
+                          a.labelPos.dx.clamp(40.0, constraints.maxWidth - a.width - 12.0),
+                          a.labelPos.dy.clamp(95.0, constraints.maxHeight - 145.0),
+                        );
+                      }
+                    }
 
                     return Stack(
-                      children: _filteredTags.map((tag) {
-                        final p = _project3D(tag.x3D, tag.y3D, tag.z3D, cx, cy, scale);
+                      children: [
+                        Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(
+                              painter: _TagLeaderLinesPainter(tags: solved),
+                            ),
+                          ),
+                        ),
+                        ...solved.map((item) {
+                          final tag = item.tag;
+                          final isSelected = _selectedTag?.id == tag.id;
 
-                        if (p.dx < 40 ||
-                            p.dx > constraints.maxWidth - 40 ||
-                            p.dy < 95 ||
-                            p.dy > constraints.maxHeight - 145) {
-                          return const SizedBox.shrink();
-                        }
-
-                        final isSelected = _selectedTag?.id == tag.id;
-
-                        return Positioned(
-                          left: p.dx - 12,
-                          top: p.dy - 12,
-                          child: InkWell(
-                            onTap: () {
-                              setState(() {
-                                _selectedTag = isSelected ? null : tag;
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(10),
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 200),
-                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? tag.badgeColor
-                                    : Colors.black.withValues(alpha: 0.82),
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(
-                                  color: tag.badgeColor,
-                                  width: isSelected ? 2.0 : 1.0,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: tag.badgeColor.withValues(alpha: 0.35),
+                          return Positioned(
+                            left: item.labelPos.dx - 12,
+                            top: item.labelPos.dy - 12,
+                            child: IgnorePointer(
+                              ignoring: !item.interactive,
+                              child: Opacity(
+                                opacity: item.opacity,
+                                child: InkWell(
+                                  onTap: () {
+                                    setState(() {
+                                      _selectedTag = isSelected ? null : tag;
+                                    });
+                                  },
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 200),
+                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? tag.badgeColor
+                                          : Colors.black.withValues(alpha: 0.82),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: tag.badgeColor,
+                                        width: isSelected ? 2.0 : 1.0,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: tag.badgeColor.withValues(alpha: 0.35),
                                     blurRadius: 8,
                                   ),
                                 ],
@@ -270,11 +396,14 @@ class _NeuroFullScreenBrainTheaterState
                                   ),
                                 ],
                               ),
+                                ),
+                              ),
                             ),
                           ),
-                        );
-                      }).toList(),
-                    );
+                      );
+                    }),
+                  ],
+                );
                   },
                 ),
               ),
@@ -466,7 +595,7 @@ class _NeuroFullScreenBrainTheaterState
                         key: const Key('neuro_brain_theater_exit_button'),
                         icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
                         tooltip: 'Exit Neuro Theater (Esc)',
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: _closeTheater,
                       ),
                       const SizedBox(width: 4),
                       Flexible(
@@ -578,7 +707,7 @@ class _NeuroFullScreenBrainTheaterState
                       IconButton(
                         icon: const Icon(Icons.fullscreen_exit_rounded, color: Colors.white, size: 20),
                         tooltip: 'Exit Full Screen (Esc)',
-                        onPressed: () => Navigator.of(context).pop(),
+                        onPressed: _closeTheater,
                       ),
                     ],
                   ),
@@ -774,5 +903,51 @@ class _NeuroFullScreenBrainTheaterState
       ),
     );
   }
+}
+
+class _DeclutteredTag {
+  final NeuroLandmarkTag tag;
+  final Offset anchor;
+  Offset labelPos;
+  final double width;
+  final double height;
+  final double opacity;
+  final bool interactive;
+
+  _DeclutteredTag({
+    required this.tag,
+    required this.anchor,
+    required this.labelPos,
+    required this.width,
+    required this.height,
+    required this.opacity,
+    required this.interactive,
+  });
+}
+
+class _TagLeaderLinesPainter extends CustomPainter {
+  final List<_DeclutteredTag> tags;
+
+  _TagLeaderLinesPainter({required this.tags});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final item in tags) {
+      if ((item.labelPos - item.anchor).distance < 6.0) continue;
+      final paint = Paint()
+        ..color = item.tag.badgeColor.withValues(alpha: item.opacity * 0.72)
+        ..strokeWidth = 1.5
+        ..style = PaintingStyle.stroke;
+      canvas.drawLine(item.anchor, item.labelPos, paint);
+      canvas.drawCircle(
+        item.anchor,
+        2.5,
+        Paint()..color = item.tag.badgeColor.withValues(alpha: item.opacity * 0.9),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TagLeaderLinesPainter oldDelegate) => true;
 }
 

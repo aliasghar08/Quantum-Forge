@@ -26,7 +26,8 @@ import 'package:quantum_forge/core/services/feedback_service.dart';
 import 'package:quantum_forge/core/widgets/floating_copyright_watermark.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/left_nav_rail.dart';
 import 'package:quantum_forge/screens/cardio_cath_screen.dart';
-import 'package:quantum_forge/screens/neuro_lab_screen.dart';
+import 'package:quantum_forge/screens/neuro_lab_screen.dart' deferred as neuro_lab;
+import 'package:quantum_forge/core/widgets/deferred_widget.dart';
 import 'package:quantum_forge/screens/nephro_lab_screen.dart';
 import 'package:quantum_forge/screens/pulmo_vent_screen.dart';
 import 'package:quantum_forge/screens/dental_screen.dart';
@@ -348,8 +349,18 @@ class _QuantumForgeAppState extends State<QuantumForgeApp> {
                 if (path == '/neuro' || path == 'neuro' || path == '/neurolab' || path == 'neurolab' || path == '/neuro-lab' || path == 'neuro-lab') {
                   final room = uri?.queryParameters['room'];
                   final scenario = uri?.queryParameters['scenario'] ?? (room != null ? 'room_$room' : null);
-                  return NeuroLabScreen.route(
-                    initialScenarioId: scenario,
+                  final caseParam = uri?.queryParameters['case'];
+                  return MaterialPageRoute<void>(
+                    builder: (_) => DeferredWidget(
+                      loadLibrary: neuro_lab.loadLibrary,
+                      builder: () => neuro_lab.NeuroLabScreen(
+                        initialScenarioId: scenario,
+                        initialCaseParam: caseParam,
+                      ),
+                    ),
+                    settings: RouteSettings(
+                      name: scenario != null ? '/neuro?scenario=$scenario' : '/neuro',
+                    ),
                   );
                 }
                 if (path == '/nephro' || path == 'nephro' || path == '/nephrolab' || path == 'nephrolab' || path == '/nephro-lab' || path == 'nephro-lab') {

@@ -22,6 +22,9 @@ import 'package:quantum_forge/features/neuro/presentation/widgets/neuro_frontier
 import 'package:quantum_forge/features/neuro/presentation/widgets/neuro_full_screen_brain_theater.dart';
 import 'package:quantum_forge/features/neuro/presentation/widgets/neuro_full_screen_dsa_theater.dart';
 import 'package:quantum_forge/features/neuro/presentation/widgets/neuro_whole_system_panel.dart';
+import 'package:quantum_forge/features/neuro/presentation/widgets/neuro_diagnostic_workstation_panel.dart';
+import 'package:quantum_forge/features/neuro/data/neuro_faculty_case_codec.dart';
+import 'package:quantum_forge/features/clinical_core/data/multi_organ_patient_state.dart';
 import 'package:quantum_forge/features/neuro/presentation/widgets/neuro_master_vitals_state.dart';
 
 void main() {
@@ -453,20 +456,26 @@ void main() {
       expect(find.textContaining('Berger Safety Margin'), findsOneWidget);
 
       // Switch to Tab 2: DBS Connectome
+      await tester.ensureVisible(find.text('2. DBS CONNECTOME & BETA-LFP LAB'));
       await tester.tap(find.text('2. DBS CONNECTOME & BETA-LFP LAB'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('DBS STEREOTACTIC TARGET & DIRECTIONAL LEAD'), findsOneWidget);
       expect(find.text('VTA & LOCAL FIELD POTENTIAL (LFP)'), findsOneWidget);
 
       // Switch to Tab 3: Waveform Inverse
+      await tester.ensureVisible(find.text('3. ZERO-PHI INVERSE DIGITAL TWIN'));
       await tester.tap(find.text('3. ZERO-PHI INVERSE DIGITAL TWIN'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('ZERO-PHI BROWSER-SIDE WAVEFORM PARSER'), findsOneWidget);
       expect(find.text('Sync Inverted Parameters to Master Vitals Bar'), findsOneWidget);
 
       // Switch to Tab 4: Multiplayer Grand Rounds
+      await tester.ensureVisible(find.text('4. MULTIPLAYER GRAND ROUNDS'));
       await tester.tap(find.text('4. MULTIPLAYER GRAND ROUNDS'));
-      await tester.pumpAndSettle();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('NEURO-ICU MULTIPLAYER GRAND ROUNDS'), findsOneWidget);
       expect(find.text('ATTENDING CRISIS INJECTION PANEL'), findsOneWidget);
       expect(find.text('Attending Neurosurgeon'), findsOneWidget);
@@ -685,6 +694,98 @@ void main() {
       expect(find.text('Conduction Velocity'), findsOneWidget);
       expect(find.text('Safety Factor'), findsOneWidget);
       expect(find.text('EPP Amplitude'), findsOneWidget);
+    });
+
+    testWidgets('Quick-Jump Palette (Cmd+K) filters and navigates to Clinical Diagnostics', (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(const MaterialApp(home: NeuroLabScreen()));
+      await tester.pump();
+
+      await tester.ensureVisible(find.byKey(const Key('neuro_quick_jump_btn')));
+      await tester.tap(find.byKey(const Key('neuro_quick_jump_btn')));
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byKey(const Key('neuro_quick_jump_input')), findsOneWidget);
+
+      await tester.enterText(find.byKey(const Key('neuro_quick_jump_input')), 'TCD Lindegaard');
+      await tester.pump();
+      expect(find.text('Jump to: TCD Lindegaard Vasospasm'), findsOneWidget);
+
+      await tester.tap(find.text('Jump to: TCD Lindegaard Vasospasm'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.byType(NeuroDiagnosticWorkstationPanel), findsOneWidget);
+    });
+
+    testWidgets('Multi-Modal Neuroimaging Correlator switches CT, Brain MRI, and Spine MRI', (WidgetTester tester) async {
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(const MaterialApp(home: NeuroLabScreen()));
+      await tester.pump();
+
+      await tester.tap(find.text('CT / MRI / Spine'));
+      await tester.pump();
+      expect(find.text('NEUROIMAGING CORRELATOR'), findsOneWidget);
+      expect(find.text('Hyperdense Left M1 MCA + Insular Ribbon Loss'), findsOneWidget);
+
+      await tester.tap(find.text('Brain MRI'));
+      await tester.pump();
+      expect(find.text('DWI/ADC Core vs. FLAIR-Negative Penumbra'), findsOneWidget);
+
+      await tester.ensureVisible(find.text('Sagittal T2 Spine'));
+      await tester.tap(find.text('Sagittal T2 Spine'));
+      await tester.pump();
+      expect(find.text('C5–C6 Compression & T2 Myelomalacia'), findsOneWidget);
+    });
+
+    test('Cross-Organ Coupling: T6+ AD, C3-C5 Phrenic, and SIADH vs CSW', () {
+      final bus = MultiOrganPatientState.instance;
+      bus.resetAllVitals();
+
+      bus.triggerAutonomicDysreflexia(true);
+      expect(bus.isAutonomicDysreflexiaActive, isTrue);
+      expect(bus.cardiacVitals.systolicBp, greaterThan(200.0));
+      expect(bus.cardiacVitals.heartRateBpm, lessThan(50.0));
+
+      bus.triggerPhrenicHypoventilation(true);
+      expect(bus.isPhrenicHypoventilationActive, isTrue);
+      expect(bus.pulmoVitals.paco2MmHg, greaterThan(45.0));
+
+      bus.applySodiumSyndrome(NeuroSodiumSyndrome.siadh);
+      expect(bus.serumSodiumMeqL, lessThan(130.0));
+      bus.applyHypertonicSaline3Pct();
+      expect(bus.serumSodiumMeqL, greaterThan(125.0));
+      bus.resetAllVitals();
+    });
+
+    testWidgets('Zero-PHI ?case= codec round-trips and hydrates NeuroLabScreen', (WidgetTester tester) async {
+      const spec = NeuroFacultyCaseSpec(
+        title: 'Test SAH Vasospasm',
+        scenarioId: 'ruptured_acom_sah',
+        mapMmHg: 118.0,
+        icpMmHg: 26.0,
+        paco2MmHg: 36.0,
+        gcsScore: 9,
+        imagingPresetId: 'ncct_fisher_sah',
+        tcdNote: 'MCA 180 cm/s',
+        qeegNote: 'Slowing',
+        pnsNote: 'Normal',
+        osceRubricTarget: 'Nimodipine + Triple-H',
+      );
+      final encoded = spec.encodeBase64Url();
+      final decoded = NeuroFacultyCaseSpec.tryDecode(encoded);
+      expect(decoded, isNotNull);
+      expect(decoded!.title, 'Test SAH Vasospasm');
+      expect(decoded.icpMmHg, 26.0);
+
+      await tester.binding.setSurfaceSize(const Size(1440, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(MaterialApp(home: NeuroLabScreen(initialCaseParam: encoded)));
+      await tester.pump();
+      expect(find.textContaining('FACULTY CASE (?case=): Test SAH Vasospasm'), findsOneWidget);
     });
   });
 }

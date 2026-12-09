@@ -115,7 +115,11 @@
       try {
         var dpr = Math.min(window.devicePixelRatio || 1, budget.maxWebGlPixelRatio || 2);
         this.brainViewers.forEach(v => {
-          if (v && v.renderer) v.renderer.setPixelRatio(dpr);
+          if (v && typeof v.setQualityBudget === 'function') {
+            v.setQualityBudget(budget);
+          } else if (v && v.renderer) {
+            v.renderer.setPixelRatio(dpr);
+          }
         });
         this.dsaViewers.forEach(v => {
           if (v && v.renderer) v.renderer.setPixelRatio(dpr);
@@ -124,6 +128,35 @@
         console.warn('[NeuroLabThree] setQualityBudget failed:', e);
       }
     }
+
+    pauseAll() {
+      this.brainViewers.forEach(v => v && v.pauseRenderLoop && v.pauseRenderLoop());
+      this.dsaViewers.forEach(v => v && v.pauseRenderLoop && v.pauseRenderLoop());
+    }
+
+    resumeAll() {
+      this.brainViewers.forEach(v => v && v.resumeRenderLoop && v.resumeRenderLoop());
+      this.dsaViewers.forEach(v => v && v.resumeRenderLoop && v.resumeRenderLoop());
+    }
+  }
+
+  function _disposeSceneRecursively(scene) {
+    if (!scene) return;
+    scene.traverse(obj => {
+      if (obj.geometry && typeof obj.geometry.dispose === 'function') {
+        obj.geometry.dispose();
+      }
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        mats.forEach(m => {
+          if (!m) return;
+          ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'alphaMap', 'envMap'].forEach(k => {
+            if (m[k] && typeof m[k].dispose === 'function') m[k].dispose();
+          });
+          if (typeof m.dispose === 'function') m.dispose();
+        });
+      }
+    });
   }
 
   // ─────────────────────────────────────────────────────────────────────────────
@@ -159,6 +192,13 @@
       this.sensoryGroup = new THREE.Group();
       this.synapseGroup = new THREE.Group();
       this.csfParticles = null;
+      this._isPaused = false;
+      this._rafId = null;
+      this._lowFpsSince = null;
+      this._lowFpsTriggered = false;
+      this._onLowFpsFallback = null;
+      this._qualityTier = 'ultra';
+      this._cutawayDepth = 0.0;
 
       this.init();
     }
@@ -220,8 +260,17 @@
       this._onResize = this._onResize.bind(this);
       window.addEventListener('resize', this._onResize);
 
+      this._onVisibilityChange = () => {
+        if (document.hidden) {
+          this.pauseRenderLoop();
+        } else {
+          this.resumeRenderLoop();
+        }
+      };
+      document.addEventListener('visibilitychange', this._onVisibilityChange);
+
       this._animate = this._animate.bind(this);
-      requestAnimationFrame(this._animate);
+      this._rafId = requestAnimationFrame(this._animate);
     }
 
     _setupLighting() {
@@ -1129,12 +1178,188 @@
       this.renderer.setSize(width, height);
     }
 
-    _animate() {
-      if (!this.renderer) return;
-      requestAnimationFrame(this._animate);
+    pauseRenderLoop() {
+      this._isPaused = true;
+      if (this._rafId !== null) {
+        cancelAnimationFrame(this._rafId);
+        this._rafId = null;
+      }
+    }
+
+    resumeRenderLoop() {
+      if (!this.renderer || this._lowFpsTriggered) return;
+      if (!this._isPaused && this._rafId !== null) return;
+      this._isPaused = false;
+      this.clock.getDelta();
+      this._rafId = requestAnimationFrame(this._animate);
+    }
+
+    setLowFpsFallback(cb) {
+      this._onLowFpsFallback = typeof cb === 'function' ? cb : null;
+    }
+
+    setQualityBudget(budget) {
+      if (!budget || !this.renderer) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, budget.maxWebGlPixelRatio || 2);
+      this.renderer.setPixelRatio(dpr);
+      const tier = (budget.tierName || budget.tier || 'ultra').toString().toLowerCase();
+      this._qualityTier = tier;
+      const isLowTier = tier.includes('lite') || tier.includes('performance') || tier === '0' || tier === '1';
+
+      // Particle LOD: cap CSF/synaptic/impulse particles at 25% for Lite (T0) & Performance (T1)
+      if (this.csfParticles && this.csfParticles.geometry && this.csfParticles.geometry.attributes.position) {
+        const total = this.csfParticles.geometry.attributes.position.count;
+        this.csfParticles.geometry.setDrawRange(0, isLowTier ? Math.max(12, Math.floor(total * 0.25)) : total);
+      }
+      // Disable Fresnel rim shader passes and scale segment detail on low tiers
+      if (this.rootGroup) {
+        this.rootGroup.traverse(obj => {
+          if (obj.isPoints && obj !== this.csfParticles && obj.geometry && obj.geometry.attributes.position) {
+            const total = obj.geometry.attributes.position.count;
+            obj.geometry.setDrawRange(0, isLowTier ? Math.max(8, Math.floor(total * 0.25)) : total);
+          }
+          if (obj.material && obj.material.isShaderMaterial && obj.material.uniforms) {
+            if (obj.material.uniforms.uRimPower !== undefined || obj.material.uniforms.uFresnelPower !== undefined) {
+              obj.visible = !isLowTier;
+            }
+          }
+        });
+      }
+    }
+
+    setCutawayDepth(depth) {
+      this._cutawayDepth = Math.max(0, Math.min(1, Number(depth) || 0));
+      if (this.corticalGroup) {
+        this.corticalGroup.traverse(obj => {
+          if (obj.material && !obj.material.isShaderMaterial) {
+            obj.material.transparent = this._cutawayDepth > 0.05;
+            obj.material.opacity = Math.max(0.14, 1.0 - this._cutawayDepth * 0.85);
+          }
+        });
+      }
+    }
+
+    getCameraState() {
+      if (!this.camera) return null;
+      const t = this.controls ? this.controls.target : new THREE.Vector3(0, 2, 0);
+      return {
+        px: this.camera.position.x,
+        py: this.camera.position.y,
+        pz: this.camera.position.z,
+        tx: t.x,
+        ty: t.y,
+        tz: t.z,
+      };
+    }
+
+    setCameraState(st) {
+      if (!st || !this.camera) return;
+      this.camera.position.set(st.px ?? 0, st.py ?? 15, st.pz ?? 55);
+      if (this.controls) {
+        this.controls.target.set(st.tx ?? 0, st.ty ?? 2, st.tz ?? 0);
+        this.controls.update();
+      }
+    }
+
+    projectLandmarks(landmarks) {
+      if (!this.camera || !this.renderer || !Array.isArray(landmarks)) return [];
+      const w = this.container.clientWidth || 600;
+      const h = this.container.clientHeight || 450;
+      const camDir = new THREE.Vector3();
+      this.camera.getWorldPosition(camDir);
+      const target = this.controls ? this.controls.target : new THREE.Vector3(0, 2, 0);
+      const viewVec = camDir.clone().sub(target).normalize();
+
+      const projected = [];
+      const v = new THREE.Vector3();
+      const norm = new THREE.Vector3();
+
+      for (let i = 0; i < landmarks.length; i++) {
+        const lm = landmarks[i];
+        // Rest-pose coordinates (no pulsatile jitter)
+        v.set(Number(lm.x) || 0, Number(lm.y) || 0, Number(lm.z) || 0);
+        norm.copy(v).normalize();
+        const cosTheta = norm.dot(viewVec);
+        const isPosterior = cosTheta < -0.15;
+
+        const ndc = v.clone().project(this.camera);
+        const ax = (ndc.x * 0.5 + 0.5) * w;
+        const ay = (-ndc.y * 0.5 + 0.5) * h;
+
+        if (ax < 8 || ax > w - 8 || ay < 8 || ay > h - 8 || ndc.z > 1.0) continue;
+
+        const estWidth = Math.min(132, Math.max(54, ((lm.label || lm.id || '').length * 6.2) + 18));
+        projected.push({
+          id: lm.id,
+          anchorX: ax,
+          anchorY: ay,
+          labelX: ax,
+          labelY: ay,
+          width: estWidth,
+          height: 22,
+          opacity: isPosterior ? 0.18 : 1.0,
+          interactive: !isPosterior,
+          cosTheta: cosTheta,
+        });
+      }
+
+      // 8-iteration 2D screen-space bounding-box repulsion solver (minGap = 8px)
+      const minGap = 8.0;
+      for (let iter = 0; iter < 8; iter++) {
+        for (let i = 0; i < projected.length; i++) {
+          const a = projected[i];
+          if (!a.interactive) continue;
+          for (let j = i + 1; j < projected.length; j++) {
+            const b = projected[j];
+            if (!b.interactive) continue;
+            const dx = b.labelX - a.labelX;
+            const dy = b.labelY - a.labelY;
+            const reqX = (a.width + b.width) * 0.5 + minGap;
+            const reqY = (a.height + b.height) * 0.5 + minGap;
+            if (Math.abs(dx) < reqX && Math.abs(dy) < reqY) {
+              const overlapX = reqX - Math.abs(dx);
+              const overlapY = reqY - Math.abs(dy);
+              if (overlapY <= overlapX) {
+                const push = overlapY * 0.5 * (dy >= 0 ? 1 : -1);
+                a.labelY -= push;
+                b.labelY += push;
+              } else {
+                const push = overlapX * 0.5 * (dx >= 0 ? 1 : -1);
+                a.labelX -= push;
+                b.labelX += push;
+              }
+            }
+          }
+          a.labelX = Math.max(a.width * 0.5 + 6, Math.min(w - a.width * 0.5 - 6, a.labelX));
+          a.labelY = Math.max(a.height * 0.5 + 6, Math.min(h - a.height * 0.5 - 6, a.labelY));
+        }
+      }
+      return projected;
+    }
+
+    _animate(now) {
+      if (!this.renderer || this._isPaused) return;
+      this._rafId = requestAnimationFrame(this._animate);
 
       const delta = this.clock.getDelta();
       const elapsed = this.clock.getElapsedTime();
+
+      // Low-FPS fallback monitor (< 18 FPS for > 2.0s continuously)
+      if (delta > 0 && delta < 1.0) {
+        const fps = 1.0 / delta;
+        const ts = typeof now === 'number' ? now : performance.now();
+        if (fps < 18.0) {
+          if (this._lowFpsSince === null) this._lowFpsSince = ts;
+          if ((ts - this._lowFpsSince) > 2000.0 && !this._lowFpsTriggered) {
+            this._lowFpsTriggered = true;
+            this.pauseRenderLoop();
+            if (this._onLowFpsFallback) this._onLowFpsFallback();
+            return;
+          }
+        } else {
+          this._lowFpsSince = null;
+        }
+      }
 
       // Pulsate aneurysm sac if uncoiled
       if (this.hasAneurysm && !this.isCoiled && this.aneurysmMesh) {
@@ -1145,7 +1370,10 @@
       // Animate CSF flow particles downwards
       if (this.csfParticles) {
         const pos = this.csfParticles.geometry.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
+        const drawCount = (this.csfParticles.geometry.drawRange && this.csfParticles.geometry.drawRange.count !== Infinity)
+          ? Math.min(pos.count, this.csfParticles.geometry.drawRange.count)
+          : pos.count;
+        for (let i = 0; i < drawCount; i++) {
           let y = pos.getY(i) - delta * 4.2;
           if (y < -15.0) y = 12.0;
           pos.setY(i, y);
@@ -1158,14 +1386,31 @@
     }
 
     dispose() {
+      this.pauseRenderLoop();
       window.removeEventListener('resize', this._onResize);
+      if (this._onVisibilityChange) {
+        document.removeEventListener('visibilitychange', this._onVisibilityChange);
+      }
+      _disposeSceneRecursively(this.scene);
+      if (this._envRenderTarget && typeof this._envRenderTarget.dispose === 'function') {
+        this._envRenderTarget.dispose();
+      }
+      if (this._pmremGenerator && typeof this._pmremGenerator.dispose === 'function') {
+        this._pmremGenerator.dispose();
+      }
+      if (this.controls && typeof this.controls.dispose === 'function') {
+        this.controls.dispose();
+      }
       if (this.renderer && this.renderer.domElement) {
-        this.container.removeChild(this.renderer.domElement);
+        if (this.renderer.domElement.parentNode === this.container) {
+          this.container.removeChild(this.renderer.domElement);
+        }
         this.renderer.dispose();
       }
       this.scene = null;
       this.camera = null;
       this.renderer = null;
+      this.controls = null;
     }
   }
 
@@ -1305,8 +1550,12 @@
     }
 
     dispose() {
+      this._isPaused = true;
+      _disposeSceneRecursively(this.scene);
       if (this.renderer && this.renderer.domElement) {
-        this.container.removeChild(this.renderer.domElement);
+        if (this.renderer.domElement.parentNode === this.container) {
+          this.container.removeChild(this.renderer.domElement);
+        }
         this.renderer.dispose();
       }
       this.scene = null;

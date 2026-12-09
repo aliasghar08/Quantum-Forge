@@ -624,9 +624,16 @@ class _NeuroWholeSystemPanelState extends State<NeuroWholeSystemPanel> {
               const SizedBox(width: 12),
               Expanded(
                 child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Text('Reversal (Sugammadex)', style: TextStyle(color: Colors.white, fontSize: 11)),
-                    const Spacer(),
+                    const Flexible(
+                      child: Text(
+                        'Reversal (Sugammadex)',
+                        style: TextStyle(color: Colors.white, fontSize: 11),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
                     Switch(
                       value: _reversalActive,
                       activeThumbColor: const Color(0xFF10B981),

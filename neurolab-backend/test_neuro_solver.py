@@ -403,3 +403,22 @@ def test_autonomic_reflex():
     assert data["heart_rate_bpm"] < 55.0  # Reflex bradycardia
 
 
+def test_onnx_runtime_and_uncertainty():
+    for endpoint, payload in [
+        ("/api/neuro/hemodynamics", {"scenario_id": "left_m1_stroke", "has_m1_occlusion": True}),
+        ("/api/neuro/qeeg-spectral", {"state_name": "focal_delta"}),
+        ("/api/neuro/bbb-predict", {"smiles": "CC(=O)Nc1ccc(O)cc1", "compound_name": "Paracetamol"}),
+        ("/api/neuro/whole-system-localize", {"motor_umn": True}),
+        ("/api/neuro/synapse-axon", {"myelin_integrity": 1.0}),
+    ]:
+        res = client.post(endpoint, json=payload)
+        assert res.status_code == 200
+        unc = res.json().get("uncertainty")
+        assert unc is not None
+        assert unc["inference_backend"] == "onnxruntime_cpu_quantized"
+        assert len(unc["ci_95"]) == 2
+        assert unc["ci_95"][0] < unc["ci_95"][1]
+        assert unc["epistemic_sigma"] > 0
+
+
+

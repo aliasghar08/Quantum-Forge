@@ -16,6 +16,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:quantum_forge/core/services/history_activity_logger.dart';
 import 'package:quantum_forge/core/services/reaction_repository.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
@@ -33,6 +34,9 @@ import '../features/neuro/presentation/widgets/neuro_diagnostic_workstation_pane
 import '../features/neuro/presentation/widgets/neuro_research_workstation_panel.dart';
 import '../features/neuro/presentation/widgets/neuro_frontier_neurosurgery_panel.dart';
 import '../features/neuro/presentation/widgets/neuro_whole_system_panel.dart';
+import '../features/neuro/presentation/widgets/neuro_quick_jump_palette.dart';
+import '../features/neuro/presentation/widgets/neuro_imaging_correlator_panel.dart';
+import '../features/neuro/data/neuro_faculty_case_codec.dart';
 import '../features/clinical_core/presentation/widgets/multi_organ_coupling_pill.dart';
 import '../features/clinical_core/presentation/widgets/clinical_safety_proctor_banner.dart';
 import '../features/clinical_core/data/multi_organ_patient_state.dart';
@@ -48,12 +52,16 @@ enum NeuroWorkstationView {
 
 class NeuroLabScreen extends StatefulWidget {
   final String? initialScenarioId;
+  final String? initialCaseParam;
 
-  const NeuroLabScreen({super.key, this.initialScenarioId});
+  const NeuroLabScreen({super.key, this.initialScenarioId, this.initialCaseParam});
 
-  static Route<void> route({String? initialScenarioId}) {
+  static Route<void> route({String? initialScenarioId, String? initialCaseParam}) {
     return MaterialPageRoute<void>(
-      builder: (_) => NeuroLabScreen(initialScenarioId: initialScenarioId),
+      builder: (_) => NeuroLabScreen(
+        initialScenarioId: initialScenarioId,
+        initialCaseParam: initialCaseParam,
+      ),
       settings: RouteSettings(
         name: initialScenarioId != null ? '/neuro?scenario=$initialScenarioId' : '/neuro',
       ),
@@ -77,7 +85,10 @@ class _NeuroLabScreenState extends State<NeuroLabScreen> {
 
   bool _isThrombectomized = false;
   bool _isCoiled = false;
-  int _activeViewportTab = 0; // 0 = 3D Brain/Spine, 1 = Biplane DSA
+  int _activeViewportTab = 0; // 0 = 3D Brain/Spine, 1 = Biplane DSA, 2 = CT/MRI/Spine Correlator
+  bool _isOscilloscopeCollapsed = false;
+  String? _imagingPresetId;
+  NeuroFacultyCaseSpec? _loadedFacultyCase;
 
   @override
   void initState() {
@@ -100,6 +111,23 @@ class _NeuroLabScreenState extends State<NeuroLabScreen> {
     _selectedSyndrome = _activeScenario.defaultSpineSyndrome;
     _activeEegPattern = _activeScenario.eegPattern;
     _syncVitalsWithScenario(_activeScenario);
+
+    // Zero-PHI ?case=<base64url_json> Faculty Case Deep-Link Hydration
+    final decodedCase = NeuroFacultyCaseSpec.tryDecode(widget.initialCaseParam);
+    if (decodedCase != null) {
+      _loadedFacultyCase = decodedCase;
+      _activeScenario = kNeuroScenarios.firstWhere(
+        (s) => s.id == decodedCase.scenarioId,
+        orElse: () => _activeScenario,
+      );
+      _selectedSyndrome = _activeScenario.defaultSpineSyndrome;
+      _activeEegPattern = _activeScenario.eegPattern;
+      _imagingPresetId = decodedCase.imagingPresetId;
+      _vitals.setManualMap(decodedCase.mapMmHg);
+      _vitals.setManualIcp(decodedCase.icpMmHg);
+      _vitals.setManualPaCO2(decodedCase.paco2MmHg);
+    }
+
     _vitals.addListener(_onVitalsChanged);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -201,16 +229,103 @@ class _NeuroLabScreenState extends State<NeuroLabScreen> {
     );
   }
 
+  void _openQuickJumpPalette() {
+    NeuroQuickJumpPalette.show(context, onSelect: _handleQuickJump);
+  }
+
+  void _handleQuickJump(NeuroJumpCommand cmd) {
+    final id = cmd.id;
+    if (id.startsWith('layer:')) {
+      final layerId = id.substring(6);
+      final match = NeuroAnatomicalLayer.values.firstWhere(
+        (l) => l.id == layerId,
+        orElse: () => NeuroAnatomicalLayer.all,
+      );
+      setState(() {
+        _selectedLayer = match;
+        _activeViewportTab = 0;
+      });
+      return;
+    }
+    if (id.startsWith('img:')) {
+      final preset = switch (id) {
+        'img:ncct' => 'ncct_hyperdense_m1',
+        'img:mri' => 'mri_dwi_mismatch',
+        'img:spine_mri' => 'spine_c5_myelomalacia',
+        _ => 'ncct_hyperdense_m1',
+      };
+      setState(() {
+        _imagingPresetId = preset;
+        _activeViewportTab = 2;
+      });
+      return;
+    }
+    if (id == 'drug:pharmacology') {
+      showDialog<void>(context: context, builder: (_) => const NeuroDrugMechanismDialog());
+      return;
+    }
+    if (id.startsWith('crisis:')) {
+      final key = id.substring(7);
+      if (key == 'autonomic_dysreflexia') {
+        MultiOrganPatientState.instance.triggerAutonomicDysreflexia(true);
+        setState(() => _activeView = NeuroWorkstationView.wholeSystem);
+        return;
+      }
+      if (key == 'phrenic_sci') {
+        MultiOrganPatientState.instance.triggerPhrenicHypoventilation(true);
+        setState(() => _activeView = NeuroWorkstationView.wholeSystem);
+        return;
+      }
+      final scen = kNeuroScenarios.firstWhere((s) => s.id == key, orElse: () => _activeScenario);
+      _switchScenario(scen);
+      return;
+    }
+    switch (id) {
+      case 'lab:dbs':
+        setState(() => _activeView = NeuroWorkstationView.frontier);
+        break;
+      case 'lab:fno':
+        setState(() => _activeView = NeuroWorkstationView.research);
+        break;
+      case 'lab:spine':
+        setState(() => _activeView = NeuroWorkstationView.viewports);
+        break;
+      case 'lab:osce':
+        setState(() => _activeView = NeuroWorkstationView.osce);
+        break;
+      default:
+        setState(() => _activeView = NeuroWorkstationView.diagnostics);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final isMobile = !kIsWeb && MediaQuery.of(context).size.width < 960;
-    return Scaffold(
-      backgroundColor: const Color(0xFF030508),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // 1. SaMD 7-Pillar Legal Banner
-            const NeuroBannerBar(),
+    return CallbackShortcuts(
+      bindings: <ShortcutActivator, VoidCallback>{
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openQuickJumpPalette,
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openQuickJumpPalette,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          backgroundColor: const Color(0xFF030508),
+          body: SafeArea(
+            child: Column(
+              children: [
+                // 1. SaMD 7-Pillar Legal Banner
+                const NeuroBannerBar(),
+                if (_loadedFacultyCase != null)
+                  Container(
+                    width: double.infinity,
+                    color: const Color(0xFF0E7490).withValues(alpha: 0.3),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                    child: Text(
+                      'FACULTY CASE (?case=): ${_loadedFacultyCase!.title} — Rubric: ${_loadedFacultyCase!.osceRubricTarget}',
+                      style: const TextStyle(color: Color(0xFF67E8F9), fontSize: 10.5, fontWeight: FontWeight.bold),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
 
             // 2. Workstation App Bar & Navigation
             Container(
@@ -309,6 +424,21 @@ class _NeuroLabScreenState extends State<NeuroLabScreen> {
                     ),
                     const SizedBox(width: 10),
 
+                    // Quick-Jump Palette Launcher (Cmd+K / Ctrl+K)
+                    ElevatedButton.icon(
+                      key: const Key('neuro_quick_jump_btn'),
+                      icon: const Icon(Icons.search_rounded, size: 13, color: Color(0xFF00E5FF)),
+                      label: const Text('Quick Jump (⌘K)', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0F172A),
+                        foregroundColor: const Color(0xFF00E5FF),
+                        side: const BorderSide(color: Color(0xFF00E5FF), width: 1.0),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      ),
+                      onPressed: _openQuickJumpPalette,
+                    ),
+                    const SizedBox(width: 8),
+
                     // Molecular Neuropharmacology Dialog Trigger
                     ElevatedButton.icon(
                       icon: const Icon(Icons.medication_rounded, size: 13, color: Color(0xFF38BDF8)),
@@ -370,6 +500,8 @@ class _NeuroLabScreenState extends State<NeuroLabScreen> {
           ],
         ),
       ),
+    ),
+    ),
     );
   }
 
@@ -417,49 +549,25 @@ class _NeuroLabScreenState extends State<NeuroLabScreen> {
   }
 
   Widget _buildActiveWorkstationBody() {
-    switch (_activeView) {
-      case NeuroWorkstationView.wholeSystem:
-        return Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: NeuroWholeSystemPanel(vitals: _vitals),
-        );
-
-      case NeuroWorkstationView.diagnostics:
-        return Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: NeuroDiagnosticWorkstationPanel(vitals: _vitals),
-        );
-
-      case NeuroWorkstationView.research:
-        return Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: NeuroResearchWorkstationPanel(vitals: _vitals),
-        );
-
-      case NeuroWorkstationView.frontier:
-        return Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: NeuroFrontierNeurosurgeryPanel(vitals: _vitals),
-        );
-
-      case NeuroWorkstationView.osce:
-        return Padding(
-          padding: const EdgeInsets.all(8.0),
-          child: Column(
-            children: [
-              Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFB45309).withValues(alpha: 0.25),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: const Color(0xFFFFB74D), width: 1.0),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.lock_clock_rounded, color: Color(0xFFFFB74D), size: 14),
-                    const SizedBox(width: 6),
-                    const Text(
+    if (_activeView == NeuroWorkstationView.osce) {
+      return Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: Column(
+          children: [
+            Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFB45309).withValues(alpha: 0.25),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFFFFB74D), width: 1.0),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.lock_clock_rounded, color: Color(0xFFFFB74D), size: 14),
+                  const SizedBox(width: 6),
+                  const Flexible(
+                    child: Text(
                       'OSCE BOARD EXAM ACTIVE — CLINICAL PATHOLOGY LABELS MASKED',
                       style: TextStyle(
                         color: Color(0xFFFFB74D),
@@ -467,286 +575,326 @@ class _NeuroLabScreenState extends State<NeuroLabScreen> {
                         fontWeight: FontWeight.bold,
                         letterSpacing: 0.8,
                       ),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    const Spacer(),
-                    TextButton.icon(
-                      icon: const Icon(Icons.exit_to_app_rounded, size: 13, color: Colors.white70),
-                      label: const Text('Exit Exam Mode', style: TextStyle(color: Colors.white70, fontSize: 10)),
-                      onPressed: () => setState(() => _activeView = NeuroWorkstationView.viewports),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton.icon(
+                    icon: const Icon(Icons.exit_to_app_rounded, size: 13, color: Colors.white70),
+                    label: const Text('Exit Exam Mode', style: TextStyle(color: Colors.white70, fontSize: 10)),
+                    onPressed: () => setState(() => _activeView = NeuroWorkstationView.viewports),
+                  ),
+                ],
               ),
-              Expanded(
-                flex: 7,
-                child: NeuroOsceExamPanel(
-                  onExitExamMode: () => setState(() => _activeView = NeuroWorkstationView.viewports),
-                  onSyncScenario: _switchScenario,
-                  onDeployThrombectomy: _deployThrombectomy,
-                  onDeployCoil: _deployCoils,
-                ),
+            ),
+            Expanded(
+              flex: 7,
+              child: NeuroOsceExamPanel(
+                onExitExamMode: () => setState(() => _activeView = NeuroWorkstationView.viewports),
+                onSyncScenario: _switchScenario,
+                onDeployThrombectomy: _deployThrombectomy,
+                onDeployCoil: _deployCoils,
               ),
-              const SizedBox(height: 8),
+            ),
+            const SizedBox(height: 8),
+            Expanded(
+              flex: 5,
+              child: NeuroIcuOscilloscopeStrip(
+                scenario: _activeScenario,
+                spinalSyndrome: _selectedSyndrome,
+                eegPattern: _activeEegPattern,
+                onEegPatternChanged: (p) => setState(() => _activeEegPattern = p),
+                isThrombectomized: _isThrombectomized,
+                mapMmHg: _vitals.mapMmHg,
+                icpMmHg: _vitals.icpMmHg,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isDesktopSplit = constraints.maxWidth >= 900;
+        if (!isDesktopSplit) {
+          return _buildNarrowBody();
+        }
+        return Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
               Expanded(
-                flex: 5,
-                child: NeuroIcuOscilloscopeStrip(
-                  scenario: _activeScenario,
-                  spinalSyndrome: _selectedSyndrome,
-                  eegPattern: _activeEegPattern,
-                  onEegPatternChanged: (p) => setState(() => _activeEegPattern = p),
-                  isThrombectomized: _isThrombectomized,
-                  mapMmHg: _vitals.mapMmHg,
-                  icpMmHg: _vitals.icpMmHg,
-                ),
+                flex: 42,
+                child: _buildPinnedTelemetryDock(),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 58,
+                child: _buildSpecialtyWorkspacePane(),
               ),
             ],
           ),
         );
+      },
+    );
+  }
 
+  Widget _buildPinnedTelemetryDock() {
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+          decoration: const BoxDecoration(
+            color: Color(0xFF0F172A),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: _buildTabButton(
+                  title: '3D Brain & Spine Viewport',
+                  icon: Icons.view_in_ar_rounded,
+                  index: 0,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: _buildTabButton(
+                  title: 'Biplane DSA Angiography',
+                  icon: Icons.lens_blur_rounded,
+                  index: 1,
+                ),
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: _buildTabButton(
+                  title: 'CT / MRI / Spine',
+                  icon: Icons.medical_information_rounded,
+                  index: 2,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          flex: _isOscilloscopeCollapsed ? 9 : 5,
+          child: _activeViewportTab == 0
+              ? Neuro3DBrainViewport(
+                  scenario: _activeScenario,
+                  selectedLayer: _selectedLayer,
+                  onLayerChanged: (l) => setState(() => _selectedLayer = l),
+                  isThrombectomized: _isThrombectomized,
+                  isCoiled: _isCoiled,
+                  onDeployThrombectomy: _deployThrombectomy,
+                  onDeployCoils: _deployCoils,
+                  vitals: _vitals,
+                )
+              : (_activeViewportTab == 1
+                  ? NeuroDsaViewport(
+                      scenario: _activeScenario,
+                      projection: _dsaProjection,
+                      onProjectionChanged: (p) => setState(() => _dsaProjection = p),
+                      isThrombectomized: _isThrombectomized,
+                      isCoiled: _isCoiled,
+                      onDeployThrombectomy: _deployThrombectomy,
+                      onDeployCoils: _deployCoils,
+                      vitals: _vitals,
+                    )
+                  : NeuroImagingCorrelatorPanel(
+                      key: ValueKey('img_${_imagingPresetId ?? "default"}'),
+                      initialPresetId: _imagingPresetId,
+                    )),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: const Color(0xFF0F172A),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: const Color(0xFF1E293B)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.monitor_heart_rounded, color: Color(0xFF00E676), size: 13),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text(
+                  'PINNED 500 HZ NEURO-ICU TELEMETRY',
+                  style: TextStyle(color: Colors.white70, fontSize: 9.5, fontWeight: FontWeight.bold),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              InkWell(
+                onTap: () => setState(() => _isOscilloscopeCollapsed = !_isOscilloscopeCollapsed),
+                child: Text(
+                  _isOscilloscopeCollapsed ? 'Expand' : 'Collapse',
+                  style: const TextStyle(color: Color(0xFF38BDF8), fontSize: 9.5, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (!_isOscilloscopeCollapsed) ...[
+          const SizedBox(height: 4),
+          Expanded(
+            flex: 4,
+            child: NeuroIcuOscilloscopeStrip(
+              scenario: _activeScenario,
+              spinalSyndrome: _selectedSyndrome,
+              eegPattern: _activeEegPattern,
+              onEegPatternChanged: (p) => setState(() => _activeEegPattern = p),
+              isThrombectomized: _isThrombectomized,
+              mapMmHg: _vitals.mapMmHg,
+              icpMmHg: _vitals.icpMmHg,
+              isPaused: _isOscilloscopeCollapsed,
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildSpecialtyWorkspacePane() {
+    switch (_activeView) {
+      case NeuroWorkstationView.wholeSystem:
+        return NeuroWholeSystemPanel(vitals: _vitals);
+      case NeuroWorkstationView.diagnostics:
+        return NeuroDiagnosticWorkstationPanel(vitals: _vitals);
+      case NeuroWorkstationView.research:
+        return NeuroResearchWorkstationPanel(vitals: _vitals);
+      case NeuroWorkstationView.frontier:
+        return NeuroFrontierNeurosurgeryPanel(vitals: _vitals);
       case NeuroWorkstationView.viewports:
+      case NeuroWorkstationView.osce:
         return Column(
           children: [
-            // Clinical Scenario Horizontal Switcher Bar
-            Container(
-              color: const Color(0xFF070B13),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: kNeuroScenarios.map((scenario) {
-                    final isSel = scenario.id == _activeScenario.id;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        avatar: Icon(
-                          isSel ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                          size: 13,
-                          color: isSel ? Colors.black : Colors.white60,
-                        ),
-                        label: Text(scenario.badge, style: const TextStyle(fontSize: 10.5)),
-                        selected: isSel,
-                        selectedColor: scenario.badgeColor.withValues(alpha: 0.9),
-                        backgroundColor: const Color(0xFF1E293B),
-                        labelStyle: TextStyle(
-                          color: isSel ? Colors.black : Colors.white70,
-                          fontWeight: FontWeight.bold,
-                        ),
-                        onSelected: (val) {
-                          if (val) _switchScenario(scenario);
-                        },
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-            ),
-
-            // Clinical Scenario Context Ribbon
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-              decoration: BoxDecoration(
-                color: _activeScenario.badgeColor.withValues(alpha: 0.08),
-                border: Border(bottom: BorderSide(color: _activeScenario.badgeColor.withValues(alpha: 0.25))),
-              ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: _activeScenario.badgeColor.withValues(alpha: 0.25),
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                      child: Text(
-                        _activeScenario.title,
-                        style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: _activeScenario.badgeColor),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      _activeScenario.clinicalSummary,
-                      style: const TextStyle(fontSize: 10.5, color: Color(0xFFCBD5E1)),
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Rx: ${_activeScenario.recommendedDrugMoa}',
-                      style: const TextStyle(fontSize: 10, color: Color(0xFF38BDF8), fontWeight: FontWeight.bold),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-
-            // Main 2-Column Workstation Canvas
+            _buildScenarioBar(),
+            _buildCrossOrganCouplingBar(),
             Expanded(
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final isWide = constraints.maxWidth >= 900;
-                  if (isWide) {
-                    return Padding(
-                      padding: const EdgeInsets.all(8.0),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          // Left Column: 3D Brain & Biplane DSA
-                          Expanded(
-                            flex: 5,
-                            child: Column(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                  decoration: const BoxDecoration(
-                                    color: Color(0xFF0F172A),
-                                    borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: _buildTabButton(
-                                          title: '3D Brain & Spine Viewport',
-                                          icon: Icons.view_in_ar_rounded,
-                                          index: 0,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: _buildTabButton(
-                                          title: 'Biplane DSA Angiography',
-                                          icon: Icons.lens_blur_rounded,
-                                          index: 1,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Expanded(
-                                  child: _activeViewportTab == 0
-                                      ? Neuro3DBrainViewport(
-                                          scenario: _activeScenario,
-                                          selectedLayer: _selectedLayer,
-                                          onLayerChanged: (l) => setState(() => _selectedLayer = l),
-                                          isThrombectomized: _isThrombectomized,
-                                          isCoiled: _isCoiled,
-                                          onDeployThrombectomy: _deployThrombectomy,
-                                          onDeployCoils: _deployCoils,
-                                          vitals: _vitals,
-                                        )
-                                      : NeuroDsaViewport(
-                                          scenario: _activeScenario,
-                                          projection: _dsaProjection,
-                                          onProjectionChanged: (p) => setState(() => _dsaProjection = p),
-                                          isThrombectomized: _isThrombectomized,
-                                          isCoiled: _isCoiled,
-                                          onDeployThrombectomy: _deployThrombectomy,
-                                          onDeployCoils: _deployCoils,
-                                          vitals: _vitals,
-                                        ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-
-                          // Right Column: Oscilloscope & Spinal Localizer
-                          Expanded(
-                            flex: 5,
-                            child: Column(
-                              children: [
-                                Expanded(
-                                  flex: 6,
-                                  child: NeuroIcuOscilloscopeStrip(
-                                    scenario: _activeScenario,
-                                    spinalSyndrome: _selectedSyndrome,
-                                    eegPattern: _activeEegPattern,
-                                    onEegPatternChanged: (p) => setState(() => _activeEegPattern = p),
-                                    isThrombectomized: _isThrombectomized,
-                                    mapMmHg: _vitals.mapMmHg,
-                                    icpMmHg: _vitals.icpMmHg,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Expanded(
-                                  flex: 5,
-                                  child: SpinalCordLocalizerPanel(
-                                    selectedSyndrome: _selectedSyndrome,
-                                    onSyndromeChanged: (s) => setState(() => _selectedSyndrome = s),
-                                    selectedLevel: _selectedSpineLevel,
-                                    onLevelChanged: (lvl) => setState(() => _selectedSpineLevel = lvl),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  } else {
-                    // Mobile / Stacked
-                    return SingleChildScrollView(
-                      padding: const EdgeInsets.all(8),
-                      child: Column(
-                        children: [
-                          SizedBox(
-                            height: 380,
-                            child: Neuro3DBrainViewport(
-                              scenario: _activeScenario,
-                              selectedLayer: _selectedLayer,
-                              onLayerChanged: (l) => setState(() => _selectedLayer = l),
-                              isThrombectomized: _isThrombectomized,
-                              isCoiled: _isCoiled,
-                              onDeployThrombectomy: _deployThrombectomy,
-                              onDeployCoils: _deployCoils,
-                              vitals: _vitals,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            height: 320,
-                            child: NeuroDsaViewport(
-                              scenario: _activeScenario,
-                              projection: _dsaProjection,
-                              onProjectionChanged: (p) => setState(() => _dsaProjection = p),
-                              isThrombectomized: _isThrombectomized,
-                              isCoiled: _isCoiled,
-                              onDeployThrombectomy: _deployThrombectomy,
-                              onDeployCoils: _deployCoils,
-                              vitals: _vitals,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            height: 380,
-                            child: NeuroIcuOscilloscopeStrip(
-                              scenario: _activeScenario,
-                              spinalSyndrome: _selectedSyndrome,
-                              eegPattern: _activeEegPattern,
-                              onEegPatternChanged: (p) => setState(() => _activeEegPattern = p),
-                              isThrombectomized: _isThrombectomized,
-                              mapMmHg: _vitals.mapMmHg,
-                              icpMmHg: _vitals.icpMmHg,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          SizedBox(
-                            height: 380,
-                            child: SpinalCordLocalizerPanel(
-                              selectedSyndrome: _selectedSyndrome,
-                              onSyndromeChanged: (s) => setState(() => _selectedSyndrome = s),
-                              selectedLevel: _selectedSpineLevel,
-                              onLevelChanged: (lvl) => setState(() => _selectedSpineLevel = lvl),
-                            ),
-                          ),
-                        ],
-                      ),
-                    );
-                  }
-                },
+              child: SpinalCordLocalizerPanel(
+                selectedSyndrome: _selectedSyndrome,
+                onSyndromeChanged: (s) => setState(() => _selectedSyndrome = s),
+                selectedLevel: _selectedSpineLevel,
+                onLevelChanged: (lvl) => setState(() => _selectedSpineLevel = lvl),
               ),
             ),
           ],
         );
     }
+  }
+
+  Widget _buildNarrowBody() {
+    if (_activeView != NeuroWorkstationView.viewports) {
+      return Padding(
+        padding: const EdgeInsets.all(8.0),
+        child: _buildSpecialtyWorkspacePane(),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.all(8.0),
+      child: Column(
+        children: [
+          _buildScenarioBar(),
+          Expanded(child: _buildPinnedTelemetryDock()),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildScenarioBar() {
+    return Container(
+      color: const Color(0xFF070B13),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: kNeuroScenarios.map((scenario) {
+            final isSel = scenario.id == _activeScenario.id;
+            return Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                avatar: Icon(
+                  isSel ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                  size: 13,
+                  color: isSel ? Colors.black : Colors.white60,
+                ),
+                label: Text(scenario.badge, style: const TextStyle(fontSize: 10.5)),
+                selected: isSel,
+                selectedColor: scenario.badgeColor.withValues(alpha: 0.9),
+                backgroundColor: const Color(0xFF1E293B),
+                labelStyle: TextStyle(
+                  color: isSel ? Colors.black : Colors.white70,
+                  fontWeight: FontWeight.bold,
+                ),
+                onSelected: (val) {
+                  if (val) _switchScenario(scenario);
+                },
+              ),
+            );
+          }).toList(),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCrossOrganCouplingBar() {
+    final bus = MultiOrganPatientState.instance;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0B1120),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: const Color(0xFF1E293B)),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            const Text('CROSS-ORGAN BUS:', style: TextStyle(color: Color(0xFF38BDF8), fontSize: 9.5, fontWeight: FontWeight.bold)),
+            const SizedBox(width: 8),
+            ActionChip(
+              label: Text(
+                bus.isAutonomicDysreflexiaActive ? 'T6+ AD: ACTIVE (SBP>200)' : 'T6+ Autonomic Dysreflexia',
+                style: const TextStyle(fontSize: 9.5),
+              ),
+              backgroundColor: bus.isAutonomicDysreflexiaActive ? const Color(0xFF7F1D1D) : const Color(0xFF1E293B),
+              labelStyle: const TextStyle(color: Colors.white),
+              onPressed: () => setState(() => bus.triggerAutonomicDysreflexia(!bus.isAutonomicDysreflexiaActive)),
+            ),
+            const SizedBox(width: 6),
+            ActionChip(
+              label: Text(
+                bus.isPhrenicHypoventilationActive ? 'C3–C5 Phrenic: PaCO2 ${bus.pulmoVitals.paco2MmHg.round()}' : 'C3–C5 Phrenic SCI',
+                style: const TextStyle(fontSize: 9.5),
+              ),
+              backgroundColor: bus.isPhrenicHypoventilationActive ? const Color(0xFF1E3A8A) : const Color(0xFF1E293B),
+              labelStyle: const TextStyle(color: Colors.white),
+              onPressed: () => setState(() => bus.triggerPhrenicHypoventilation(!bus.isPhrenicHypoventilationActive)),
+            ),
+            const SizedBox(width: 6),
+            ActionChip(
+              label: Text(
+                'Na+ ${bus.serumSodiumMeqL.round()} (${bus.neuroSodiumSyndrome.name.toUpperCase()})',
+                style: const TextStyle(fontSize: 9.5),
+              ),
+              backgroundColor: const Color(0xFF1E293B),
+              labelStyle: const TextStyle(color: Colors.white),
+              onPressed: () => setState(() {
+                final next = bus.neuroSodiumSyndrome == NeuroSodiumSyndrome.none
+                    ? NeuroSodiumSyndrome.siadh
+                    : (bus.neuroSodiumSyndrome == NeuroSodiumSyndrome.siadh
+                        ? NeuroSodiumSyndrome.csw
+                        : NeuroSodiumSyndrome.none);
+                bus.applySodiumSyndrome(next);
+              }),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildTabButton({

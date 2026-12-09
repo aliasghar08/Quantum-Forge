@@ -25,6 +25,7 @@ class NeuroIcuOscilloscopeStrip extends StatefulWidget {
   final bool isThrombectomized;
   final double? mapMmHg;
   final double? icpMmHg;
+  final bool isPaused;
 
   const NeuroIcuOscilloscopeStrip({
     super.key,
@@ -35,6 +36,7 @@ class NeuroIcuOscilloscopeStrip extends StatefulWidget {
     this.isThrombectomized = false,
     this.mapMmHg,
     this.icpMmHg,
+    this.isPaused = false,
   });
 
   @override
@@ -58,11 +60,35 @@ class _NeuroIcuOscilloscopeStripState extends State<NeuroIcuOscilloscopeStrip>
       vsync: this,
       duration: const Duration(seconds: 1),
     )..addListener(_onTick);
-    _animCtrl.repeat();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncTickerState();
+  }
+
+  @override
+  void didUpdateWidget(covariant NeuroIcuOscilloscopeStrip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isPaused != widget.isPaused) {
+      _syncTickerState();
+    }
+  }
+
+  void _syncTickerState() {
+    final routeActive = ModalRoute.of(context)?.isCurrent ?? true;
+    final tickerEnabled = TickerMode.valuesOf(context).enabled;
+    final shouldRun = !widget.isPaused && !_isFrozen && routeActive && tickerEnabled;
+    if (shouldRun && !_animCtrl.isAnimating) {
+      _animCtrl.repeat();
+    } else if (!shouldRun && _animCtrl.isAnimating) {
+      _animCtrl.stop();
+    }
   }
 
   void _onTick() {
-    if (!_isFrozen) {
+    if (!_isFrozen && !widget.isPaused) {
       setState(() {
         _timeSeconds += 0.016 * _sweepSpeedMultiplier;
       });
@@ -85,14 +111,15 @@ class _NeuroIcuOscilloscopeStripState extends State<NeuroIcuOscilloscopeStrip>
     final isIcpAlarm = icp > 20.0;
     final isCppLow = cpp < 60.0;
 
-    return Container(
-      decoration: BoxDecoration(
+    return RepaintBoundary(
+      child: Container(
+        decoration: BoxDecoration(
         color: const Color(0xFF060911),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: const Color(0xFF1E293B)),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
+        clipBehavior: Clip.antiAlias,
+        child: Column(
         children: [
           // Oscilloscope Toolbar
           Container(
@@ -288,6 +315,7 @@ class _NeuroIcuOscilloscopeStripState extends State<NeuroIcuOscilloscopeStrip>
             ),
           ),
         ],
+      ),
       ),
     );
   }
