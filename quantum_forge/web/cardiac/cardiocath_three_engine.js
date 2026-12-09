@@ -2741,7 +2741,7 @@
       const height = this.container.clientHeight || 350;
 
       this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(this.invertLut ? 0x06080b : 0x0b0e12);
+      this.scene.background = null;
 
       this.camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 100);
       this.camera.position.set(0, 0, 4.8);
@@ -2774,17 +2774,18 @@
       try {
         this.renderer = new THREE.WebGLRenderer({
           antialias: true,
-          alpha: false,
+          alpha: true,
           powerPreference: 'default',
           failIfMajorPerformanceCaveat: false,
         });
       } catch (e) {
         console.warn('CardioCath Fluoro: Retrying basic WebGL canvas...', e);
         const testCanvas = document.createElement('canvas');
-        const gl = testCanvas.getContext('webgl', { alpha: false }) || testCanvas.getContext('experimental-webgl');
+        const gl = testCanvas.getContext('webgl', { alpha: true }) || testCanvas.getContext('experimental-webgl', { alpha: true });
         if (!gl) throw new Error('WebGL is not supported in this environment.');
-        this.renderer = new THREE.WebGLRenderer({ canvas: testCanvas, context: gl });
+        this.renderer = new THREE.WebGLRenderer({ canvas: testCanvas, context: gl, alpha: true });
       }
+      this.renderer.setClearColor(0x000000, 0);
       this.renderer.setSize(width, height);
       this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 

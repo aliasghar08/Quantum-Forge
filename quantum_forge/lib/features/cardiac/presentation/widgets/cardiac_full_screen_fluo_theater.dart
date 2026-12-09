@@ -435,7 +435,7 @@ class _CardiacFullScreenFluoTheaterState extends State<CardiacFullScreenFluoThea
               Positioned.fill(
                 child: CustomPaint(
                   size: Size.infinite,
-                  painter: _FullScreenFluoAngioPainter(
+                  painter: FullScreenFluoAngioPainter(
                     scenario: widget.scenario,
                     laoRaoAngle: _laoRaoAngle,
                     cranCaudAngle: _cranCaudAngle,
@@ -1318,7 +1318,7 @@ class _CardiacFullScreenFluoTheaterState extends State<CardiacFullScreenFluoThea
                       children: [
                         Positioned.fill(
                           child: CustomPaint(
-                            painter: _FullScreenFluoAngioPainter(
+                            painter: FullScreenFluoAngioPainter(
                               scenario: widget.scenario,
                               laoRaoAngle: _laoRaoAngle,
                               cranCaudAngle: _cranCaudAngle,
@@ -1611,7 +1611,10 @@ class _CardiacFullScreenFluoTheaterState extends State<CardiacFullScreenFluoThea
 // Full-Screen Multi-Order Coronary Angiogram & Thoracic X-Ray Painter
 // ─────────────────────────────────────────────────────────────────────────────
 
-class _FullScreenFluoAngioPainter extends CustomPainter {
+class FullScreenFluoAngioPainter extends CustomPainter {
+  static List<AngiographicLandmarkTag> get angioTags =>
+      _CardiacFullScreenFluoTheaterState.kAngioTags;
+
   final CardiacPathologyScenario scenario;
   final double laoRaoAngle;
   final double cranCaudAngle;
@@ -1626,7 +1629,7 @@ class _FullScreenFluoAngioPainter extends CustomPainter {
   final int myocardialBlushGrade;
   final bool showVffrHeatmap;
 
-  _FullScreenFluoAngioPainter({
+  FullScreenFluoAngioPainter({
     required this.scenario,
     required this.laoRaoAngle,
     required this.cranCaudAngle,
@@ -1798,8 +1801,8 @@ class _FullScreenFluoAngioPainter extends CustomPainter {
     double cosX,
     double sinX,
   ) {
-    // Opacity based on contrast dye injection
-    final double dyeAlpha = isInjecting ? 0.95 : (contrastIntensity * 0.85).clamp(0.25, 0.90);
+    // Opacity based on contrast dye injection (keep baseline vessels >= 0.42 even on DYE: CLEAR)
+    final double dyeAlpha = isInjecting ? 0.95 : (0.42 + contrastIntensity * 0.53).clamp(0.42, 0.95);
     final vesselColor = invertLut
         ? Colors.white.withValues(alpha: dyeAlpha)
         : Colors.black.withValues(alpha: dyeAlpha);
@@ -2016,7 +2019,7 @@ class _FullScreenFluoAngioPainter extends CustomPainter {
     }
   }
 
-  Offset _project(
+  static Offset projectPoint(
     double x,
     double y,
     double z,
@@ -2043,8 +2046,22 @@ class _FullScreenFluoAngioPainter extends CustomPainter {
     );
   }
 
+  Offset _project(
+    double x,
+    double y,
+    double z,
+    double cx,
+    double cy,
+    double s,
+    double cosY,
+    double sinY,
+    double cosX,
+    double sinX,
+  ) =>
+      projectPoint(x, y, z, cx, cy, s, cosY, sinY, cosX, sinX);
+
   @override
-  bool shouldRepaint(covariant _FullScreenFluoAngioPainter oldDelegate) {
+  bool shouldRepaint(covariant FullScreenFluoAngioPainter oldDelegate) {
     return oldDelegate.laoRaoAngle != laoRaoAngle ||
         oldDelegate.cranCaudAngle != cranCaudAngle ||
         oldDelegate.contrastIntensity != contrastIntensity ||
