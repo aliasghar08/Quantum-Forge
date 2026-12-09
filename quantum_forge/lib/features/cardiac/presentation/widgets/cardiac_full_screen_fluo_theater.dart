@@ -1801,8 +1801,8 @@ class FullScreenFluoAngioPainter extends CustomPainter {
     double cosX,
     double sinX,
   ) {
-    // Opacity based on contrast dye injection (keep baseline vessels >= 0.42 even on DYE: CLEAR)
-    final double dyeAlpha = isInjecting ? 0.95 : (0.42 + contrastIntensity * 0.53).clamp(0.42, 0.95);
+    // Opacity based on contrast dye injection (keep baseline vessels >= 0.45 even on DYE: CLEAR)
+    final double dyeAlpha = isInjecting ? 0.95 : (0.45 + contrastIntensity * 0.50).clamp(0.45, 0.95);
     final vesselColor = invertLut
         ? Colors.white.withValues(alpha: dyeAlpha)
         : Colors.black.withValues(alpha: dyeAlpha);

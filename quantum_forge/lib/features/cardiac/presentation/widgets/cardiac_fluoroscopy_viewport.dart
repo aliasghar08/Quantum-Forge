@@ -7,12 +7,9 @@
 // ============================================================================
 
 import 'dart:math' as math;
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../../data/cardiac_pathology_models.dart';
-import '../../data/coronary_hemodynamics_engine.dart';
 import '../../data/cardiac_master_vitals_state.dart';
-import 'cardiac_three_engine.dart';
 import 'cardiac_clinical_info_system.dart';
 import 'cardiac_full_screen_fluo_theater.dart';
 
@@ -53,18 +50,12 @@ class CardiacFluoroscopyViewport extends StatefulWidget {
 }
 
 class _CardiacFluoroscopyViewportState extends State<CardiacFluoroscopyViewport> {
-  CardioCathThreeBridge? _threeBridge;
-  CardiacFsiTrajectory? _trajectory;
   bool _showTags = false;
   AngiographicLandmarkTag? _selectedTag;
 
   @override
   void initState() {
     super.initState();
-    if (kIsWeb) {
-      CardioCathThreeBridge.ensureViewFactories();
-    }
-    _computeTrajectory();
 
     // Auto-run an initial 4-second contrast puff on initial page load / mount
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -74,62 +65,16 @@ class _CardiacFluoroscopyViewportState extends State<CardiacFluoroscopyViewport>
     });
   }
 
-  void _computeTrajectory() {
-    _trajectory = ComputationalHemodynamicsEngine.solveFsiTrajectory(
-      scenario: widget.scenario,
-      dominance: widget.dominance,
-      isRevascularized: widget.isRevascularized,
-    );
-  }
-
-  void _syncBridge() {
-    if (_threeBridge == null) return;
-    _threeBridge!.setGantryAngles(widget.laoRaoAngle, widget.cranCaudAngle);
-    _threeBridge!.setDominance(widget.dominance);
-    _threeBridge!.setRevascularized(widget.isRevascularized);
-    if (widget.contrastIntensity > 0.05) {
-      _threeBridge!.injectContrast();
-    }
-    _syncCurrentFrame();
-  }
-
-  void _syncCurrentFrame() {
-    if (_threeBridge == null || _trajectory == null || _trajectory!.frames.isEmpty) return;
-    final int frameIdx = ((widget.cardiacPhase * (_trajectory!.frames.length - 1)).round())
-        .clamp(0, _trajectory!.frames.length - 1);
-    final frame = _trajectory!.frames[frameIdx];
-    _threeBridge!.applyFsiFrame(frame);
-  }
-
   @override
   void didUpdateWidget(covariant CardiacFluoroscopyViewport oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.laoRaoAngle != oldWidget.laoRaoAngle || widget.cranCaudAngle != oldWidget.cranCaudAngle) {
-      _threeBridge?.setGantryAngles(widget.laoRaoAngle, widget.cranCaudAngle);
+    if (widget.scenario.id != oldWidget.scenario.id) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !widget.isInjecting) {
+          widget.onInjectContrast();
+        }
+      });
     }
-    if (widget.dominance != oldWidget.dominance) {
-      _computeTrajectory();
-      _threeBridge?.setDominance(widget.dominance);
-    }
-    if (widget.isRevascularized != oldWidget.isRevascularized || widget.scenario != oldWidget.scenario) {
-      _computeTrajectory();
-      _threeBridge?.setRevascularized(widget.isRevascularized);
-      if (widget.scenario.id != oldWidget.scenario.id) {
-        _threeBridge?.injectContrast();
-      }
-    }
-    if (widget.contrastIntensity > 0.05 && oldWidget.contrastIntensity <= 0.05) {
-      _threeBridge?.injectContrast();
-    }
-    if (widget.cardiacPhase != oldWidget.cardiacPhase) {
-      _syncCurrentFrame();
-    }
-  }
-
-  @override
-  void dispose() {
-    _threeBridge?.dispose();
-    super.dispose();
   }
 
   void _openFullScreenTheater() {
@@ -162,12 +107,6 @@ class _CardiacFluoroscopyViewportState extends State<CardiacFluoroscopyViewport>
 
   @override
   Widget build(BuildContext context) {
-    if (kIsWeb && _threeBridge == null) {
-      _threeBridge = CardioCathThreeBridge.latestFluoroBridge;
-      if (_threeBridge != null) {
-        _syncBridge();
-      }
-    }
     return RepaintBoundary(
       child: Container(
         decoration: BoxDecoration(
@@ -205,15 +144,6 @@ class _CardiacFluoroscopyViewportState extends State<CardiacFluoroscopyViewport>
                       showSternotomyWires: false,
                     ),
                   ),
-                  // WebGL Accelerated Three.js Viewport (if supported)
-                  if (kIsWeb && CardioCathThreeBridge.isSupported && !(_threeBridge?.hasFailed ?? false))
-                    HtmlElementView(
-                      viewType: CardioCathThreeBridge.fluoroViewType,
-                      onPlatformViewCreated: (int id) {
-                        _threeBridge = CardioCathThreeBridge.forFluoroView(id);
-                        _syncBridge();
-                      },
-                    ),
                   // Optional Embedded Anatomical Tags Overlay
                   if (_showTags)
                     LayoutBuilder(
