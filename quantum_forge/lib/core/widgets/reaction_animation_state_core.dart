@@ -200,8 +200,14 @@ extension _ReactionAnimationCoreExt on _ReactionAnimationWidgetState {
         return;
       }
 
-      final trajectory = _trajectorySdf;
-      if (trajectory == null) return;
+      var trajectory = _trajectorySdf;
+      if (trajectory == null && widget.trajectoryFrames.isNotEmpty) {
+        trajectory = AvogadroSdfWriter.writeTrajectory([
+          for (var i = 0; i < widget.trajectoryFrames.length; i++) _atomsAt(i),
+        ], _staticBonds);
+        _trajectorySdf = trajectory;
+      }
+      if (trajectory == null || trajectory.isEmpty) return;
       _viewFramed = true;
       await viewer.loadTrajectory(trajectory, _style, resetView: shouldFrame);
       viewer.setFrame(_frame);

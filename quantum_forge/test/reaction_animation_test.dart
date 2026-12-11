@@ -26,7 +26,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:quantum_forge/core/widgets/reaction_animation_widget.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/molecular_viewer_widget.dart';
 import 'package:quantum_forge/core/widgets/visualizations/bond_energy_spectrum_widget.dart';
-import 'package:quantum_forge/core/utils/molecular.dart';
+import 'package:quantum_forge/core/utils/xyz_parser.dart';
+import 'package:quantum_forge/core/utils/trajectory_interpolator.dart';
+import 'package:quantum_forge/features/reaction_library/data/medical_reaction_templates.dart';
 
 const String _frame1 =
     '3\nReactant\nC 0.00 0.00 0.00\nO 1.43 0.00 0.00\nH 2.39 0.00 0.00\n';
@@ -981,5 +983,50 @@ void main() {
       FlutterError.onError = originalOnError;
       await tester.pumpWidget(const SizedBox.shrink());
     }
+  });
+
+  testWidgets('Paracetamol (Acetaminophen) Synthesis produces valid 61-frame XYZ trajectory and renders cleanly', (tester) async {
+    final paracetamol = kMedicalReactionTemplates.firstWhere(
+      (t) => t.id == 'med-paracetamol-01',
+    );
+    final frames = TrajectoryInterpolator.interpolate(
+      [paracetamol.reactantXyz, paracetamol.productXyz],
+      minFrames: 61,
+    );
+    expect(frames.length, 61);
+    for (final frame in frames) {
+      final atoms = XyzParser.parse(frame);
+      expect(atoms.length, 28);
+      for (final a in atoms) {
+        expect(a.x.isFinite && a.y.isFinite && a.z.isFinite, isTrue);
+      }
+    }
+
+    await tester.binding.setSurfaceSize(const Size(1280, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 800,
+            height: 700,
+            child: ReactionAnimationWidget(
+              trajectoryFrames: frames,
+              frameRateOverride: 5,
+              initialPlaybackSpeed: 0.5,
+              showBondNumbers: false,
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ReactionAnimationWidget), findsOneWidget);
+    expect(find.textContaining('61'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }

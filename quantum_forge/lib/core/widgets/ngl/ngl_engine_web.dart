@@ -159,7 +159,17 @@ class NglEngine {
   /// event and a timeout can fire the same recovery).
   bool _recoveryScheduled = false;
 
-  static bool get isSupported => _nglGlobal != null && _glue != null;
+  static bool get isSupported {
+    final ngl = _nglGlobal;
+    final glue = _glue;
+    if (ngl == null || glue == null) return false;
+    try {
+      return ngl.hasProperty('Stage'.toJS).toDart &&
+          glue.hasProperty('loadSdf'.toJS).toDart;
+    } catch (_) {
+      return false;
+    }
+  }
 
   static void ensureViewFactory() {
     if (_factoryRegistered) return;
