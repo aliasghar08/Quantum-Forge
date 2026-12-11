@@ -12,6 +12,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle, AssetBundle;
 import 'package:quantum_forge/core/performance/adaptive_quality_governor.dart';
+import 'package:quantum_forge/core/workers/web_worker_bridge.dart';
 import 'package:quantum_forge/core/services/app_storage.dart';
 import 'package:quantum_forge/features/reaction_library/data/firestore_library_repository.dart';
 import 'package:quantum_forge/features/reaction_library/data/library_search_tokenizer.dart';
@@ -470,6 +471,27 @@ class DPSearchMemoEngine {
     _isL3Loading = true;
 
     try {
+      final maxHot = AdaptiveQualityGovernor.instance.currentBudget.maxHotIndexItems;
+      if (kIsWeb && WebWorkerBridge.isSupported && bundle == null) {
+        final count = await WebWorkerBridge.initSearchWorker(
+          url: 'data/public_hot_index.json.gz',
+          maxItems: maxHot,
+        );
+        if (count > 0) {
+          final initialItems = await WebWorkerBridge.searchHotIndex('', limit: maxHot);
+          if (initialItems != null && initialItems.isNotEmpty) {
+            _l3SeedCatalog = initialItems.map((m) {
+              final id = (m['id'] as String?)?.isNotEmpty == true
+                  ? m['id'] as String
+                  : 'hot-${m['name']}';
+              return ReactionTemplate.fromJson(m, id);
+            }).toList();
+            _isL3Loaded = true;
+            return;
+          }
+        }
+      }
+
       final assetBundle = bundle ?? rootBundle;
       String? jsonString;
 

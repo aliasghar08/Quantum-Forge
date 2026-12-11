@@ -63,6 +63,9 @@ class NglViewerState extends State<NglViewer> {
 
   /// A load issued before the platform view existed, replayed on attach.
   _QueuedStructure? _queued;
+  int? _queuedFrame;
+  NglStyle? _queuedStyle;
+  bool _queuedResetView = false;
 
   /// The viewer orientation last read, fed to the triad overlay.
   List<double>? _orientation;
@@ -209,10 +212,32 @@ class NglViewerState extends State<NglViewer> {
   }
 
   /// Moves a loaded trajectory to an absolute 0-based frame.
-  void setFrame(int frame) => _engine?.setFrame(frame);
+  void setFrame(int frame) {
+    final engine = _engine;
+    if (engine == null) {
+      _queuedFrame = frame;
+      return;
+    }
+    engine.setFrame(frame);
+  }
 
   /// Rebuilds the representation after a display-type or palette change.
-  void applyStyle(NglStyle style) => _engine?.applyStyle(style);
+  void applyStyle(NglStyle style) {
+    final engine = _engine;
+    if (engine == null) {
+      _queuedStyle = style;
+      if (_queued != null) {
+        _queued = _QueuedStructure(
+          _queued!.sdf ?? '',
+          style,
+          asTrajectory: _queued!.asTrajectory,
+          resetView: _queued!.resetView,
+        );
+      }
+      return;
+    }
+    engine.applyStyle(style);
+  }
 
   /// Draws numbered badges at bond midpoints, or clears them when [labels] is
   /// empty.
@@ -233,7 +258,14 @@ class NglViewerState extends State<NglViewer> {
   }
 
   /// Fits the camera to the structure currently on screen.
-  void resetView() => _engine?.resetView();
+  void resetView() {
+    final engine = _engine;
+    if (engine == null) {
+      _queuedResetView = true;
+      return;
+    }
+    engine.resetView();
+  }
 
   /// Zooms the camera by the given factor (e.g. 0.8 to zoom in, 1.25 to zoom out).
   void zoomBy(double factor) => _engine?.zoomBy(factor);
@@ -273,29 +305,52 @@ class NglViewerState extends State<NglViewer> {
 
     final queued = _queued;
     _queued = null;
+    final queuedFrame = _queuedFrame;
+    _queuedFrame = null;
+    final queuedStyle = _queuedStyle;
+    _queuedStyle = null;
+    final queuedReset = _queuedResetView;
+    _queuedResetView = false;
+
     if (queued != null) {
+      final styleToUse = queuedStyle ?? queued.style;
+      final shouldReset = queued.resetView || queuedReset;
       if (queued.sdf != null) {
         if (queued.asTrajectory) {
-          engine.loadTrajectory(
+          engine
+              .loadTrajectory(
             queued.sdf!,
-            queued.style,
-            resetView: queued.resetView,
-          );
+            styleToUse,
+            resetView: shouldReset,
+          )
+              .then((_) {
+            if (queuedFrame != null) engine.setFrame(queuedFrame);
+          });
         } else {
-          engine.loadFrame(
+          engine
+              .loadFrame(
             queued.sdf!,
-            queued.style,
-            resetView: queued.resetView,
-          );
+            styleToUse,
+            resetView: shouldReset,
+          )
+              .then((_) {
+            if (queuedFrame != null) engine.setFrame(queuedFrame);
+          });
         }
       } else if (queued.pdbUrl != null && queued.dcdUrl != null) {
-        engine.loadRemoteMd(
+        engine
+            .loadRemoteMd(
           queued.pdbUrl!,
           queued.dcdUrl!,
-          queued.style,
-          resetView: queued.resetView,
-        );
+          styleToUse,
+          resetView: shouldReset,
+        )
+            .then((_) {
+          if (queuedFrame != null) engine.setFrame(queuedFrame);
+        });
       }
+    } else if (queuedReset) {
+      engine.resetView();
     }
 
     final labels = _queuedLabels;

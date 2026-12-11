@@ -862,6 +862,9 @@ class NglEngine {
     } else {
       _recordInitialCameraDistance();
     }
+    if (request.asTrajectory && _lastLoadedFrame != null) {
+      setFrame(_lastLoadedFrame!);
+    }
     if (_autoRotate) {
       setAutoRotate(enabled: true, speed: _rotateSpeed);
     }
@@ -916,12 +919,11 @@ class NglEngine {
   /// killing the isolate. It is caught here, at the boundary.
   void setFrame(int frame) {
     if (_disposed) return;
+    // Remember the frame even if load/stage is still initializing so it replays.
+    _lastLoadedFrame = frame;
     final component = _component;
     final glue = _glue;
     if (component == null || glue == null) return;
-
-    // Remember the frame so a context-loss replay lands on the same image.
-    _lastLoadedFrame = frame;
 
     try {
       glue.callMethod('setFrame'.toJS, component, frame.toJS);

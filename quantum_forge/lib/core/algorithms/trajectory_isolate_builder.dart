@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:quantum_forge/core/utils/xyz_parser.dart';
 import 'package:quantum_forge/core/widgets/ngl/avogadro_geometry.dart';
 import 'package:quantum_forge/core/widgets/ngl/avogadro_sdf.dart';
+import 'package:quantum_forge/core/workers/web_worker_bridge.dart';
 
 /// Input parameters for trajectory background calculation.
 class TrajectoryIsolateInput {
@@ -285,11 +286,47 @@ class TrajectoryIsolateService {
   }
 
   Future<TrajectoryBundle> _runCompute(TrajectoryIsolateInput input) async {
-    // On web or in unit tests, compute() falls back safely or runs on worker.
+    // On Web, run off-main-thread inside dedicated trajectory_worker.js.
+    if (WebWorkerBridge.isSupported) {
+      try {
+        final res = await WebWorkerBridge.computeTrajectory(
+          reactantXyz: input.reactantXyz,
+          productXyz: input.productXyz,
+          templateName: input.templateName,
+          referenceEa: input.referenceEa,
+          frameCount: input.frameCount,
+        );
+        if (res != null) {
+          final frames = (res['frames'] as List<dynamic>? ?? const []).cast<String>();
+          final energy = (res['energyProfile'] as List<dynamic>? ?? const []).cast<double>();
+          final tsFrame = res['tsFrame'] as int? ?? (frames.length ~/ 2);
+          final sdf = res['trajectorySdf'] as String?;
+          if (frames.isNotEmpty) {
+            final firstAtoms = XyzParser.parse(frames.first);
+            final lastAtoms = XyzParser.parse(frames.last);
+            final bonds = AvogadroBondPerception.perceive(firstAtoms);
+            return TrajectoryBundle(
+              reactionId: input.reactionId,
+              frames: frames,
+              energyProfile: energy,
+              tsFrame: tsFrame,
+              trajectorySdf: sdf,
+              staticBonds: bonds,
+              reactantFragments: AvogadroBondPerception.fragmentCount(firstAtoms.length, bonds),
+              productFragments: AvogadroBondPerception.fragmentCount(
+                lastAtoms.length,
+                AvogadroBondPerception.perceive(lastAtoms),
+              ),
+            );
+          }
+        }
+      } catch (_) {}
+    }
+
+    // Native isolate compute or synchronous fallback in VM unit tests.
     try {
       return await compute(computeTrajectoryInIsolate, input);
     } catch (_) {
-      // Fallback to direct synchronous execution if compute is unavailable
       return computeTrajectoryInIsolate(input);
     }
   }

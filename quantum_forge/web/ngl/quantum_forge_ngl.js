@@ -69,6 +69,7 @@
           var gl = pooled.viewer.renderer.getContext();
           if (gl && !gl.isContextLost()) {
             if (container && pooled.viewer.container) {
+              pooled.viewer.container.style.display = 'block';
               pooled.viewer.container.style.width = '100%';
               pooled.viewer.container.style.height = '100%';
               container.appendChild(pooled.viewer.container);
@@ -91,6 +92,21 @@
     stage.__qfPendingAutoView = null;
     lastStage = stage;
     return stage;
+  }
+
+  // Pause spinning on tab blur to free GPU/CPU when off-screen
+  if (typeof document !== 'undefined') {
+    document.addEventListener('visibilitychange', function () {
+      if (!lastStage || !lastStage.viewer) return;
+      try {
+        if (document.hidden && typeof lastStage.setSpin === 'function') {
+          lastStage.__qfWasSpinning = !!(lastStage.viewer && lastStage.viewer.spin);
+          lastStage.setSpin(false);
+        } else if (!document.hidden && lastStage.__qfWasSpinning && typeof lastStage.setSpin === 'function') {
+          lastStage.setSpin(true);
+        }
+      } catch (_) {}
+    });
   }
 
   function releaseStage(stage) {

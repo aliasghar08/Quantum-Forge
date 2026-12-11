@@ -99,10 +99,11 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
         ? bondLabelsForFrame(currentAtoms)
         : const <BondLabel>[];
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        viewer,
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          viewer,
         // ── Floating Bond Index Badge & HUD ──
         if (activeBondLabels.isNotEmpty && !widget.compactMode) ...[
           Positioned(
@@ -337,6 +338,7 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
             ),
           ),
       ],
+      ),
     );
   }
 }

@@ -28,6 +28,9 @@ import 'package:quantum_forge/features/reaction_runner/presentation/widgets/mole
 import 'package:quantum_forge/core/widgets/visualizations/bond_energy_spectrum_widget.dart';
 import 'package:quantum_forge/core/utils/xyz_parser.dart';
 import 'package:quantum_forge/core/utils/trajectory_interpolator.dart';
+import 'package:quantum_forge/core/algorithms/trajectory_isolate_builder.dart';
+import 'package:quantum_forge/core/widgets/ngl/ngl_viewer.dart';
+import 'package:quantum_forge/core/widgets/ngl/ngl_style.dart';
 import 'package:quantum_forge/features/reaction_library/data/medical_reaction_templates.dart';
 
 const String _frame1 =
@@ -1027,6 +1030,46 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(ReactionAnimationWidget), findsOneWidget);
     expect(find.textContaining('61'), findsWidgets);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('TrajectoryIsolateService computes Paracetamol C10H13NO4 61-frame bundle & NglViewer queues pre-attach frame', (tester) async {
+    final paracetamol = kMedicalReactionTemplates.firstWhere(
+      (t) => t.id == 'med-paracetamol-01',
+    );
+    final bundle = await tester.runAsync(() => TrajectoryIsolateService.instance.getOrCompute(
+      TrajectoryIsolateInput(
+        reactionId: paracetamol.id,
+        reactantXyz: paracetamol.reactantXyz,
+        productXyz: paracetamol.productXyz,
+        templateName: paracetamol.name,
+        referenceEa: paracetamol.referenceEa,
+        frameCount: 61,
+      ),
+    ));
+    expect(bundle, isNotNull);
+    expect(bundle!.frames.length, 61);
+    expect(bundle.trajectorySdf, isNotNull);
+    expect(bundle.trajectorySdf!.contains('V2000'), isTrue);
+
+    final viewerKey = GlobalKey<NglViewerState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SizedBox(
+            width: 600,
+            height: 400,
+            child: NglViewer(key: viewerKey),
+          ),
+        ),
+      ),
+    );
+    final state = viewerKey.currentState!;
+    await state.loadTrajectory(bundle.trajectorySdf!, const NglStyle());
+    state.setFrame(30);
+    state.applyStyle(const NglStyle());
+    state.resetView();
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 }

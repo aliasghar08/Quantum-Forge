@@ -28,11 +28,12 @@ cp -R "$PROJECT_ROOT/static_site/"* "$HOSTING_DIST/"
 echo "--> Copying Flutter Web application into /app/ ..."
 cp -R "$PROJECT_ROOT/build/web/"* "$HOSTING_DIST/app/"
 
-# 5. Copy public hot index data catalog
-echo "--> Staging public hot index CDN data assets..."
-mkdir -p "$HOSTING_DIST/data" "$HOSTING_DIST/app/data"
+# 5. Copy public hot index data catalog & Web Workers
+echo "--> Staging public hot index CDN data assets & Web Workers..."
+mkdir -p "$HOSTING_DIST/data" "$HOSTING_DIST/app/data" "$HOSTING_DIST/app/workers"
 cp -R "$PROJECT_ROOT/web/data/"* "$HOSTING_DIST/data/" 2>/dev/null || true
 cp -R "$PROJECT_ROOT/web/data/"* "$HOSTING_DIST/app/data/" 2>/dev/null || true
+cp -R "$PROJECT_ROOT/web/workers/"* "$HOSTING_DIST/app/workers/" 2>/dev/null || true
 
 echo "=== Quantum Forge Hosting Distribution Successfully Assembled ==="
 echo "Root: $HOSTING_DIST (index.html, guides/, sitemap.xml, ads.txt)"
