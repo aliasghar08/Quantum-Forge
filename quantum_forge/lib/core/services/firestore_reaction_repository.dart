@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:quantum_forge/core/performance/adaptive_quality_governor.dart';
 import 'package:quantum_forge/core/services/firebase_storage_service.dart';
 import 'package:quantum_forge/core/services/gzip_codec.dart';
 import 'package:quantum_forge/core/services/local_history_service.dart';
@@ -335,6 +336,7 @@ class FirestoreReactionRepository implements ReactionRepository {
       category: data['category'] as String?,
       slug: data['slug'] as String?,
       trajectoryStoragePath: data['trajectory_storage_path'] as String?,
+      trajectorySha256: data['trajectory_sha256'] as String?,
       createdAt: createdAt,
       updatedAt: updatedAt,
     );
@@ -382,6 +384,9 @@ class FirestoreReactionRepository implements ReactionRepository {
         },
       );
       jsonMap['trajectory_storage_path'] = uploaded.storagePath;
+      if (uploaded.sha256.isNotEmpty) {
+        jsonMap['trajectory_sha256'] = uploaded.sha256;
+      }
     } catch (e) {
       debugPrint('[FirestoreReactionRepository] Trajectory offload fallback: $e');
     }
@@ -398,15 +403,24 @@ class FirestoreReactionRepository implements ReactionRepository {
   }
 
   /// Downloads and decompresses offloaded full trajectories when needed.
+  /// Respects [AdaptiveQualityGovernor.currentBudget.enableBackgroundPrefetch]
+  /// unless [force] is true (e.g., when user taps Play/Scrub).
   Future<ReactionStatusResponse> hydrateTrajectory(
-    ReactionStatusResponse response,
-  ) async {
+    ReactionStatusResponse response, {
+    bool force = false,
+  }) async {
     final path = response.trajectoryStoragePath;
     if (path == null || path.isEmpty) return response;
     if ((response.trajectoryFrames?.length ?? 0) > 3) return response;
+    if (!force && !AdaptiveQualityGovernor.instance.currentBudget.enableBackgroundPrefetch) {
+      return response;
+    }
 
     try {
-      final rawBytes = await _storage.downloadBytes(path);
+      final rawBytes = await _storage.downloadBytes(
+        path,
+        expectedSha256: response.trajectorySha256,
+      );
       if (rawBytes == null || rawBytes.isEmpty) return response;
       final decodedBytes = await GzipCodecHelper.decode(rawBytes);
       final decoded = jsonDecode(utf8.decode(decodedBytes));
@@ -435,6 +449,7 @@ class FirestoreReactionRepository implements ReactionRepository {
             category: response.category,
             slug: response.slug,
             trajectoryStoragePath: response.trajectoryStoragePath,
+            trajectorySha256: response.trajectorySha256,
           );
         }
       }

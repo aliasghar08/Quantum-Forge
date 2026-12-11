@@ -44,6 +44,7 @@ class _InMemoryStorageRepository implements StorageRepository {
   Future<Uint8List?> downloadBytes(
     String storagePath, {
     int maxSizeBytes = 15 * 1024 * 1024,
+    String? expectedSha256,
   }) async {
     return files[storagePath];
   }

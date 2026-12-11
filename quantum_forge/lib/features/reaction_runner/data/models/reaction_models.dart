@@ -148,6 +148,9 @@ class ReactionStatusResponse {
   /// Cloud Storage path (`users/{uid}/trajectories/{id}.json.gz`) when full frames were offloaded.
   final String? trajectoryStoragePath;
 
+  /// SHA-256 digest of the offloaded `.json.gz` trajectory payload for integrity verification.
+  final String? trajectorySha256;
+
   ReactionStatusResponse({
     required this.reactionId,
     required this.state,
@@ -170,6 +173,7 @@ class ReactionStatusResponse {
     this.slug,
     this.updatedAt,
     this.trajectoryStoragePath,
+    this.trajectorySha256,
   });
 
   factory ReactionStatusResponse.empty() {
@@ -225,6 +229,7 @@ class ReactionStatusResponse {
       category: json['category'] as String?,
       slug: json['slug'] as String?,
       trajectoryStoragePath: json['trajectory_storage_path'] as String?,
+      trajectorySha256: json['trajectory_sha256'] as String?,
     );
   }
 
@@ -249,6 +254,7 @@ class ReactionStatusResponse {
       if (category != null) 'category': category,
       if (slug != null) 'slug': slug,
       if (trajectoryStoragePath != null) 'trajectory_storage_path': trajectoryStoragePath,
+      if (trajectorySha256 != null) 'trajectory_sha256': trajectorySha256,
       if (fromBackend) 'from_backend': true,
       if (dftAttachments.isNotEmpty)
         'dft_attachments': dftAttachments

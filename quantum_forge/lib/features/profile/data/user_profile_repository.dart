@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -106,6 +107,7 @@ class UserProfileData {
   final String? email;
   final String? photoUrl;
   final String? avatarStoragePath;
+  final String? avatarSha256;
   final String institution;
   final String curriculumTrack;
   final String specialty;
@@ -120,6 +122,7 @@ class UserProfileData {
     this.email,
     this.photoUrl,
     this.avatarStoragePath,
+    this.avatarSha256,
     this.institution = '',
     this.curriculumTrack = 'Computational Chemistry',
     this.specialty = '',
@@ -150,6 +153,8 @@ class UserProfileData {
     bool clearPhotoUrl = false,
     String? avatarStoragePath,
     bool clearAvatarStoragePath = false,
+    String? avatarSha256,
+    bool clearAvatarSha256 = false,
     String? institution,
     String? curriculumTrack,
     String? specialty,
@@ -166,6 +171,8 @@ class UserProfileData {
       avatarStoragePath: clearAvatarStoragePath
           ? null
           : (avatarStoragePath ?? this.avatarStoragePath),
+      avatarSha256:
+          clearAvatarSha256 ? null : (avatarSha256 ?? this.avatarSha256),
       institution: institution ?? this.institution,
       curriculumTrack: curriculumTrack ?? this.curriculumTrack,
       specialty: specialty ?? this.specialty,
@@ -182,6 +189,7 @@ class UserProfileData {
         'email': email,
         'photo_url': photoUrl,
         'avatar_storage_path': avatarStoragePath,
+        'avatar_sha256': avatarSha256,
         'institution': institution,
         'curriculum_track': curriculumTrack,
         'specialty': specialty,
@@ -214,6 +222,7 @@ class UserProfileData {
       email: json['email']?.toString(),
       photoUrl: json['photo_url']?.toString(),
       avatarStoragePath: json['avatar_storage_path']?.toString(),
+      avatarSha256: json['avatar_sha256']?.toString(),
       institution: (json['institution'] ?? '').toString(),
       curriculumTrack:
           (json['curriculum_track'] ?? 'Computational Chemistry').toString(),
@@ -231,14 +240,20 @@ class UserProfileRepository {
   static const String _authProfileCacheKey = 'qf_auth_profile_cache_v1';
 
   final StorageRepository _storage;
+  final StorageOutboxQueue _outbox;
   final String? Function()? _uidOverride;
   final bool _useFirebase;
+  final Future<void> Function(String uid, Map<String, dynamic> fields)?
+      _dbCommitOverride;
 
   UserProfileRepository({
     StorageRepository? storage,
+    StorageOutboxQueue? outbox,
     this._uidOverride,
     this._useFirebase = true,
-  }) : _storage = storage ?? FirebaseStorageService.instance;
+    this._dbCommitOverride,
+  })  : _storage = storage ?? FirebaseStorageService.instance,
+        _outbox = outbox ?? StorageOutboxQueue.instance;
 
   bool get _firebaseReady {
     if (!_useFirebase) return false;
@@ -265,6 +280,9 @@ class UserProfileRepository {
     if (uid == null || uid.isEmpty) {
       return _loadLocalProfile(_guestProfileKey, isGuest: true);
     }
+
+    // Best-effort flush of any pending offline/guest uploads on sign-in/load.
+    unawaited(flushOutbox());
 
     final authUser = _currentUser;
     var base = _loadLocalProfile('${_authProfileCacheKey}_$uid', isGuest: false)
@@ -415,62 +433,92 @@ class UserProfileRepository {
       rawBytes,
       fallbackContentType: fallbackContentType,
     );
+    final newSha256 = FirebaseStorageService.sha256Hex(compressed.bytes);
+    final shortHash = newSha256.substring(0, 8);
+
+    // Idempotent no-op when uploading the exact same avatar bytes
+    if (current.avatarSha256 == newSha256 &&
+        current.photoUrl != null &&
+        current.photoUrl!.isNotEmpty) {
+      return current;
+    }
 
     final uid = currentUid;
     final previousPath = current.avatarStoragePath;
+    final ts = DateTime.now().millisecondsSinceEpoch;
 
     if (uid == null || uid.isEmpty) {
+      _outbox.enqueue(
+        path:
+            'users/${StorageOutboxQueue.guestUidPlaceholder}/profile/avatar_${ts}_$shortHash.${compressed.extension}',
+        bytes: compressed.bytes,
+        contentType: compressed.contentType,
+        purpose: 'avatar',
+      );
       final dataUrl =
           'data:${compressed.contentType};base64,${base64Encode(compressed.bytes)}';
       final updated = current.copyWith(
         photoUrl: dataUrl,
         clearAvatarStoragePath: true,
+        avatarSha256: newSha256,
         isGuest: true,
       );
       _saveLocalProfile(_guestProfileKey, updated);
       return updated;
     }
 
-    final ts = DateTime.now().millisecondsSinceEpoch;
     final storagePath =
-        'users/$uid/profile/avatar_$ts.${compressed.extension}';
-    final result = await _storage.uploadBytes(
-      path: storagePath,
-      bytes: compressed.bytes,
-      contentType: compressed.contentType,
-      customMetadata: {
-        'uid': uid,
-        'purpose': 'profile_avatar',
-      },
-      cacheControl: 'public, max-age=31536000',
-      onProgress: onProgress,
-    );
+        'users/$uid/profile/avatar_${ts}_$shortHash.${compressed.extension}';
+    final StorageUploadResult result;
+    try {
+      result = await _storage.uploadBytes(
+        path: storagePath,
+        bytes: compressed.bytes,
+        contentType: compressed.contentType,
+        customMetadata: {
+          'uid': uid,
+          'purpose': 'profile_avatar',
+          'sha256': newSha256,
+        },
+        cacheControl: 'public, max-age=31536000',
+        onProgress: onProgress,
+      );
+    } catch (e) {
+      // Queue in persistent outbox for automatic retry when connectivity recovers
+      _outbox.enqueue(
+        path: storagePath,
+        bytes: compressed.bytes,
+        contentType: compressed.contentType,
+        purpose: 'avatar',
+        customMetadata: {'uid': uid, 'purpose': 'profile_avatar'},
+      );
+      rethrow;
+    }
+
+    final commitFields = <String, dynamic>{
+      'photo_url': result.downloadUrl,
+      'avatar_storage_path': result.storagePath,
+      'avatar_sha256': newSha256,
+      'updated_at': DateTime.now().toIso8601String(),
+    };
+
+    // Two-phase atomic commit: update Auth/Firestore first; roll back new blob on failure.
+    try {
+      await _commitUserFields(uid, commitFields, photoUrlUpdate: result.downloadUrl);
+    } catch (e) {
+      await _storage.deleteByPath(result.storagePath);
+      rethrow;
+    }
 
     final updated = current.copyWith(
       photoUrl: result.downloadUrl,
       avatarStoragePath: result.storagePath,
+      avatarSha256: newSha256,
       isGuest: false,
     );
     _saveLocalProfile('${_authProfileCacheKey}_$uid', updated);
 
-    if (_firebaseReady) {
-      try {
-        await _currentUser?.updatePhotoURL(result.downloadUrl);
-      } catch (e) {
-        debugPrint('Auth updatePhotoURL warning: $e');
-      }
-      try {
-        await FirebaseFirestore.instance.collection('users').doc(uid).set({
-          'photo_url': result.downloadUrl,
-          'avatar_storage_path': result.storagePath,
-          'updated_at': DateTime.now().toIso8601String(),
-        }, SetOptions(merge: true));
-      } catch (e) {
-        debugPrint('Firestore avatar update warning: $e');
-      }
-    }
-
-    // Delete old avatar to prevent orphaned Storage objects.
+    // Delete previous avatar ONLY after DB commit succeeded.
     if (previousPath != null &&
         previousPath.isNotEmpty &&
         previousPath != result.storagePath) {
@@ -480,15 +528,79 @@ class UserProfileRepository {
     return updated;
   }
 
+  Future<void> _commitUserFields(
+    String uid,
+    Map<String, dynamic> fields, {
+    bool updatePhotoUrl = true,
+    String? photoUrlUpdate,
+  }) async {
+    if (_dbCommitOverride != null) {
+      await _dbCommitOverride(uid, fields);
+      return;
+    }
+    if (_firebaseReady) {
+      if (updatePhotoUrl) {
+        try {
+          await _currentUser?.updatePhotoURL(photoUrlUpdate);
+        } catch (e) {
+          debugPrint('Auth updatePhotoURL warning: $e');
+        }
+      }
+      await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .set(fields, SetOptions(merge: true));
+    }
+  }
+
+  Future<int> flushOutbox() async {
+    final uid = currentUid;
+    if (uid == null || uid.isEmpty) return 0;
+    return _outbox.flush(
+      storage: _storage,
+      uid: uid,
+      onUploaded: (entry, result) async {
+        if (entry.purpose == 'avatar') {
+          await _commitUserFields(
+            uid,
+            {
+              'photo_url': result.downloadUrl,
+              'avatar_storage_path': result.storagePath,
+              'avatar_sha256': entry.sha256,
+              'updated_at': DateTime.now().toIso8601String(),
+            },
+            photoUrlUpdate: result.downloadUrl,
+          );
+        } else if (entry.purpose == 'export' && _firebaseReady) {
+          final exportId = 'exp_${DateTime.now().millisecondsSinceEpoch}';
+          final record = CloudExportRecord(
+            id: exportId,
+            name: entry.customMetadata['export_name'] ?? 'Offline Export',
+            source: entry.customMetadata['source'] ?? 'Workspace',
+            storagePath: result.storagePath,
+            downloadUrl: result.downloadUrl,
+            contentType: result.contentType,
+            byteCount: result.byteCount,
+            createdAt: entry.createdAt,
+          );
+          await FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .collection('exports')
+              .doc(exportId)
+              .set(record.toJson());
+        }
+      },
+    );
+  }
+
   Future<UserProfileData> removeAvatar(UserProfileData current) async {
     final previousPath = current.avatarStoragePath;
-    if (previousPath != null && previousPath.isNotEmpty) {
-      await _storage.deleteByPath(previousPath);
-    }
 
     final updated = current.copyWith(
       clearPhotoUrl: true,
       clearAvatarStoragePath: true,
+      clearAvatarSha256: true,
     );
 
     final uid = currentUid;
@@ -497,24 +609,21 @@ class UserProfileRepository {
       return updated;
     }
 
+    await _commitUserFields(
+      uid,
+      {
+        'photo_url': null,
+        'avatar_storage_path': null,
+        'avatar_sha256': null,
+        'updated_at': DateTime.now().toIso8601String(),
+      },
+      photoUrlUpdate: null,
+    );
     _saveLocalProfile('${_authProfileCacheKey}_$uid', updated);
-    if (_firebaseReady) {
-      try {
-        await _currentUser?.updatePhotoURL(null);
-      } catch (e) {
-        debugPrint('Auth clear photoURL warning: $e');
-      }
-      try {
-        await FirebaseFirestore.instance.collection('users').doc(uid).set({
-          'photo_url': null,
-          'avatar_storage_path': null,
-          'updated_at': DateTime.now().toIso8601String(),
-        }, SetOptions(merge: true));
-      } catch (e) {
-        debugPrint('Firestore clear avatar warning: $e');
-      }
-    }
 
+    if (previousPath != null && previousPath.isNotEmpty) {
+      await _storage.deleteByPath(previousPath);
+    }
     return updated;
   }
 
@@ -635,6 +744,14 @@ class UserProfileRepository {
     final exportId = 'exp_$ts';
 
     if (uid == null || uid.isEmpty) {
+      _outbox.enqueue(
+        path:
+            'users/${StorageOutboxQueue.guestUidPlaceholder}/exports/${exportId}_$safeName',
+        bytes: bytes,
+        contentType: contentType,
+        purpose: 'export',
+        customMetadata: {'source': source, 'export_name': name},
+      );
       final record = CloudExportRecord(
         id: exportId,
         name: name,
@@ -654,17 +771,29 @@ class UserProfileRepository {
     }
 
     final storagePath = 'users/$uid/exports/${exportId}_$safeName';
-    final result = await _storage.uploadBytes(
-      path: storagePath,
-      bytes: bytes,
-      contentType: contentType,
-      customMetadata: {
-        'uid': uid,
-        'source': source,
-        'export_name': name,
-      },
-      onProgress: onProgress,
-    );
+    final StorageUploadResult result;
+    try {
+      result = await _storage.uploadBytes(
+        path: storagePath,
+        bytes: bytes,
+        contentType: contentType,
+        customMetadata: {
+          'uid': uid,
+          'source': source,
+          'export_name': name,
+        },
+        onProgress: onProgress,
+      );
+    } catch (e) {
+      _outbox.enqueue(
+        path: storagePath,
+        bytes: bytes,
+        contentType: contentType,
+        purpose: 'export',
+        customMetadata: {'uid': uid, 'source': source, 'export_name': name},
+      );
+      rethrow;
+    }
 
     final record = CloudExportRecord(
       id: exportId,

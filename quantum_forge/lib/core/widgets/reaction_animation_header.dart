@@ -81,6 +81,17 @@ extension _ReactionAnimationHeaderExt on _ReactionAnimationWidgetState {
               tooltip: 'Toggle Bond Energy Spectrum',
               key: const Key('qf-analysis-overlay'),
             ),
+            CloudExportButton.json(
+              exportName: 'reaction_trajectory_${DateTime.now().millisecondsSinceEpoch}.json',
+              source: 'Reaction Workspace',
+              dataBuilder: () => {
+                'frame_count': widget.trajectoryFrames.length,
+                'frames': widget.trajectoryFrames.take(5).toList(),
+                if (widget.energyProfile != null)
+                  'energies_kcal_mol': widget.energyProfile,
+                'exported_at': DateTime.now().toIso8601String(),
+              },
+            ),
             _iconButton(Icons.center_focus_strong, () {
               _claimKeyboard();
               _viewerKey.currentState?.resetView();
