@@ -35,6 +35,8 @@ import 'package:quantum_forge/screens/ward_rounds_screen.dart' deferred as ward_
 import 'package:quantum_forge/screens/pharmacogenomics_screen.dart' deferred as pharmacogenomics_lab;
 import 'package:quantum_forge/screens/osce_sandbox_screen.dart' deferred as osce_sandbox;
 import 'package:quantum_forge/screens/ddi_split_screen.dart' deferred as ddi_split;
+import 'package:quantum_forge/screens/profile_screen.dart' deferred as profile_page;
+import 'package:quantum_forge/features/profile/state/user_profile_provider.dart';
 import 'package:quantum_forge/screens/auth_screen.dart';
 import 'package:quantum_forge/screens/template_detail_screen.dart';
 import 'package:quantum_forge/features/organ_articles/presentation/organ_structure_article_screen.dart';
@@ -64,6 +66,7 @@ void main() {
   // Previously instantiated nowhere: the workspace-wide preferences existed but
   // were never registered, so nothing in the UI could read or write them.
   final appSettingsNotifier = AppSettingsNotifier();
+  final userProfileNotifier = UserProfileNotifier();
 
   // The reaction notifier reads the configured ColabReaction (DMF/MLIP) backend
   // lazily, so the setting can change at runtime without rebuilding the app.
@@ -90,6 +93,9 @@ void main() {
         ChangeNotifierProvider<ThemeNotifier>.value(value: themeNotifier),
         ChangeNotifierProvider<AppSettingsNotifier>.value(
           value: appSettingsNotifier,
+        ),
+        ChangeNotifierProvider<UserProfileNotifier>.value(
+          value: userProfileNotifier,
         ),
       ],
       child: const QuantumForgeApp(),
@@ -331,6 +337,15 @@ class _QuantumForgeAppState extends State<QuantumForgeApp> {
                   return MaterialPageRoute<void>(
                     settings: routeSettings,
                     builder: (_) => const AuthGate(initialDestination: NavDestination.methodValidation),
+                  );
+                }
+                if (path == '/profile' || path == 'profile') {
+                  return MaterialPageRoute<void>(
+                    builder: (_) => DeferredWidget(
+                      loadLibrary: profile_page.loadLibrary,
+                      builder: () => profile_page.ProfileScreen(),
+                    ),
+                    settings: const RouteSettings(name: '/profile'),
                   );
                 }
 

@@ -6,9 +6,13 @@
 // gear icon opens the real settings screen rather than a single-dropdown dialog.
 // ============================================================================
 
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
+import 'package:quantum_forge/features/profile/data/user_profile_repository.dart';
+import 'package:quantum_forge/features/profile/state/user_profile_provider.dart';
+import 'package:quantum_forge/screens/profile_screen.dart';
 
 import 'package:quantum_forge/core/settings/app_settings_provider.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
@@ -419,88 +423,178 @@ class ProfessionalDrawer extends StatelessWidget {
                     stream: _authStateChanges(),
                     builder: (context, snapshot) {
                       final user = snapshot.data;
+                      UserProfileData? profile;
+                      try {
+                        profile = context.watch<UserProfileNotifier>().profile;
+                      } catch (_) {}
+                      final photoUrl = profile?.photoUrl ?? user?.photoURL;
+                      ImageProvider? avatarImg;
+                      if (photoUrl != null && photoUrl.isNotEmpty) {
+                        if (photoUrl.startsWith('data:image/')) {
+                          final idx = photoUrl.indexOf(',');
+                          if (idx != -1) {
+                            try {
+                              avatarImg = MemoryImage(
+                                  base64Decode(photoUrl.substring(idx + 1)));
+                            } catch (_) {}
+                          }
+                        } else {
+                          avatarImg = NetworkImage(photoUrl);
+                        }
+                      }
 
-                      // Signed out → offer to sync history, without blocking use.
+                      // Signed out → offer Profile (guest) & Sign-in, without blocking use.
                       if (user == null) {
-                        return InkWell(
-                          onTap: () => _openAuth(context),
-                          borderRadius: BorderRadius.circular(8),
-                          child: Container(
-                            padding: EdgeInsets.symmetric(
-                                horizontal: gap(14), vertical: gap(10)),
-                            decoration: BoxDecoration(
-                              color: palette.accent.withValues(alpha: 0.12),
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            InkWell(
+                              onTap: () {
+                                Navigator.pop(context);
+                                Navigator.of(context).push(ProfileScreen.route());
+                              },
                               borderRadius: BorderRadius.circular(8),
-                              border: Border.all(
-                                  color: palette.accent.withValues(alpha: 0.35)),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(Icons.login,
-                                    color: palette.accent, size: 18),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Sign in to Research Account',
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: gap(12), vertical: gap(8)),
+                                margin: const EdgeInsets.only(bottom: 8),
+                                decoration: BoxDecoration(
+                                  color: palette.panelAlt.withValues(alpha: 0.55),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(color: palette.border),
+                                ),
+                                child: Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 14,
+                                      backgroundColor:
+                                          palette.accent.withValues(alpha: 0.16),
+                                      backgroundImage: avatarImg,
+                                      child: avatarImg == null
+                                          ? Icon(Icons.person_outline,
+                                              color: palette.accent, size: 16)
+                                          : null,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        profile?.displayName ?? 'Guest Profile & Exports',
                                         style: TextStyle(
                                           color: palette.textPrimary,
-                                          fontSize: 13,
+                                          fontSize: 12.5,
                                           fontWeight: FontWeight.w600,
                                         ),
+                                        overflow: TextOverflow.ellipsis,
                                       ),
-                                      Text(
-                                        'Access workspace & cloud history',
-                                        style: TextStyle(
-                                          color: palette.textMuted,
-                                          fontSize: 10.5,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
+                                    ),
+                                    Icon(Icons.chevron_right_rounded,
+                                        color: palette.textMuted, size: 16),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
-                          ),
+                            InkWell(
+                              onTap: () => _openAuth(context),
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                padding: EdgeInsets.symmetric(
+                                    horizontal: gap(14), vertical: gap(10)),
+                                decoration: BoxDecoration(
+                                  color: palette.accent.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: palette.accent.withValues(alpha: 0.35)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.login,
+                                        color: palette.accent, size: 18),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Sign in to Research Account',
+                                            style: TextStyle(
+                                              color: palette.textPrimary,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                          Text(
+                                            'Access workspace & cloud history',
+                                            style: TextStyle(
+                                              color: palette.textMuted,
+                                              fontSize: 10.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         );
                       }
 
-                      final name = user.displayName ?? 'Researcher';
+                      final name = (profile != null &&
+                              profile.displayName.isNotEmpty &&
+                              profile.displayName != 'Guest Researcher')
+                          ? profile.displayName
+                          : (user.displayName ?? 'Researcher');
                       final email = user.email ?? 'Signed in';
 
                       return Row(
                         children: [
-                          CircleAvatar(
-                            radius: 16,
-                            backgroundColor: palette.panelAlt,
-                            child: Icon(Icons.person,
-                                color: palette.textSecondary, size: 18),
+                          InkWell(
+                            onTap: () {
+                              Navigator.pop(context);
+                              Navigator.of(context).push(ProfileScreen.route());
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: palette.panelAlt,
+                              backgroundImage: avatarImg,
+                              child: avatarImg == null
+                                  ? Icon(Icons.person,
+                                      color: palette.textSecondary, size: 18)
+                                  : null,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  name,
-                                  style: TextStyle(
-                                    color: palette.textPrimary,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
+                            child: InkWell(
+                              onTap: () {
+                                Navigator.pop(context);
+                                Navigator.of(context).push(ProfileScreen.route());
+                              },
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    name,
+                                    style: TextStyle(
+                                      color: palette.textPrimary,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                Text(
-                                  email,
-                                  style: TextStyle(
-                                    color: palette.textMuted,
-                                    fontSize: 11,
+                                  Text(
+                                    email,
+                                    style: TextStyle(
+                                      color: palette.textMuted,
+                                      fontSize: 11,
+                                    ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                           IconButton(

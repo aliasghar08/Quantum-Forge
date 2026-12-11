@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:quantum_forge/core/config/api_endpoints.dart';
 import 'package:quantum_forge/core/performance/adaptive_quality_governor.dart';
 import 'package:quantum_forge/core/services/app_storage.dart';
+import 'package:quantum_forge/core/services/firebase_storage_service.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/data/library_search_tokenizer.dart';
 import 'package:quantum_forge/features/reaction_library/data/dp_search_memo_engine.dart';
@@ -35,11 +36,17 @@ class LibraryPage {
 }
 
 class FirestoreLibraryRepository {
+  static const int structureArtifactThresholdBytes = 100 * 1024;
+
   /// An explicitly supplied client, or null to resolve the default lazily.
   final FirebaseFirestore? _injected;
+  final StorageRepository _storage;
 
-  FirestoreLibraryRepository({FirebaseFirestore? firestore})
-      : _injected = firestore;
+  FirestoreLibraryRepository({
+    FirebaseFirestore? firestore,
+    StorageRepository? storage,
+  })  : _injected = firestore,
+        _storage = storage ?? FirebaseStorageService.instance;
 
   FirebaseFirestore get _firestore => _injected ?? FirebaseFirestore.instance;
 
@@ -848,9 +855,32 @@ class FirestoreLibraryRepository {
 
       if (doc.exists && doc.data() != null) {
         final data = doc.data() as Map<String, dynamic>;
-        final reactant = (data['reactant_xyz'] ?? data['reactantXyz'] ?? '') as String;
-        final product = (data['product_xyz'] ?? data['productXyz'] ?? '') as String;
-        final catalyst = (data['catalyst_xyz'] ?? data['catalystXyz'] ?? '') as String?;
+        var reactant = (data['reactant_xyz'] ?? data['reactantXyz'] ?? '') as String;
+        var product = (data['product_xyz'] ?? data['productXyz'] ?? '') as String;
+        var catalyst = (data['catalyst_xyz'] ?? data['catalystXyz'] ?? '') as String?;
+
+        final artifactPath = data['artifact_storage_path'] as String?;
+        if (artifactPath != null &&
+            artifactPath.isNotEmpty &&
+            (reactant.isEmpty ||
+                product.isEmpty ||
+                reactant.contains('[offloaded]') ||
+                product.contains('[offloaded]'))) {
+          try {
+            final bytes = await _storage.downloadBytes(artifactPath);
+            if (bytes != null && bytes.isNotEmpty) {
+              final decoded = jsonDecode(utf8.decode(bytes));
+              if (decoded is Map<String, dynamic>) {
+                reactant = (decoded['reactant_xyz'] ?? reactant).toString();
+                product = (decoded['product_xyz'] ?? product).toString();
+                final c = decoded['catalyst_xyz']?.toString();
+                if (c != null && c.isNotEmpty) catalyst = c;
+              }
+            }
+          } catch (e) {
+            debugPrint('FirestoreLibraryRepository artifact hydrate warning: $e');
+          }
+        }
 
         final existing = await getTemplateBySlugOrId(reactionId);
         if (existing != null) {
@@ -961,10 +991,15 @@ class FirestoreLibraryRepository {
     _invalidateCache();
 
     // 2. Prepare payload sanitized for Firestore Security Rules
-    final payload = Map<String, dynamic>.from(stampedTemplate.toFirestore());
+    var payload = Map<String, dynamic>.from(stampedTemplate.toFirestore());
     payload['id'] = stampedTemplate.id;
     payload['authorId'] = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
     payload['created_by'] = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
+    payload = await prepareArtifactPayload(
+      payload,
+      stampedTemplate,
+      isMedication: false,
+    );
 
     try {
       if (FirebaseAuth.instance.currentUser == null) {
@@ -1015,6 +1050,11 @@ class FirestoreLibraryRepository {
     payload['id'] = stampedMedication.id;
     payload['authorId'] = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
     payload['created_by'] = FirebaseAuth.instance.currentUser?.uid ?? 'anonymous';
+    payload = await prepareArtifactPayload(
+      payload,
+      stampedMedication,
+      isMedication: true,
+    );
 
     try {
       if (FirebaseAuth.instance.currentUser == null) {
@@ -1095,4 +1135,54 @@ class FirestoreLibraryRepository {
     int limit = 50,
   }) =>
       search(query, category: category, limit: limit);
+
+  /// Offloads large (> 100 KB) 3D structures to Cloud Storage (`library_artifacts/`
+  /// or `medications_artifacts/`) and trims inline Firestore fields to lightweight previews.
+  Future<Map<String, dynamic>> prepareArtifactPayload(
+    Map<String, dynamic> payload,
+    ReactionTemplate template, {
+    required bool isMedication,
+  }) async {
+    final totalSize = template.reactantXyz.length +
+        template.productXyz.length +
+        (template.catalystXyz?.length ?? 0);
+    if (totalSize <= structureArtifactThresholdBytes) {
+      return payload;
+    }
+
+    final folder = isMedication ? 'medications_artifacts' : 'library_artifacts';
+    final storagePath = '$folder/${template.id}/structure.json';
+    try {
+      final artifactJson = jsonEncode({
+        'id': template.id,
+        'reactant_xyz': template.reactantXyz,
+        'product_xyz': template.productXyz,
+        if (template.catalystXyz != null) 'catalyst_xyz': template.catalystXyz,
+      });
+      final uploaded = await _storage.uploadBytes(
+        path: storagePath,
+        bytes: Uint8List.fromList(utf8.encode(artifactJson)),
+        contentType: 'application/json',
+        customMetadata: {
+          'template_id': template.id,
+          'collection': isMedication ? 'medications' : 'library',
+        },
+      );
+      payload['artifact_storage_path'] = uploaded.storagePath;
+      payload['artifact_download_url'] = uploaded.downloadUrl;
+      payload['reactant_xyz'] = '[offloaded]\n${_previewHead(template.reactantXyz)}';
+      payload['product_xyz'] = '[offloaded]\n${_previewHead(template.productXyz)}';
+      if (template.catalystXyz != null) {
+        payload['catalyst_xyz'] = '[offloaded]';
+      }
+    } catch (e) {
+      debugPrint('FirestoreLibraryRepository artifact offload skipped: $e');
+    }
+    return payload;
+  }
+
+  static String _previewHead(String text) {
+    final lines = text.split('\n');
+    return lines.take(12).join('\n');
+  }
 }

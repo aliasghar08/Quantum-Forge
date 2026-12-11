@@ -145,6 +145,9 @@ class ReactionStatusResponse {
   /// Last updated timestamp (used for sorting and debounced library/lab updates).
   final DateTime? updatedAt;
 
+  /// Cloud Storage path (`users/{uid}/trajectories/{id}.json.gz`) when full frames were offloaded.
+  final String? trajectoryStoragePath;
+
   ReactionStatusResponse({
     required this.reactionId,
     required this.state,
@@ -166,6 +169,7 @@ class ReactionStatusResponse {
     this.category,
     this.slug,
     this.updatedAt,
+    this.trajectoryStoragePath,
   });
 
   factory ReactionStatusResponse.empty() {
@@ -220,6 +224,7 @@ class ReactionStatusResponse {
       activityType: json['activity_type'] as String?,
       category: json['category'] as String?,
       slug: json['slug'] as String?,
+      trajectoryStoragePath: json['trajectory_storage_path'] as String?,
     );
   }
 
@@ -243,6 +248,7 @@ class ReactionStatusResponse {
       if (activityType != null) 'activity_type': activityType,
       if (category != null) 'category': category,
       if (slug != null) 'slug': slug,
+      if (trajectoryStoragePath != null) 'trajectory_storage_path': trajectoryStoragePath,
       if (fromBackend) 'from_backend': true,
       if (dftAttachments.isNotEmpty)
         'dft_attachments': dftAttachments

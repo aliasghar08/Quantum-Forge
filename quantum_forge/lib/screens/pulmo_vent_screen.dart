@@ -20,6 +20,7 @@ import '../core/services/history_activity_logger.dart';
 import '../core/services/reaction_repository.dart';
 import '../core/services/url_service.dart';
 import '../core/state/quantum_provider.dart';
+import '../features/profile/presentation/cloud_export_button.dart';
 import '../features/clinical_core/data/multi_organ_patient_state.dart';
 import '../features/clinical_core/presentation/widgets/multi_organ_coupling_pill.dart';
 import '../features/clinical_core/presentation/widgets/clinical_safety_proctor_banner.dart';
@@ -183,6 +184,17 @@ class _PulmoVentScreenState extends State<PulmoVentScreen> {
           ],
         ),
         actions: [
+          CloudExportButton.json(
+            exportName: 'pulmovent_telemetry.json',
+            source: 'PulmoVent 3D',
+            dataBuilder: () => {
+              'fio2_pct': pulmoVitals.fio2Pct,
+              'pao2': pulmoVitals.pao2MmHg,
+              'paco2': pulmoVitals.paco2MmHg,
+              'peep': pulmoVitals.peepCmH2o,
+              'exported_at': DateTime.now().toIso8601String(),
+            },
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
             child: OutlinedButton.icon(

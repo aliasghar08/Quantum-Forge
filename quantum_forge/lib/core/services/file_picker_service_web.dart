@@ -41,6 +41,14 @@ class FilePickerService {
     uploadInput.callMethod('click'.toJS);
     return _getFileFromInput(uploadInput);
   }
+
+  Future<PickedFile?> pickAcceptedFile(String accept) async {
+    final uploadInput = _document.callMethod('createElement'.toJS, 'input'.toJS) as JSObject;
+    uploadInput.setProperty('type'.toJS, 'file'.toJS);
+    uploadInput.setProperty('accept'.toJS, accept.toJS);
+    uploadInput.callMethod('click'.toJS);
+    return _getFileFromInput(uploadInput);
+  }
   
   Future<PickedFile?> _getFileFromInput(JSObject uploadInput) async {
     final completer = Completer<PickedFile?>();

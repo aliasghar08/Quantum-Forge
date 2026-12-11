@@ -1,6 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:quantum_forge/core/services/autofill_suggest_service.dart';
+import 'package:quantum_forge/core/services/file_picker_service.dart';
+import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/features/pharmacopeia/data/medicine_pharmacology_profile.dart';
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 
@@ -656,6 +659,23 @@ class _CrossFieldAutofillModalState extends State<CrossFieldAutofillModal> {
                 children: [
                   const Text('3D Coordinates (XYZ)', style: TextStyle(color: Colors.white70, fontSize: 12)),
                   const Spacer(),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final picker = context.read<FilePickerService>();
+                      final picked = await picker.pickStructureFile();
+                      if (picked?.bytes == null || !mounted) return;
+                      final text = utf8.decode(picked!.bytes!, allowMalformed: true);
+                      setState(() {
+                        _reactantCtrl.text = text;
+                        if (_productCtrl.text.trim().isEmpty) {
+                          _productCtrl.text = text;
+                        }
+                      });
+                    },
+                    icon: const Icon(Icons.upload_file_rounded, size: 14, color: Color(0xFF00E676)),
+                    label: const Text('Upload 3D File', style: TextStyle(fontSize: 11, color: Color(0xFF00E676))),
+                  ),
+                  const SizedBox(width: 8),
                   OutlinedButton.icon(
                     onPressed: _isSynthesizingXyz ? null : _synthesizeXyz,
                     icon: _isSynthesizingXyz

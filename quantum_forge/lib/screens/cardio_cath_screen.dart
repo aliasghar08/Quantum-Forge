@@ -22,6 +22,7 @@ import 'package:quantum_forge/core/services/history_activity_logger.dart';
 import 'package:quantum_forge/core/services/reaction_repository.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
+import 'package:quantum_forge/features/profile/presentation/cloud_export_button.dart';
 import '../features/cardiac/data/cardiac_pathology_models.dart';
 import '../features/cardiac/data/coronary_hemodynamics_engine.dart';
 import '../features/cardiac/data/cardiac_master_vitals_state.dart';
@@ -838,6 +839,19 @@ class CardioCathScreenState extends State<CardioCathScreen>
                 const Padding(
                   padding: EdgeInsets.only(right: 6),
                   child: MultiOrganCouplingPill(),
+                ),
+                CloudExportButton.json(
+                  exportName: 'cardiocath_${_activeScenario.id}.json',
+                  source: 'CardioCath 3D',
+                  dataBuilder: () => {
+                    'scenario_id': _activeScenario.id,
+                    'scenario_title': _activeScenario.title,
+                    'heart_rate_bpm': _masterVitals.heartRateBpm,
+                    'systolic_bp': _masterVitals.systolicBp,
+                    'diastolic_bp': _masterVitals.diastolicBp,
+                    'lvef_pct': _masterVitals.lvefPct,
+                    'exported_at': DateTime.now().toIso8601String(),
+                  },
                 ),
                 // WebXR VR Lab Button
                 Padding(

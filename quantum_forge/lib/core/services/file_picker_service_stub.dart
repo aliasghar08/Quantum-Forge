@@ -13,4 +13,7 @@ class FilePickerService {
 
   /// No file system dialog off the web.
   Future<PickedFile?> pickAnyFile() async => null;
+
+  /// No file system dialog off the web.
+  Future<PickedFile?> pickAcceptedFile(String accept) async => null;
 }

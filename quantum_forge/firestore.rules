@@ -160,7 +160,8 @@ service cloud.firestore {
           'slug', 'pharmacology_profile',
           'reactant_xyz', 'product_xyz', 'ts_xyz', 'iupac_equation',
           'search_tokens', 'citation_count', 'is_derived', 'is_mbbs',
-          'is_pharm_d', 'is_dvm', 'verifiedSources'
+          'is_pharm_d', 'is_dvm', 'verifiedSources',
+          'artifact_storage_path', 'artifact_download_url'
         ]) &&
         data.name is string && data.name.size() > 0 && data.name.size() <= 200 &&
         data.reactantXyz is string && data.reactantXyz.size() > 0 && data.reactantXyz.size() <= 500000 &&
@@ -201,7 +202,9 @@ service cloud.firestore {
         (!('is_mbbs' in data) || data.is_mbbs is bool) &&
         (!('is_pharm_d' in data) || data.is_pharm_d is bool) &&
         (!('is_dvm' in data) || data.is_dvm is bool) &&
-        (!('verifiedSources' in data) || (data.verifiedSources is list && data.verifiedSources.size() <= 100));
+        (!('verifiedSources' in data) || (data.verifiedSources is list && data.verifiedSources.size() <= 100)) &&
+        (!('artifact_storage_path' in data) || (data.artifact_storage_path is string && data.artifact_storage_path.size() <= 500)) &&
+        (!('artifact_download_url' in data) || (data.artifact_download_url is string && data.artifact_download_url.size() <= 1000));
     }
 
     // Validates medications collection document structure, constraints, and bounds
@@ -211,7 +214,8 @@ service cloud.firestore {
           'iupac_equation', 'iupacName', 'description', 'category', 'reference_ea', 'referenceEa',
           'doi', 'journal_ref', 'journalRef', 'citation_count', 'is_derived', 'isDerived', 'tags',
           'created_at', 'created_by', 'authorId', 'pharmacology_profile', 'verifiedSources',
-          'slug', 'search_tokens', 'is_mbbs', 'is_pharm_d', 'is_dvm', 'status'
+          'slug', 'search_tokens', 'is_mbbs', 'is_pharm_d', 'is_dvm', 'status',
+          'artifact_storage_path', 'artifact_download_url'
         ]) &&
         ('name' in data && data.name is string && data.name.size() > 0 && data.name.size() <= 200) &&
         ((('reactant_xyz' in data) && data.reactant_xyz is string && data.reactant_xyz.size() > 0 && data.reactant_xyz.size() <= 500000) ||
@@ -248,7 +252,9 @@ service cloud.firestore {
         (!('is_mbbs' in data) || data.is_mbbs is bool) &&
         (!('is_pharm_d' in data) || data.is_pharm_d is bool) &&
         (!('is_dvm' in data) || data.is_dvm is bool) &&
-        (!('status' in data) || data.status is map);
+        (!('status' in data) || data.status is map) &&
+        (!('artifact_storage_path' in data) || (data.artifact_storage_path is string && data.artifact_storage_path.size() <= 500)) &&
+        (!('artifact_download_url' in data) || (data.artifact_download_url is string && data.artifact_download_url.size() <= 1000));
     }
 
     // ===============================================================

@@ -13,6 +13,7 @@ import 'package:quantum_forge/core/services/reaction_repository.dart';
 import 'package:quantum_forge/core/services/url_service.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
 import 'package:quantum_forge/core/theme/theme_provider.dart';
+import 'package:quantum_forge/features/profile/presentation/cloud_export_button.dart';
 import 'package:quantum_forge/features/osce/data/osce_scenarios.dart';
 
 class OsceSandboxScreen extends StatefulWidget {
@@ -152,6 +153,15 @@ class _OsceSandboxScreenState extends State<OsceSandboxScreen> {
           ],
         ),
         actions: [
+          CloudExportButton.json(
+            exportName: 'osce_vignette_export.json',
+            source: 'OSCE Sandbox',
+            dataBuilder: () => {
+              'score': _score,
+              'scenario_id': _scenario.id,
+              'exported_at': DateTime.now().toIso8601String(),
+            },
+          ),
           if (!isMobile)
             Container(
               margin: const EdgeInsets.only(right: 16),

@@ -1,0 +1,77 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isSignedIn() &&
+        (('admin' in request.auth.token && request.auth.token.admin == true) ||
+         ('isAdmin' in request.auth.token && request.auth.token.isAdmin == true));
+    }
+
+    function isValidImage() {
+      return request.resource.contentType.matches('image/(jpeg|png|webp|gif)') &&
+        request.resource.size <= 2 * 1024 * 1024;
+    }
+
+    // Profile Avatars: public read, owner write/delete
+    match /users/{userId}/profile/{fileName} {
+      allow read: if true;
+      allow write: if isOwner(userId) && isValidImage();
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Academic / Clinical Credentials: private to owner and admin
+    match /users/{userId}/profile/credentials/{fileName} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isOwner(userId) &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        (request.resource.contentType.matches('image/.*') ||
+         request.resource.contentType == 'application/pdf');
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    // Full Simulation Trajectories (up to 15 MB)
+    match /users/{userId}/trajectories/{fileName} {
+      allow read, delete: if isOwner(userId);
+      allow write: if isOwner(userId) && request.resource.size <= 15 * 1024 * 1024;
+    }
+
+    // Workspace & OSCE Exports (up to 10 MB)
+    match /users/{userId}/exports/{fileName} {
+      allow read, delete: if isOwner(userId);
+      allow write: if isOwner(userId) && request.resource.size <= 10 * 1024 * 1024;
+    }
+
+    // Library & Medication 3D Structure Artifacts (public read, auth write, admin delete)
+    match /library_artifacts/{itemId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && request.resource.size <= 10 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+
+    match /medications_artifacts/{itemId}/{fileName} {
+      allow read: if true;
+      allow create, update: if isSignedIn() && request.resource.size <= 10 * 1024 * 1024;
+      allow delete: if isAdmin();
+    }
+
+    // Public indexes
+    match /public_indexes/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdmin();
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

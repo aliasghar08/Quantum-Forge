@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 import 'package:quantum_forge/core/services/history_activity_logger.dart';
 import 'package:quantum_forge/core/services/reaction_repository.dart';
 import 'package:quantum_forge/core/state/quantum_provider.dart';
+import 'package:quantum_forge/features/profile/presentation/cloud_export_button.dart';
 import '../features/clinical_core/data/multi_organ_patient_state.dart';
 import '../features/clinical_core/presentation/widgets/multi_organ_coupling_pill.dart';
 import '../features/clinical_core/presentation/widgets/clinical_safety_proctor_banner.dart';
@@ -141,6 +142,17 @@ class _NephroLabScreenState extends State<NephroLabScreen> {
           ],
         ),
         actions: [
+          CloudExportButton.json(
+            exportName: 'nephrolab_${v.currentSituation.name}.json',
+            source: 'NephroLab 3D',
+            dataBuilder: () => {
+              'situation': v.currentSituation.name,
+              'egfr_ml_min': v.egfrMlMin,
+              'potassium_meq_l': v.potassiumMeqL,
+              'ph': v.ph,
+              'exported_at': DateTime.now().toIso8601String(),
+            },
+          ),
           // Clinical Situation Preset Selector
           DropdownButtonHideUnderline(
             child: DropdownButton<NephroClinicalSituation>(

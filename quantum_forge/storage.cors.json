@@ -1,0 +1,24 @@
+[
+  {
+    "origin": [
+      "https://quantumforgeapp.com",
+      "https://quantom-forge.web.app",
+      "http://localhost:*"
+    ],
+    "method": [
+      "GET",
+      "HEAD",
+      "PUT",
+      "POST",
+      "DELETE"
+    ],
+    "responseHeader": [
+      "Content-Type",
+      "Content-Length",
+      "Content-Encoding",
+      "ETag",
+      "x-goog-meta-*"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]

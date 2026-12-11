@@ -159,6 +159,11 @@
         // firestore to request this file, not `firebase-firestore.js`.
         window.firebase_firestore =
           await import('./firebasejs/firebase-firestore-pipelines.js');
+        window.firebase_storage = await import('./firebasejs/firebase-storage.js');
+        window.ff_trigger_firebase_storage = async (cb) => {
+          if (cb) cb(window.firebase_storage);
+          return window.firebase_storage;
+        };
       } catch (error) {
         // Never fatal. Cloud features are optional by design — the app is fully
         // usable without an account and the library falls back to its bundled
