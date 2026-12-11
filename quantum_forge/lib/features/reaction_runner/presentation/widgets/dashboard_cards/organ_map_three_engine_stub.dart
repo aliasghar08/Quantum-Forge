@@ -16,6 +16,10 @@ class OrganMapThreeBridge {
   void focusOrgan(int organIndex) {}
   void zoomBy(double factor) {}
   void resetCamera() {}
+  void setCameraPreset(String preset) {}
+  void setTimeScale(double speed) {}
+  void setPaused(bool paused) {}
+  void setCyclePhase(double phase) {}
   void updateTwinState(Map<String, dynamic> state) {}
   void handleResize() {}
   void dispose() {}

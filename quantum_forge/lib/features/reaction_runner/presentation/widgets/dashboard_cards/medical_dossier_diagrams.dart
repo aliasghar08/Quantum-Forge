@@ -1,11 +1,13 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:quantum_forge/core/services/url_service.dart';
+import 'package:quantum_forge/features/organ_articles/presentation/organ_structure_article_screen.dart';
 import 'package:quantum_forge/features/pharmacopeia/data/medicine_pharmacology_profile.dart';
 import 'package:quantum_forge/screens/cardio_cath_screen.dart';
 import 'package:quantum_forge/screens/nephro_lab_screen.dart';
 import 'package:quantum_forge/screens/neuro_lab_screen.dart';
 import 'package:quantum_forge/screens/pulmo_vent_screen.dart';
+import 'dossier_drug_twin_resolver.dart';
 import 'organ_map_3d_theater_dialog.dart';
 import 'organ_map_three_engine.dart';
 
@@ -1756,6 +1758,8 @@ class AnatomicalClinicalInfographicDiagram extends StatefulWidget {
   final ValueChanged<int>? onOrganSelected;
   final List<int> highlightedOrgans;
   final Map<String, dynamic> twinState;
+  final MedicinePharmacologyProfile? pharmacologyProfile;
+  final DrugTwinSpec? twinSpec;
 
   const AnatomicalClinicalInfographicDiagram({
     super.key,
@@ -1766,6 +1770,8 @@ class AnatomicalClinicalInfographicDiagram extends StatefulWidget {
     this.onOrganSelected,
     this.highlightedOrgans = const [],
     this.twinState = const {},
+    this.pharmacologyProfile,
+    this.twinSpec,
   });
 
   @override
@@ -1782,7 +1788,55 @@ class _AnatomicalClinicalInfographicDiagramState
   String _renderMode = 'photorealistic';
   double _cutawayDepth = 0.0;
   bool _showTags = true;
+  bool _isPaused = false;
+  double _timeScale = 1.0;
+  double _cyclePhase = 0.0;
+  String _cameraPreset = 'full';
   OrganMapThreeBridge? _threeBridge;
+
+  static const List<String> _organIds = [
+    'brain',
+    'stomach',
+    'liver',
+    'heart',
+    'kidneys',
+  ];
+
+  void _openOrganArticle(int organIdx, List<OrganProfileSpec> profiles) {
+    final safe = organIdx.clamp(0, profiles.length - 1);
+    final organSpec = profiles[safe];
+    final organId = safe < _organIds.length ? _organIds[safe] : 'organ_$safe';
+    _threeBridge?.focusOrgan(safe);
+
+    DynamicOrganDrugMonograph? dyn;
+    final profile = widget.pharmacologyProfile;
+    final spec = widget.twinSpec;
+    if (profile != null && spec != null) {
+      dyn = DossierDrugTwinResolver.resolveOrganMonograph(
+        profile: profile,
+        spec: spec,
+        organId: organId,
+        receptorOccupancy: (widget.twinState['occupancy'] as num?)?.toDouble() ?? 0.78,
+        doseMultiplier: (widget.twinState['dose'] as num?)?.toDouble() ?? 1.0,
+        egfr: (widget.twinState['egfr'] as num?)?.toDouble() ?? 95.0,
+        childPugh: (widget.twinState['hepatic'] ?? 'A').toString(),
+        cypPhenotype: (widget.twinState['cyp'] ?? 'EM').toString(),
+        species: (widget.twinState['species'] ?? 'Human').toString(),
+      );
+    }
+
+    OrganStructureArticleScreen.open(
+      context,
+      structureId: organId,
+      structureName: dyn != null
+          ? '${widget.medicineName} × ${organSpec.organ}'
+          : organSpec.organ,
+      organSystem: dyn?.organSystem ?? organSpec.badge,
+      contextPearl: organSpec.clinicalManagement,
+      dynamicDrugMonograph: dyn,
+      curatedDrugSources: profile?.verifiedSources ?? const [],
+    );
+  }
 
   @override
   void initState() {
@@ -2309,6 +2363,7 @@ class _AnatomicalClinicalInfographicDiagramState
                                             if (mounted) {
                                               setState(() => _selectedOrganIndex = idx);
                                               widget.onOrganSelected?.call(idx);
+                                              _openOrganArticle(idx, profiles);
                                             }
                                           };
                                           Future<void>.delayed(const Duration(milliseconds: 120), () {
@@ -2412,60 +2467,167 @@ class _AnatomicalClinicalInfographicDiagramState
                                     ],
                                   ),
                                 ),
-                                // Bottom Zoom + Cutaway Controls
+                                // Bottom Zoom + Cutaway + CardioCath Playback Controls
                                 Positioned(
                                   bottom: 8,
                                   left: 10,
                                   right: 10,
                                   child: Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                                     decoration: BoxDecoration(
-                                      color: Colors.black.withValues(alpha: 0.68),
+                                      color: Colors.black.withValues(alpha: 0.76),
                                       borderRadius: BorderRadius.circular(10),
                                       border: Border.all(color: Colors.white12),
                                     ),
-                                    child: Row(
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        InkWell(
-                                          onTap: () => _threeBridge?.zoomBy(0.84),
-                                          child: const Padding(
-                                            padding: EdgeInsets.all(3),
-                                            child: Icon(Icons.zoom_in_rounded, color: Colors.white70, size: 15),
-                                          ),
-                                        ),
-                                        InkWell(
-                                          onTap: () => _threeBridge?.zoomBy(1.18),
-                                          child: const Padding(
-                                            padding: EdgeInsets.all(3),
-                                            child: Icon(Icons.zoom_out_rounded, color: Colors.white70, size: 15),
-                                          ),
-                                        ),
-                                        InkWell(
-                                          onTap: () => _threeBridge?.resetCamera(),
-                                          child: const Padding(
-                                            padding: EdgeInsets.all(3),
-                                            child: Icon(Icons.center_focus_strong_rounded, color: Color(0xFF00E5FF), size: 14),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 6),
-                                        const Text('Cut:', style: TextStyle(color: Colors.white60, fontSize: 9.5)),
-                                        Expanded(
-                                          child: SliderTheme(
-                                            data: SliderTheme.of(context).copyWith(
-                                              trackHeight: 2,
-                                              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-                                              overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-                                            ),
-                                            child: Slider(
-                                              value: _cutawayDepth,
-                                              min: 0.0,
-                                              max: 1.0,
-                                              onChanged: (v) {
-                                                setState(() => _cutawayDepth = v);
-                                                _threeBridge?.setCutawayDepth(v);
+                                        Row(
+                                          children: [
+                                            InkWell(
+                                              key: const Key('organ_map_play_pause_btn'),
+                                              onTap: () {
+                                                setState(() => _isPaused = !_isPaused);
+                                                _threeBridge?.setPaused(_isPaused);
                                               },
+                                              child: Padding(
+                                                padding: const EdgeInsets.all(3),
+                                                child: Icon(
+                                                  _isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
+                                                  color: const Color(0xFF00E676),
+                                                  size: 16,
+                                                ),
+                                              ),
                                             ),
-                                          ),
+                                            for (final spd in const [0.25, 0.5, 1.0, 1.5])
+                                              InkWell(
+                                                onTap: () {
+                                                  setState(() => _timeScale = spd);
+                                                  _threeBridge?.setTimeScale(spd);
+                                                },
+                                                child: Container(
+                                                  margin: const EdgeInsets.only(left: 3),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: (_timeScale - spd).abs() < 0.05
+                                                        ? const Color(0xFF00E5FF).withValues(alpha: 0.25)
+                                                        : Colors.transparent,
+                                                    borderRadius: BorderRadius.circular(4),
+                                                    border: Border.all(
+                                                      color: (_timeScale - spd).abs() < 0.05
+                                                          ? const Color(0xFF00E5FF)
+                                                          : Colors.white12,
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    '${spd}x',
+                                                    style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w700),
+                                                  ),
+                                                ),
+                                              ),
+                                            const SizedBox(width: 6),
+                                            InkWell(
+                                              onTap: () => _threeBridge?.zoomBy(0.84),
+                                              child: const Padding(
+                                                padding: EdgeInsets.all(3),
+                                                child: Icon(Icons.zoom_in_rounded, color: Colors.white70, size: 15),
+                                              ),
+                                            ),
+                                            InkWell(
+                                              onTap: () => _threeBridge?.zoomBy(1.18),
+                                              child: const Padding(
+                                                padding: EdgeInsets.all(3),
+                                                child: Icon(Icons.zoom_out_rounded, color: Colors.white70, size: 15),
+                                              ),
+                                            ),
+                                            InkWell(
+                                              key: const Key('organ_map_reset_camera_btn'),
+                                              onTap: () {
+                                                setState(() => _cameraPreset = 'full');
+                                                _threeBridge?.resetCamera();
+                                              },
+                                              child: const Padding(
+                                                padding: EdgeInsets.all(3),
+                                                child: Icon(Icons.center_focus_strong_rounded, color: Color(0xFF00E5FF), size: 14),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            const Text('Cut:', style: TextStyle(color: Colors.white60, fontSize: 9)),
+                                            Expanded(
+                                              child: SliderTheme(
+                                                data: SliderTheme.of(context).copyWith(
+                                                  trackHeight: 2,
+                                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4.5),
+                                                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 8),
+                                                ),
+                                                child: Slider(
+                                                  value: _cutawayDepth,
+                                                  min: 0.0,
+                                                  max: 1.0,
+                                                  onChanged: (v) {
+                                                    setState(() => _cutawayDepth = v);
+                                                    _threeBridge?.setCutawayDepth(v);
+                                                  },
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Row(
+                                          children: [
+                                            for (final preset in const [
+                                              ('full', 'Full'),
+                                              ('brain', 'Brain'),
+                                              ('thorax', 'Thorax'),
+                                              ('hepatic', 'Hepatic'),
+                                              ('renal', 'Renal'),
+                                            ])
+                                              InkWell(
+                                                onTap: () {
+                                                  setState(() => _cameraPreset = preset.$1);
+                                                  _threeBridge?.setCameraPreset(preset.$1);
+                                                },
+                                                child: Container(
+                                                  margin: const EdgeInsets.only(right: 4),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                                                  decoration: BoxDecoration(
+                                                    color: _cameraPreset == preset.$1
+                                                        ? const Color(0xFF00E676).withValues(alpha: 0.22)
+                                                        : Colors.transparent,
+                                                    borderRadius: BorderRadius.circular(4),
+                                                    border: Border.all(
+                                                      color: _cameraPreset == preset.$1
+                                                          ? const Color(0xFF00E676)
+                                                          : Colors.white12,
+                                                    ),
+                                                  ),
+                                                  child: Text(
+                                                    preset.$2,
+                                                    style: const TextStyle(color: Colors.white70, fontSize: 8.5, fontWeight: FontWeight.w700),
+                                                  ),
+                                                ),
+                                              ),
+                                            const Text('Phase:', style: TextStyle(color: Colors.white54, fontSize: 8.5)),
+                                            Expanded(
+                                              child: SliderTheme(
+                                                data: SliderTheme.of(context).copyWith(
+                                                  trackHeight: 2,
+                                                  thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 4),
+                                                  overlayShape: const RoundSliderOverlayShape(overlayRadius: 7),
+                                                ),
+                                                child: Slider(
+                                                  value: _cyclePhase,
+                                                  min: 0.0,
+                                                  max: 1.0,
+                                                  onChanged: (v) {
+                                                    setState(() => _cyclePhase = v);
+                                                    _threeBridge?.setCyclePhase(v);
+                                                  },
+                                                ),
+                                              ),
+                                            ),
+                                          ],
                                         ),
                                       ],
                                     ),
@@ -2478,28 +2640,48 @@ class _AnatomicalClinicalInfographicDiagramState
                       },
                     ),
                     const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          final screen = switch (safeIdx) {
-                            0 => const NeuroLabScreen(),
-                            3 => const CardioCathScreen(),
-                            4 => const NephroLabScreen(),
-                            _ => const PulmoVentScreen(),
-                          };
-                          Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
-                        },
-                        icon: const Icon(Icons.open_in_new_rounded, size: 13),
-                        label: const Text('Open 3D Organ Lab ↗', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF00E5FF),
-                          side: const BorderSide(color: Color(0xFF00E5FF)),
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      alignment: WrapAlignment.end,
+                      children: [
+                        OutlinedButton.icon(
+                          key: const Key('open_full_organ_dossier_btn'),
+                          onPressed: () => _openOrganArticle(safeIdx, profiles),
+                          icon: const Icon(Icons.menu_book_rounded, size: 13),
+                          label: const Text(
+                            'Open Full Organ Dossier & Verified Papers ↗',
+                            style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF00E676),
+                            side: const BorderSide(color: Color(0xFF00E676)),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
                         ),
-                      ),
+                        OutlinedButton.icon(
+                          onPressed: () {
+                            final screen = switch (safeIdx) {
+                              0 => const NeuroLabScreen(),
+                              3 => const CardioCathScreen(),
+                              4 => const NephroLabScreen(),
+                              _ => const PulmoVentScreen(),
+                            };
+                            Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+                          },
+                          icon: const Icon(Icons.open_in_new_rounded, size: 13),
+                          label: const Text('Open 3D Organ Lab ↗', style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF00E5FF),
+                            side: const BorderSide(color: Color(0xFF00E5FF)),
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            minimumSize: Size.zero,
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                        ),
+                      ],
                     ),
                     const SizedBox(height: 8),
 

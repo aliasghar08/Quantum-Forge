@@ -135,6 +135,34 @@ class OrganMapThreeBridge {
     } catch (_) {}
   }
 
+  void setCameraPreset(String preset) {
+    if (_disposed || _instance == null) return;
+    try {
+      _instance!.callMethod('setCameraPreset'.toJS, preset.toJS);
+    } catch (_) {}
+  }
+
+  void setTimeScale(double speed) {
+    if (_disposed || _instance == null) return;
+    try {
+      _instance!.callMethod('setTimeScale'.toJS, speed.toJS);
+    } catch (_) {}
+  }
+
+  void setPaused(bool paused) {
+    if (_disposed || _instance == null) return;
+    try {
+      _instance!.callMethod('setPaused'.toJS, paused.toJS);
+    } catch (_) {}
+  }
+
+  void setCyclePhase(double phase) {
+    if (_disposed || _instance == null) return;
+    try {
+      _instance!.callMethod('setCyclePhase'.toJS, phase.toJS);
+    } catch (_) {}
+  }
+
   void updateTwinState(Map<String, dynamic> state) {
     if (_disposed || _instance == null) return;
     try {

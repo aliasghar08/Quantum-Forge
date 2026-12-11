@@ -6,6 +6,8 @@
 // ============================================================================
 
 import 'package:flutter/material.dart';
+import 'package:quantum_forge/features/pharmacopeia/data/medicine_pharmacology_profile.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/dossier_drug_twin_resolver.dart';
 import '../../../../core/services/editorial_guide_linker.dart';
 import '../../../../core/services/organ_literature_service.dart';
 import '../../../../core/services/url_service.dart';
@@ -19,6 +21,8 @@ class OrganStructureArticleScreen extends StatefulWidget {
   final String? innervation;
   final String? contextPearl;
   final OrganLiteratureService? service;
+  final DynamicOrganDrugMonograph? dynamicDrugMonograph;
+  final List<DossierSourceProvenance> curatedDrugSources;
 
   const OrganStructureArticleScreen({
     super.key,
@@ -30,6 +34,8 @@ class OrganStructureArticleScreen extends StatefulWidget {
     this.innervation,
     this.contextPearl,
     this.service,
+    this.dynamicDrugMonograph,
+    this.curatedDrugSources = const [],
   });
 
   /// Standard route constructor for Flutter navigation.
@@ -41,6 +47,9 @@ class OrganStructureArticleScreen extends StatefulWidget {
     String? bloodSupply,
     String? innervation,
     String? contextPearl,
+    OrganLiteratureService? service,
+    DynamicOrganDrugMonograph? dynamicDrugMonograph,
+    List<DossierSourceProvenance> curatedDrugSources = const [],
   }) {
     return MaterialPageRoute<void>(
       settings: RouteSettings(
@@ -54,6 +63,9 @@ class OrganStructureArticleScreen extends StatefulWidget {
         bloodSupply: bloodSupply,
         innervation: innervation,
         contextPearl: contextPearl,
+        service: service,
+        dynamicDrugMonograph: dynamicDrugMonograph,
+        curatedDrugSources: curatedDrugSources,
       ),
     );
   }
@@ -68,6 +80,9 @@ class OrganStructureArticleScreen extends StatefulWidget {
     String? bloodSupply,
     String? innervation,
     String? contextPearl,
+    OrganLiteratureService? service,
+    DynamicOrganDrugMonograph? dynamicDrugMonograph,
+    List<DossierSourceProvenance> curatedDrugSources = const [],
   }) {
     return Navigator.of(context).push(
       route(
@@ -78,6 +93,9 @@ class OrganStructureArticleScreen extends StatefulWidget {
         bloodSupply: bloodSupply,
         innervation: innervation,
         contextPearl: contextPearl,
+        service: service,
+        dynamicDrugMonograph: dynamicDrugMonograph,
+        curatedDrugSources: curatedDrugSources,
       ),
     );
   }
@@ -117,9 +135,19 @@ class _OrganStructureArticleScreenState extends State<OrganStructureArticleScree
   }
 
   Future<void> _loadLiveLiterature() async {
-    final query = '${_monograph.structureName} ${_monograph.organSystem}';
+    final dyn = widget.dynamicDrugMonograph;
     try {
-      final results = await _service.fetchLiveLiterature(query, limit: 4);
+      final results = dyn != null
+          ? await _service.fetchDrugOrganReferences(
+              drugName: dyn.drugName,
+              organName: dyn.organTitle,
+              curatedSources: widget.curatedDrugSources,
+              limit: 4,
+            )
+          : await _service.fetchLiveLiterature(
+              '${_monograph.structureName} ${_monograph.organSystem}',
+              limit: 4,
+            );
       if (mounted) {
         setState(() {
           _liveReferences = results;
@@ -167,20 +195,28 @@ class _OrganStructureArticleScreenState extends State<OrganStructureArticleScree
         titleSpacing: 0,
         title: Row(
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
-                borderRadius: BorderRadius.circular(6),
-                border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.4)),
-              ),
-              child: Text(
-                _monograph.organSystem.toUpperCase(),
-                style: const TextStyle(
-                  color: Color(0xFF00E5FF),
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0.8,
+            Flexible(
+              flex: 0,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 160),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF00E5FF).withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.4)),
+                  ),
+                  child: Text(
+                    _monograph.organSystem.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFF00E5FF),
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      letterSpacing: 0.8,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -249,50 +285,72 @@ class _OrganStructureArticleScreenState extends State<OrganStructureArticleScree
 
                   // ── Header Anatomy & Provenance Card ─────────────────────────
                   _buildHeaderCard(cardBg, borderColor, textColor, subtextColor),
+                  if (widget.dynamicDrugMonograph != null) ...[
+                    const SizedBox(height: 14),
+                    _buildDynamicDrugTelemetryBanner(
+                      widget.dynamicDrugMonograph!,
+                      combinedRefs.length,
+                      cardBg,
+                      borderColor,
+                      textColor,
+                    ),
+                  ],
                   const SizedBox(height: 16),
 
-                  // ── Monograph Section 1: Gross & Micro Anatomy ───────────────
+                  // ── Monograph Section 1 ──────────────────────────────────────
                   _buildMonographCard(
-                    title: '1. Gross & Micro-Anatomical Architecture',
+                    title: widget.dynamicDrugMonograph != null
+                        ? '1. Mechanism & Local Receptor Target'
+                        : '1. Gross & Micro-Anatomical Architecture',
                     icon: Icons.account_tree_rounded,
                     accentColor: const Color(0xFF38BDF8),
-                    body: _monograph.grossMicroAnatomy,
+                    body: widget.dynamicDrugMonograph?.mechanismSection ??
+                        _monograph.grossMicroAnatomy,
                     cardBg: cardBg,
                     borderColor: borderColor,
                     textColor: textColor,
                   ),
                   const SizedBox(height: 14),
 
-                  // ── Monograph Section 2: Biophysics & Hemodynamics ───────────
+                  // ── Monograph Section 2 ──────────────────────────────────────
                   _buildMonographCard(
-                    title: '2. Physiology, Biophysics & Hemodynamics',
+                    title: widget.dynamicDrugMonograph != null
+                        ? '2. Organ Pathophysiology & Energetics'
+                        : '2. Physiology, Biophysics & Hemodynamics',
                     icon: Icons.speed_rounded,
                     accentColor: const Color(0xFF10B981),
-                    body: _monograph.biophysicsHemodynamics,
+                    body: widget.dynamicDrugMonograph?.organPathophysiologySection ??
+                        _monograph.biophysicsHemodynamics,
                     cardBg: cardBg,
                     borderColor: borderColor,
                     textColor: textColor,
                   ),
                   const SizedBox(height: 14),
 
-                  // ── Monograph Section 3: Pathophysiology & Clinical ──────────
+                  // ── Monograph Section 3 ──────────────────────────────────────
                   _buildMonographCard(
-                    title: '3. Pathophysiology & Clinical Correlations',
+                    title: widget.dynamicDrugMonograph != null
+                        ? '3. Live PK & Comparative Species Impact'
+                        : '3. Pathophysiology & Clinical Correlations',
                     icon: Icons.healing_rounded,
                     accentColor: const Color(0xFFF59E0B),
-                    body: _monograph.pathophysiologyClinical,
+                    body: widget.dynamicDrugMonograph?.pkSpeciesSection ??
+                        _monograph.pathophysiologyClinical,
                     cardBg: cardBg,
                     borderColor: borderColor,
                     textColor: textColor,
                   ),
                   const SizedBox(height: 14),
 
-                  // ── Monograph Section 4: Pharmacological & Interventions ──────
+                  // ── Monograph Section 4 ──────────────────────────────────────
                   _buildMonographCard(
-                    title: '4. Pharmacological & Interventional Targets',
+                    title: widget.dynamicDrugMonograph != null
+                        ? '4. Clinical Management & Rescue Protocol'
+                        : '4. Pharmacological & Interventional Targets',
                     icon: Icons.medication_rounded,
                     accentColor: const Color(0xFFA855F7),
-                    body: _monograph.pharmacologicalInterventions,
+                    body: widget.dynamicDrugMonograph?.clinicalManagementSection ??
+                        _monograph.pharmacologicalInterventions,
                     cardBg: cardBg,
                     borderColor: borderColor,
                     textColor: textColor,
@@ -317,6 +375,82 @@ class _OrganStructureArticleScreenState extends State<OrganStructureArticleScree
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDynamicDrugTelemetryBanner(
+    DynamicOrganDrugMonograph dyn,
+    int sourceCount,
+    Color cardBg,
+    Color borderColor,
+    Color textColor,
+  ) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF00E5FF).withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF00E5FF).withValues(alpha: 0.35)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _telemetryChip('DRUG', dyn.drugName, const Color(0xFF00E5FF)),
+          _telemetryChip('ORGAN', dyn.organTitle, const Color(0xFF10B981)),
+          _telemetryChip('OCCUPANCY', '${dyn.occupancyPct}%', const Color(0xFFF59E0B)),
+          _telemetryChip(
+            'LOCAL CONC',
+            '${dyn.localConcentrationUm.toStringAsFixed(2)} µM',
+            const Color(0xFFA855F7),
+          ),
+          _telemetryChip('SOURCES', '$sourceCount verified', const Color(0xFF38BDF8)),
+          if (dyn.pdbId.isNotEmpty)
+            InkWell(
+              onTap: () => UrlService.launch(
+                'https://www.rcsb.org/structure/${dyn.pdbId}',
+              ),
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.6)),
+                ),
+                child: Text(
+                  'PDB: ${dyn.pdbId} ↗',
+                  style: const TextStyle(
+                    color: Color(0xFF10B981),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _telemetryChip(String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        '$label: $value',
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );

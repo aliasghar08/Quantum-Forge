@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:quantum_forge/core/services/organ_literature_service.dart';
 import 'package:quantum_forge/features/organ_articles/presentation/organ_structure_article_screen.dart';
+import 'package:quantum_forge/features/pharmacopeia/data/medicine_pharmacology_profile.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/dossier_drug_twin_resolver.dart';
 
 void main() {
   group('OrganLiteratureService Unit Tests', () {
@@ -196,6 +198,63 @@ void main() {
       // Verify Peer-Reviewed Literature Section & Article CTA
       expect(find.text('Peer-Reviewed Literature & Landmark Studies'), findsOneWidget);
       expect(find.byKey(const Key('organ_article_back_button')), findsOneWidget);
+    });
+
+    testWidgets('OrganStructureArticleScreen renders dynamic drug-organ monograph & curated DOI/PMID badges', (WidgetTester tester) async {
+      const dyn = DynamicOrganDrugMonograph(
+        organId: 'kidneys',
+        organTitle: 'Kidneys & Glomerular Filtration (eGFR 42)',
+        organSystem: 'Renal Clearance & Nephron',
+        drugName: 'Aspirin',
+        targetName: 'COX-1 / COX-2',
+        pdbId: '1PTH',
+        occupancyPct: 86,
+        localConcentrationUm: 12.50,
+        localRoleSummary: 'Afferent arteriolar PG tone',
+        mechanismSection: 'Irreversible COX-1 acetylation reduces PGE2/PGI2.',
+        organPathophysiologySection: 'Decreased afferent arteriolar vasodilation lowers GFR.',
+        pkSpeciesSection: 'eGFR 42 mL/min/1.73m2; Feline UGT1A6 deficiency risk.',
+        clinicalManagementSection: 'Monitor SCr; sodium bicarbonate alkalinization in toxicity.',
+      );
+
+      final curatedSources = [
+        DossierSourceProvenance(
+          id: 'src_1',
+          title: 'Renal Prostaglandin Inhibition by Salicylates',
+          journalOrSource: 'NEJM',
+          doi: '10.1056/NEJMtest01',
+          pmid: '12345678',
+          url: 'https://doi.org/10.1056/NEJMtest01',
+          repositoryType: VerifiedRepositoryType.pubmed,
+          authorityTier: AuthorityTier.tier1RegulatoryPeerReviewed,
+          publicationYear: 2023,
+          isPeerReviewed: true,
+          retrievedAt: DateTime(2026, 1, 1),
+          semanticMatchHash: 'hash_1',
+        ),
+      ];
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: OrganStructureArticleScreen(
+            structureId: 'kidneys',
+            structureName: 'Aspirin × Kidneys',
+            organSystem: dyn.organSystem,
+            dynamicDrugMonograph: dyn,
+            curatedDrugSources: curatedSources,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('DRUG: Aspirin'), findsOneWidget);
+      expect(find.text('OCCUPANCY: 86%'), findsOneWidget);
+      expect(find.text('PDB: 1PTH ↗'), findsOneWidget);
+      expect(find.text('1. Mechanism & Local Receptor Target'), findsOneWidget);
+      expect(find.text('4. Clinical Management & Rescue Protocol'), findsOneWidget);
+      expect(find.text('Renal Prostaglandin Inhibition by Salicylates'), findsOneWidget);
+      expect(find.textContaining('DOI: 10.1056/NEJMtest01'), findsOneWidget);
+      expect(find.textContaining('PMID: 12345678'), findsOneWidget);
     });
   });
 }

@@ -10,6 +10,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:quantum_forge/features/pharmacopeia/data/medicine_pharmacology_profile.dart';
 
 /// Provenance source for scientific literature citations.
 enum LiteratureSource {
@@ -316,6 +317,59 @@ class OrganLiteratureService {
       debugPrint('OrganLiteratureService: Live literature lookup error: $e');
       return const [];
     }
+  }
+
+  /// Fetches and merges curated [DossierSourceProvenance] citations with live
+  /// PubMed, CrossRef, OpenAlex, and Europe PMC results for [drugName] + [organName].
+  Future<List<VerifiedResearchReference>> fetchDrugOrganReferences({
+    required String drugName,
+    required String organName,
+    List<DossierSourceProvenance> curatedSources = const [],
+    int limit = 4,
+  }) async {
+    final curatedRefs = <VerifiedResearchReference>[];
+    for (final src in curatedSources) {
+      final doi = (src.doi != null && src.doi!.trim().isNotEmpty)
+          ? src.doi!.trim()
+          : null;
+      final pmid = (src.pmid != null && src.pmid!.trim().isNotEmpty)
+          ? src.pmid!.trim()
+          : null;
+      final url = src.url.trim().isNotEmpty
+          ? src.url.trim()
+          : (doi != null
+              ? 'https://doi.org/$doi'
+              : (pmid != null ? 'https://pubmed.ncbi.nlm.nih.gov/$pmid/' : null));
+      curatedRefs.add(
+        VerifiedResearchReference(
+          title: src.title,
+          authors: [src.journalOrSource],
+          journal: src.journalOrSource,
+          year: src.publicationYear,
+          source: pmid != null && doi == null
+              ? LiteratureSource.pubmed
+              : LiteratureSource.curated,
+          pmid: pmid,
+          doi: doi,
+          webUrl: url,
+        ),
+      );
+    }
+
+    final live = await fetchLiveLiterature('$drugName $organName', limit: limit);
+    final merged = <VerifiedResearchReference>[];
+    final seen = <String>{};
+    for (final ref in [...curatedRefs, ...live]) {
+      final key = (ref.doi?.isNotEmpty ?? false)
+          ? ref.doi!.toLowerCase().trim()
+          : ((ref.pmid?.isNotEmpty ?? false)
+              ? 'pmid:${ref.pmid!.trim()}'
+              : ref.title.toLowerCase().trim());
+      if (key.length > 3 && seen.add(key)) {
+        merged.add(ref);
+      }
+    }
+    return merged;
   }
 
   // ── PubMed (NCBI E-utilities) ─────────────────────────────────────────────

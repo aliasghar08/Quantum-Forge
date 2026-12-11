@@ -1481,4 +1481,154 @@ class DossierDrugTwinResolver {
       citations: citations,
     );
   }
+
+  /// Dynamically synthesizes a drug × organ clinical pharmacology monograph
+  /// for [OrganStructureArticleScreen] using live twin telemetry.
+  static DynamicOrganDrugMonograph resolveOrganMonograph({
+    required MedicinePharmacologyProfile profile,
+    required DrugTwinSpec spec,
+    required String organId,
+    required double receptorOccupancy,
+    required double doseMultiplier,
+    required double egfr,
+    required String childPugh,
+    required String cypPhenotype,
+    required String species,
+  }) {
+    final normId = organId.toLowerCase();
+    final occPct = (receptorOccupancy.clamp(0.0, 1.0) * 100).round();
+    final cypFactor = switch (cypPhenotype.toUpperCase()) {
+      'PM' => 1.65,
+      'IM' => 1.25,
+      'UM' => 0.65,
+      _ => 1.0,
+    };
+    final hepaticFactor = switch (childPugh.toUpperCase()) {
+      'C' => 1.75,
+      'B' => 1.35,
+      _ => 1.0,
+    };
+    final renalFactor = egfr < 30 ? 1.6 : (egfr < 60 ? 1.25 : 1.0);
+    final localConcUm =
+        (spec.cMaxBase * doseMultiplier * cypFactor * hepaticFactor * renalFactor * 0.42);
+
+    final (String organTitle, String organSystem, String localRole, String organPhysio) =
+        switch (normId) {
+      'brain' || '0' => (
+          'Brain & Central Nervous System (BBB)',
+          'Neuropharmacology & CNS',
+          'CNS receptor / BBB efflux & neurovascular coupling (${profile.molecularTarget})',
+          'Blood-brain barrier permeability and central autonomic/chemoreceptor signaling modulate CNS efficacy and neurotoxicity.'
+        ),
+      'stomach' || 'duodenum' || 'pancreas' || '1' => (
+          'Stomach, Duodenum & Pancreas',
+          'Gastrointestinal & Metabolic',
+          'Gastric mucosal absorption, incretin/prostaglandin tone, and splanchnic transit',
+          'Local pH, mucosal COX/incretin signaling, and first-pass gut-wall extraction determine GI tolerability and bioavailability.'
+        ),
+      'liver' || '2' => (
+          'Liver (${spec.primaryEnzyme} Metabolism)',
+          'Hepatic Biotransformation',
+          'Primary enzymatic clearance via ${spec.primaryEnzyme} (Child-Pugh $childPugh)',
+          'Hepatocellular ${spec.primaryEnzyme} activity ($cypPhenotype phenotype) governs parent-to-metabolite conversion, reactive intermediate load, and biliary elimination.'
+        ),
+      'heart' || 'lungs' || '3' => (
+          'Heart, Coronary Aorta & Pulmonary Axis',
+          'Cardiopulmonary Hemodynamics',
+          'Myocardial perfusion, endothelial tone & cardiac safety (${profile.molecularTarget})',
+          'Coronary blood flow, myocardial O2 supply-demand balance, and ion-channel repolarization govern cardiovascular response.'
+        ),
+      _ => (
+          'Kidneys & Glomerular Filtration (eGFR ${egfr.round()})',
+          'Renal Clearance & Nephron',
+          'Glomerular filtration, tubular secretion & prostaglandin-mediated afferent tone',
+          'Renal plasma flow and eGFR (${egfr.round()} mL/min/1.73m²) regulate parent/metabolite clearance and nephrotoxic accumulation.'
+        ),
+    };
+
+    final speciesNote = switch (species.toLowerCase()) {
+      'canine' =>
+        'Canine (Dog): Faster CYP2D15/CYP3A12 turnover and heightened GI mucosal sensitivity; adjust mg/kg and monitor renal/GI reserve.',
+      'feline' =>
+        'Feline (Cat): Deficient UGT1A6/1A9 glucuronidation markedly prolongs phenolic/NSAID half-life and risks methemoglobinemia/hepatotoxicity.',
+      'equine' =>
+        'Equine (Horse): Hindgut fermentation alters oral absorption kinetics; monitor renal papillary perfusion under dehydration.',
+      _ =>
+        'Human (Adult): Standard clinical GDMT scaling with eGFR ${egfr.round()} mL/min/1.73m², Child-Pugh $childPugh, and $cypPhenotype metabolizer status.',
+    };
+
+    final mechanismSection =
+        'Active Agent: ${profile.genericName} (${profile.chemicalClass}) targeting ${profile.molecularTarget}'
+        '${profile.pdbAccession.isNotEmpty ? ' (RCSB PDB: ${profile.pdbAccession})' : ''}.\n\n'
+        'In $organTitle, local target engagement reaches $occPct% occupancy at an estimated tissue-free concentration of '
+        '${localConcUm.toStringAsFixed(2)} µM (${doseMultiplier.toStringAsFixed(2)}× dose).\n\n'
+        'Molecular Action: ${profile.modeOfAction}\n\n'
+        'Downstream Cascade: ${profile.downstreamSignaling}';
+
+    final pkSpeciesSection =
+        'Organ Role: $localRole.\n'
+        '$organPhysio\n\n'
+        'ADME Profile: ${profile.absorptionAndDistribution} | ${profile.metabolismAndElimination} '
+        '(t½ ≈ ${profile.eliminationHalfLifeHours.toStringAsFixed(1)} h).\n\n'
+        'Live Adjustments: eGFR ${egfr.round()} mL/min/1.73m², Child-Pugh Class $childPugh, '
+        '${spec.primaryEnzyme} $cypPhenotype phenotype.\n'
+        'Comparative Species Note ($species): $speciesNote';
+
+    final managementSection =
+        'Indications: ${profile.therapeuticIndications}\n\n'
+        'Contraindications & Warnings: ${profile.contraindications}. ${profile.blackBoxWarning}\n\n'
+        'Adverse Effects in $organTitle: ${profile.adverseEffectsAndToxicity}\n\n'
+        'Emergency Rescue / Antidote (${spec.antidoteName}): ${spec.antidoteMechanism}. ${profile.antidoteAndRescue}';
+
+    return DynamicOrganDrugMonograph(
+      organId: organId,
+      organTitle: organTitle,
+      organSystem: organSystem,
+      drugName: profile.genericName,
+      targetName: profile.molecularTarget,
+      pdbId: profile.pdbAccession,
+      occupancyPct: occPct,
+      localConcentrationUm: localConcUm,
+      localRoleSummary: localRole,
+      mechanismSection: mechanismSection,
+      organPathophysiologySection: '$organPhysio\n\nTransition State & Energetics: '
+          '${profile.transitionStateDescription} (Δ‡G ≈ ${profile.activationBarrierKcalMol.toStringAsFixed(1)} kcal/mol; '
+          'catalytic residues: ${profile.catalyticResidues}).',
+      pkSpeciesSection: pkSpeciesSection,
+      clinicalManagementSection: managementSection,
+    );
+  }
+}
+
+@immutable
+class DynamicOrganDrugMonograph {
+  final String organId;
+  final String organTitle;
+  final String organSystem;
+  final String drugName;
+  final String targetName;
+  final String pdbId;
+  final int occupancyPct;
+  final double localConcentrationUm;
+  final String localRoleSummary;
+  final String mechanismSection;
+  final String organPathophysiologySection;
+  final String pkSpeciesSection;
+  final String clinicalManagementSection;
+
+  const DynamicOrganDrugMonograph({
+    required this.organId,
+    required this.organTitle,
+    required this.organSystem,
+    required this.drugName,
+    required this.targetName,
+    required this.pdbId,
+    required this.occupancyPct,
+    required this.localConcentrationUm,
+    required this.localRoleSummary,
+    required this.mechanismSection,
+    required this.organPathophysiologySection,
+    required this.pkSpeciesSection,
+    required this.clinicalManagementSection,
+  });
 }

@@ -504,6 +504,21 @@ void main() {
       expect(find.textContaining('salicylate neuroglycopenia'), findsNothing);
       expect(find.textContaining('Aspirin is the ONLY irreversible NSAID'), findsNothing);
       expect(find.textContaining('Reye syndrome'), findsNothing);
+
+      // Verify CardioCath-level 3D playback controls & Full Organ Dossier navigation CTA
+      expect(find.byKey(const Key('organ_map_play_pause_btn')), findsOneWidget);
+      expect(find.byKey(const Key('organ_map_reset_camera_btn')), findsOneWidget);
+      expect(find.text('0.25x'), findsOneWidget);
+      expect(find.text('1.5x'), findsOneWidget);
+      expect(find.byKey(const Key('open_full_organ_dossier_btn')), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('open_full_organ_dossier_btn')));
+      await tester.tap(find.byKey(const Key('open_full_organ_dossier_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1. Mechanism & Local Receptor Target'), findsOneWidget);
+      expect(find.textContaining('DRUG:'), findsOneWidget);
+      expect(find.textContaining('Paracetamol'), findsWidgets);
     });
   });
 }

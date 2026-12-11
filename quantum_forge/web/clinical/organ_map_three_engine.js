@@ -106,8 +106,11 @@
     // Self-contained spherical camera state (works with or without THREE.OrbitControls)
     this.spherical = { theta: 0.08, phi: 1.48, radius: 7.4 };
     this.lookAtTarget = null;
-    this.targetCameraSpherical = null;
-    this.targetLookAt = null;
+    this.cameraAnim = null;
+    this.focusedOrgan = null;
+    this.timeScale = 1.0;
+    this.paused = false;
+    this.simTime = 0.0;
 
     this.state = {
       heartRate: 74,
@@ -676,6 +679,7 @@
       prevPos = { x: e.clientX, y: e.clientY };
       dragging = true;
       panMode = e.button === 2 || e.shiftKey;
+      self.cameraAnim = null;
     });
 
     dom.addEventListener('pointermove', function (e) {
@@ -683,7 +687,7 @@
       var dx = e.clientX - prevPos.x;
       var dy = e.clientY - prevPos.y;
       prevPos = { x: e.clientX, y: e.clientY };
-      self.targetCameraSpherical = null;
+      self.cameraAnim = null;
 
       if (panMode) {
         self.lookAtTarget.x -= dx * 0.006;
@@ -732,6 +736,7 @@
 
     dom.addEventListener('wheel', function (e) {
       e.preventDefault();
+      self.cameraAnim = null;
       self.zoomBy(e.deltaY > 0 ? 1.08 : 0.92);
     }, { passive: false });
 
@@ -775,6 +780,21 @@
       el.style.border = '1px solid rgba(56, 189, 248, 0.55)';
       el.style.boxShadow = '0 2px 8px rgba(0,0,0,0.45)';
       el.style.transition = 'opacity 0.15s ease';
+      el.style.cursor = 'pointer';
+      (function (organIdx) {
+        el.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var sp = self.organSpring[organIdx];
+          if (sp) {
+            sp.vz -= 0.09;
+            sp.pulseAmp = 0.14;
+          }
+          self.focusOrgan(organIdx);
+          if (typeof self.onOrganSelected === 'function') {
+            self.onOrganSelected(organIdx);
+          }
+        });
+      })(k);
       this.tagOverlay.appendChild(el);
       this.tagNodes[k] = el;
     }
@@ -928,20 +948,76 @@
 
   OrganMapThreeInstance.prototype.focusOrgan = function (organIndex) {
     this.selectedOrgan = organIndex;
+    this.focusedOrgan = organIndex;
     var base = this.organBasePos[organIndex];
-    if (!base) return;
-    this.targetLookAt = base.clone();
-    this.targetCameraSpherical = { theta: 0.12, phi: 1.45, radius: 3.4 };
+    if (!base || !this.lookAtTarget) return;
+    var angles = {
+      0: { theta: 0.22, phi: 1.28, radius: 2.8 }, // Brain
+      1: { theta: -0.25, phi: 1.44, radius: 2.9 }, // Stomach / Pancreas
+      2: { theta: 0.38, phi: 1.42, radius: 2.9 }, // Liver
+      3: { theta: 0.15, phi: 1.40, radius: 2.7 }, // Heart & Aorta
+      4: { theta: 2.65, phi: 1.45, radius: 3.1 }  // Kidneys (posterior-lateral)
+    };
+    var targetSpherical = angles[organIndex] || { theta: 0.14, phi: 1.44, radius: 3.0 };
+    this._startCameraLerp(base.clone(), targetSpherical, 0.65);
+  };
+
+  OrganMapThreeInstance.prototype._startCameraLerp = function (toTarget, toSpherical, durationSec) {
+    if (!this.lookAtTarget) return;
+    this.cameraAnim = {
+      startMs: performance.now(),
+      durationMs: (durationSec || 0.65) * 1000,
+      fromTarget: this.lookAtTarget.clone(),
+      toTarget: toTarget,
+      fromSpherical: {
+        theta: this.spherical.theta,
+        phi: this.spherical.phi,
+        radius: this.spherical.radius
+      },
+      toSpherical: toSpherical
+    };
   };
 
   OrganMapThreeInstance.prototype.zoomBy = function (factor) {
-    this.spherical.radius = Math.max(2.2, Math.min(16.0, this.spherical.radius * factor));
+    this.cameraAnim = null;
+    this.spherical.radius = Math.max(2.0, Math.min(16.0, this.spherical.radius * factor));
     this._syncCameraFromSpherical();
   };
 
   OrganMapThreeInstance.prototype.resetCamera = function () {
-    this.targetLookAt = new THREE.Vector3(0, 0.15, 0);
-    this.targetCameraSpherical = { theta: 0.08, phi: 1.48, radius: 7.4 };
+    this.focusedOrgan = null;
+    this._startCameraLerp(
+      new THREE.Vector3(0, 0.15, 0),
+      { theta: 0.08, phi: 1.48, radius: 7.4 },
+      0.65
+    );
+  };
+
+  OrganMapThreeInstance.prototype.setCameraPreset = function (preset) {
+    if (preset === 'brain') {
+      this.focusOrgan(0);
+    } else if (preset === 'thorax') {
+      this.focusOrgan(3);
+    } else if (preset === 'hepatic') {
+      this.focusOrgan(2);
+    } else if (preset === 'renal') {
+      this.focusOrgan(4);
+    } else {
+      this.resetCamera();
+    }
+  };
+
+  OrganMapThreeInstance.prototype.setTimeScale = function (speed) {
+    this.timeScale = Math.max(0.1, Math.min(3.0, Number(speed) || 1.0));
+  };
+
+  OrganMapThreeInstance.prototype.setPaused = function (paused) {
+    this.paused = !!paused;
+  };
+
+  OrganMapThreeInstance.prototype.setCyclePhase = function (phase) {
+    var clamped = Math.max(0.0, Math.min(1.0, Number(phase) || 0.0));
+    this.simTime = clamped * 4.0;
   };
 
   OrganMapThreeInstance.prototype.updateTwinState = function (payload) {
@@ -967,16 +1043,23 @@
       if (self.disposed) return;
       self._rafId = requestAnimationFrame(frame);
       var dt = Math.min(clock.getDelta(), 0.05);
-      var t = clock.elapsedTime;
+      if (!self.paused) {
+        self.simTime += dt * self.timeScale;
+      }
+      var t = self.simTime;
 
-      if (self.targetCameraSpherical && self.targetLookAt) {
-        self.spherical.theta += (self.targetCameraSpherical.theta - self.spherical.theta) * 0.1;
-        self.spherical.phi += (self.targetCameraSpherical.phi - self.spherical.phi) * 0.1;
-        self.spherical.radius += (self.targetCameraSpherical.radius - self.spherical.radius) * 0.1;
-        self.lookAtTarget.lerp(self.targetLookAt, 0.1);
+      if (self.cameraAnim && self.lookAtTarget) {
+        var elapsed = performance.now() - self.cameraAnim.startMs;
+        var rawP = Math.min(1.0, elapsed / self.cameraAnim.durationMs);
+        var ease = 1.0 - Math.pow(1.0 - rawP, 3);
+        var a = self.cameraAnim;
+        self.spherical.theta = a.fromSpherical.theta + (a.toSpherical.theta - a.fromSpherical.theta) * ease;
+        self.spherical.phi = a.fromSpherical.phi + (a.toSpherical.phi - a.fromSpherical.phi) * ease;
+        self.spherical.radius = a.fromSpherical.radius + (a.toSpherical.radius - a.fromSpherical.radius) * ease;
+        self.lookAtTarget.lerpVectors(a.fromTarget, a.toTarget, ease);
         self._syncCameraFromSpherical();
-        if (Math.abs(self.spherical.radius - self.targetCameraSpherical.radius) < 0.03) {
-          self.targetCameraSpherical = null;
+        if (rawP >= 1.0) {
+          self.cameraAnim = null;
         }
       }
 
@@ -1013,6 +1096,9 @@
         if (mat) {
           var isTarget = self.selectedOrgan === ok || self.highlightedOrgans.indexOf(ok) !== -1;
           var baseCol = new THREE.Color(self.organBaseColors[ok]);
+          if (self.focusedOrgan !== null && !isTarget) {
+            baseCol.multiplyScalar(0.58);
+          }
           if (self.state.toxicAlert && !self.state.antidoteActive && isTarget) {
             baseCol.lerp(new THREE.Color(0x4a2536), 0.55);
           }
@@ -1033,7 +1119,8 @@
         var speedMult = (self.state.dose || 1.0) * (self.state.antidoteActive ? 1.8 : 1.0);
         for (var p = 0; p < self.particleSeeds.length; p++) {
           var seed = self.particleSeeds[p];
-          var targetPos = self.organBasePos[seed.targetOrgan] || new THREE.Vector3(0, 0, 0);
+          var targetIdx = (self.focusedOrgan !== null && p % 10 < 7) ? self.focusedOrgan : seed.targetOrgan;
+          var targetPos = self.organBasePos[targetIdx] || new THREE.Vector3(0, 0, 0);
           var ang = t * seed.speed * speedMult + seed.phase;
           var radius = 0.22 + (1.0 - occ) * 0.55;
           posAttr.setXYZ(

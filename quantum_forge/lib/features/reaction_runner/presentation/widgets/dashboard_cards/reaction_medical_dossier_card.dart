@@ -812,6 +812,8 @@ class _ReactionMedicalDossierCardState extends State<ReactionMedicalDossierCard>
           palette: palette,
           medicineName: p.genericName,
           customOrganProfiles: twin.organProfiles,
+          pharmacologyProfile: p,
+          twinSpec: twin,
           highlightedOrgans: _highlightedOrgans,
           externalSelectedOrganIndex:
               _highlightedOrgans.isNotEmpty ? _highlightedOrgans.first : null,
