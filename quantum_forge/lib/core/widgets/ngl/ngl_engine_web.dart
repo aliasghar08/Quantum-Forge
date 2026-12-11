@@ -57,6 +57,7 @@ import 'dart:js_interop_unsafe';
 import 'dart:math' as math;
 import 'dart:ui_web' as ui_web;
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:web/web.dart' as web;
 
 import 'package:quantum_forge/core/performance/adaptive_quality_governor.dart';
@@ -123,6 +124,8 @@ class NglEngine {
   List<BondLabel>? _queuedBondLabels;
 
   web.ResizeObserver? _resizeObserver;
+
+  final ValueNotifier<bool> contextLostNotifier = ValueNotifier<bool>(false);
 
   _PendingLoad? _queuedLoad;
   bool _loadInFlight = false;
@@ -466,8 +469,16 @@ class NglEngine {
           // restore the context, and we get no second chance.
           (event as JSObject).callMethod('preventDefault'.toJS);
         } catch (_) {}
+        contextLostNotifier.value = true;
         // ignore: avoid_print
         print('[QA] WebGL context LOST on NGL canvas — scheduling recovery');
+        _scheduleContextRecovery();
+      }).toJS;
+
+      final onRestored = ((JSAny event) {
+        contextLostNotifier.value = false;
+        // ignore: avoid_print
+        print('[QA] WebGL context RESTORED on NGL canvas');
         _scheduleContextRecovery();
       }).toJS;
 
@@ -475,6 +486,11 @@ class NglEngine {
         'addEventListener'.toJS,
         'webglcontextlost'.toJS,
         onLost,
+      );
+      canvas.callMethod(
+        'addEventListener'.toJS,
+        'webglcontextrestored'.toJS,
+        onRestored,
       );
     } catch (error) {
       // ignore: avoid_print
@@ -709,6 +725,7 @@ class NglEngine {
     }
 
     _scheduleStageInit();
+    contextLostNotifier.value = false;
   }
 
   // ── Colour scheme ─────────────────────────────────────────────────────────
@@ -1275,6 +1292,7 @@ class NglEngine {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    contextLostNotifier.dispose();
     AdaptiveQualityGovernor.instance.budgetNotifier.removeListener(_onQualityBudgetChanged);
     _engines.remove(_viewId);
     _component = null;

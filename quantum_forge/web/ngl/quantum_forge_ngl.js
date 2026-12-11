@@ -59,6 +59,35 @@
   var _stagePool = [];
   var MAX_POOL_SIZE = 2;
 
+  function _attachContainerObserver(stage, container) {
+    if (!stage || !container || typeof ResizeObserver === 'undefined') return;
+    try {
+      if (stage.__qfContainerObserver) {
+        stage.__qfContainerObserver.disconnect();
+      }
+      var wasZero = (container.clientWidth < 10 || container.clientHeight < 10);
+      var observer = new ResizeObserver(function () {
+        try {
+          var w = container.clientWidth || 0;
+          var h = container.clientHeight || 0;
+          if (stage.viewer && stage.viewer.container) {
+            stage.viewer.container.style.width = '100%';
+            stage.viewer.container.style.height = '100%';
+          }
+          if (typeof stage.handleResize === 'function') {
+            stage.handleResize();
+          }
+          if (w >= 10 && h >= 10 && (wasZero || stage.__qfPendingAutoView)) {
+            wasZero = false;
+            flushPendingAutoView(stage);
+          }
+        } catch (_) {}
+      });
+      observer.observe(container);
+      stage.__qfContainerObserver = observer;
+    } catch (_) {}
+  }
+
   function acquireStage(container, params) {
     requireNgl();
     // 1. Try to recycle a warm stage from the pool
@@ -75,6 +104,7 @@
               container.appendChild(pooled.viewer.container);
             }
             pooled.__qfPendingAutoView = null;
+            _attachContainerObserver(pooled, container);
             if (typeof pooled.handleResize === 'function') {
               pooled.handleResize();
             }
@@ -90,6 +120,7 @@
     // 2. Instantiate a fresh stage if pool is empty
     var stage = new window.NGL.Stage(container, params);
     stage.__qfPendingAutoView = null;
+    _attachContainerObserver(stage, container);
     lastStage = stage;
     return stage;
   }
@@ -112,6 +143,10 @@
   function releaseStage(stage) {
     if (!stage) return;
     try {
+      if (stage.__qfContainerObserver) {
+        stage.__qfContainerObserver.disconnect();
+        stage.__qfContainerObserver = null;
+      }
       if (typeof stage.removeAllComponents === 'function') {
         stage.removeAllComponents();
       }
@@ -234,10 +269,15 @@
    * @returns {Promise<object>} a summary, never a bare component, so the caller
    *                            has something to assert on
    */
+  function sanitizeSdfCoords(sdfText) {
+    if (!sdfText) return '';
+    return String(sdfText).replace(/\b(?:NaN|Infinity|-Infinity)\b/gi, '   0.0000');
+  }
+
   async function loadSdf(stage, sdfText, options) {
     requireNgl();
     var settings = options || {};
-    var handle = objectUrlFor(sdfText);
+    var handle = objectUrlFor(sanitizeSdfCoords(sdfText));
     try {
       var loadParams = {
         ext: 'sdf',

@@ -35,10 +35,12 @@ class NglViewer extends StatefulWidget {
     this.width = double.infinity,
     this.height = double.infinity,
     this.showAxesTriad = true,
+    this.contextLostFallbackBuilder,
   });
 
   final double width;
   final double height;
+  final WidgetBuilder? contextLostFallbackBuilder;
 
   /// Whether to draw the x/y/z orientation triad in the corner.
   ///
@@ -385,6 +387,16 @@ class NglViewerState extends State<NglViewer> {
               onPlatformViewCreated: _onPlatformViewCreated,
             ),
           ),
+          if (_engine != null && widget.contextLostFallbackBuilder != null)
+            ValueListenableBuilder<bool>(
+              valueListenable: _engine!.contextLostNotifier,
+              builder: (context, isLost, _) {
+                if (!isLost) return const SizedBox.shrink();
+                return Positioned.fill(
+                  child: widget.contextLostFallbackBuilder!(context),
+                );
+              },
+            ),
           if (widget.showAxesTriad)
             // Positioned, not centred: `NglAxesTriad` asks for a square box via
             // SizedBox, so inside a plain Stack it would be stretched by the

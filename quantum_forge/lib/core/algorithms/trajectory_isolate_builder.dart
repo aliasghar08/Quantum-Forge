@@ -205,8 +205,11 @@ class TrajectoryIsolateService {
     int frameCount = 121,
     int reactantLength = 0,
     int productLength = 0,
+    int reactantHash = 0,
+    int productHash = 0,
   }) {
-    final geomHash = Object.hash(reactantLength, productLength);
+    final geomHash =
+        Object.hash(reactantLength, productLength, reactantHash, productHash);
     return '${reactionId}_${frameCount}_$geomHash';
   }
 
@@ -215,6 +218,8 @@ class TrajectoryIsolateService {
     int frameCount = 121,
     int reactantLength = 0,
     int productLength = 0,
+    int reactantHash = 0,
+    int productHash = 0,
   }) =>
       _lruCache.containsKey(
         _cacheKeyFor(
@@ -222,6 +227,8 @@ class TrajectoryIsolateService {
           frameCount: frameCount,
           reactantLength: reactantLength,
           productLength: productLength,
+          reactantHash: reactantHash,
+          productHash: productHash,
         ),
       );
 
@@ -230,6 +237,8 @@ class TrajectoryIsolateService {
     int frameCount = 121,
     int reactantLength = 0,
     int productLength = 0,
+    int reactantHash = 0,
+    int productHash = 0,
   }) {
     if (reactantLength == 0 && productLength == 0) return null;
     final key = _cacheKeyFor(
@@ -237,6 +246,8 @@ class TrajectoryIsolateService {
       frameCount: frameCount,
       reactantLength: reactantLength,
       productLength: productLength,
+      reactantHash: reactantHash,
+      productHash: productHash,
     );
     final cached = _lruCache[key];
     if (cached != null) {
@@ -248,23 +259,31 @@ class TrajectoryIsolateService {
   }
 
   Future<TrajectoryBundle> getOrCompute(TrajectoryIsolateInput input) async {
-    final rLen = input.reactantXyz.trim().length;
-    final pLen = input.productXyz.trim().length;
+    final rTrim = input.reactantXyz.trim();
+    final pTrim = input.productXyz.trim();
+    final rLen = rTrim.length;
+    final pLen = pTrim.length;
     if (rLen == 0 && pLen == 0) {
       return computeTrajectoryInIsolate(input);
     }
 
+    final rHash = rTrim.hashCode;
+    final pHash = pTrim.hashCode;
     final key = _cacheKeyFor(
       input.reactionId,
       frameCount: input.frameCount,
       reactantLength: rLen,
       productLength: pLen,
+      reactantHash: rHash,
+      productHash: pHash,
     );
     final cached = getCached(
       input.reactionId,
       frameCount: input.frameCount,
       reactantLength: rLen,
       productLength: pLen,
+      reactantHash: rHash,
+      productHash: pHash,
     );
     if (cached != null) return cached;
 

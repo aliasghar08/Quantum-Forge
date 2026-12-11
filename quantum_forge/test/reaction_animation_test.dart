@@ -29,6 +29,7 @@ import 'package:quantum_forge/core/widgets/visualizations/bond_energy_spectrum_w
 import 'package:quantum_forge/core/utils/xyz_parser.dart';
 import 'package:quantum_forge/core/utils/trajectory_interpolator.dart';
 import 'package:quantum_forge/core/algorithms/trajectory_isolate_builder.dart';
+import 'package:quantum_forge/core/widgets/ngl/avogadro_sdf.dart';
 import 'package:quantum_forge/core/widgets/ngl/ngl_viewer.dart';
 import 'package:quantum_forge/core/widgets/ngl/ngl_style.dart';
 import 'package:quantum_forge/features/reaction_library/data/medical_reaction_templates.dart';
@@ -1071,5 +1072,55 @@ void main() {
     state.resetView();
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('TrajectoryIsolateService never caches empty frames and hashes coordinate content', () async {
+    final emptyCached = TrajectoryIsolateService.instance.getCached(
+      'empty-rxn',
+      frameCount: 61,
+      reactantLength: 0,
+      productLength: 0,
+    );
+    expect(emptyCached, isNull);
+
+    const xyzA = '2\nA\nC 0.0 0.0 0.0\nH 1.1 0.0 0.0';
+    const xyzB = '2\nB\nN 0.0 0.0 0.0\nH 1.0 0.0 0.0';
+    expect(xyzA.length, xyzB.length);
+
+    final bundleA = await TrajectoryIsolateService.instance.getOrCompute(
+      const TrajectoryIsolateInput(
+        reactionId: 'hash-collision-test',
+        reactantXyz: xyzA,
+        productXyz: xyzA,
+        templateName: 'Test A',
+        referenceEa: 10.0,
+        frameCount: 11,
+      ),
+    );
+    final bundleB = await TrajectoryIsolateService.instance.getOrCompute(
+      const TrajectoryIsolateInput(
+        reactionId: 'hash-collision-test',
+        reactantXyz: xyzB,
+        productXyz: xyzB,
+        templateName: 'Test B',
+        referenceEa: 10.0,
+        frameCount: 11,
+      ),
+    );
+    expect(bundleA.frames.first, contains('C '));
+    expect(bundleB.frames.first, contains('N '));
+  });
+
+  test('AvogadroSdfWriter sanitizes NaN and infinite coordinates cleanly', () {
+    final sdf = AvogadroSdfWriter.writeModel(
+      [
+        atomFor('C', double.nan, double.infinity, 1.5),
+        atomFor('H', 1.0, 0.0, 1.5),
+      ],
+      const [],
+    );
+    expect(sdf.contains('NaN'), isFalse);
+    expect(sdf.contains('Infinity'), isFalse);
+    expect(sdf.contains('0.0000'), isTrue);
   });
 }

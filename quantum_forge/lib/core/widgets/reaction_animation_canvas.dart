@@ -93,6 +93,13 @@ extension _ReactionAnimationCanvasExt on _ReactionAnimationWidgetState {
             width: double.infinity,
             height: double.infinity,
             showAxesTriad: !widget.compactMode,
+            contextLostFallbackBuilder: (_) => Container(
+              color: Colors.black,
+              child: CustomPaint(
+                size: Size.infinite,
+                painter: _Molecule2dFallbackPainter(atoms: _atomsAt(_frame)),
+              ),
+            ),
           ));
 
     final activeBondLabels = (!widget.compactMode && currentAtoms.isNotEmpty)

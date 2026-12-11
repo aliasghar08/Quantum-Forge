@@ -87,8 +87,10 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
   }
 
   void _loadTrajectoryBundle() {
-    final rLen = _activeTemplate.reactantXyz.trim().length;
-    final pLen = _activeTemplate.productXyz.trim().length;
+    final rTrim = _activeTemplate.reactantXyz.trim();
+    final pTrim = _activeTemplate.productXyz.trim();
+    final rLen = rTrim.length;
+    final pLen = pTrim.length;
     if (rLen == 0 && pLen == 0) return;
 
     final cached = TrajectoryIsolateService.instance.getCached(
@@ -96,6 +98,8 @@ class _TemplateDetailScreenState extends State<TemplateDetailScreen> {
       frameCount: 121,
       reactantLength: rLen,
       productLength: pLen,
+      reactantHash: rTrim.hashCode,
+      productHash: pTrim.hashCode,
     );
     if (cached != null) {
       if (mounted) {

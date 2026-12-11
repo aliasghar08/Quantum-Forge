@@ -10,6 +10,7 @@
 // `dart:ui_web` or `package:web`.
 // ============================================================================
 
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'ngl_bond_label.dart';
 import 'ngl_style.dart';
 
@@ -32,6 +33,9 @@ class NglEngine {
 
   /// Never a usable stage.
   bool get hasStage => false;
+
+  /// Never lost in stub mode.
+  final ValueNotifier<bool> contextLostNotifier = ValueNotifier<bool>(false);
 
   /// Loads a multi-model SDF trajectory for scrubbing. No-op.
   Future<void> loadTrajectory(
