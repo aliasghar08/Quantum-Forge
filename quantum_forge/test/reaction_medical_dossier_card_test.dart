@@ -7,6 +7,8 @@ import 'package:quantum_forge/features/pharmacopeia/data/medicine_pharmacology_p
 import 'package:quantum_forge/features/reaction_library/data/reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/data/medical_reaction_templates.dart';
 import 'package:quantum_forge/features/reaction_library/data/veterinary_reaction_templates.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/dossier_drug_twin_resolver.dart';
+import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/organ_map_3d_theater_dialog.dart';
 import 'package:quantum_forge/features/reaction_runner/presentation/widgets/dashboard_cards/reaction_medical_dossier_card.dart';
 
 void main() {
@@ -439,7 +441,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.textContaining('3D MULTI-ORGAN PHYSICS THEATER'), findsOneWidget);
-      expect(find.text('Launch 3D Organ Workstation ↗'), findsOneWidget);
+      expect(find.text('Full Article & Verified Papers 📖'), findsOneWidget);
 
       // Close Theater
       await tester.tap(find.byTooltip('Close Theater (Esc)'));
@@ -519,6 +521,54 @@ void main() {
       expect(find.text('1. Mechanism & Local Receptor Target'), findsOneWidget);
       expect(find.textContaining('DRUG:'), findsOneWidget);
       expect(find.textContaining('Paracetamol'), findsWidgets);
+    });
+
+    testWidgets('OrganMap3dTheaterDialog shows floating Click-to-Inspect card and opens OrganStructureArticleScreen', (tester) async {
+      final aspirin = kClinicalPharmacopeiaDatabase.first;
+      final twin = DossierDrugTwinResolver.resolve(aspirin);
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: OrganMap3dTheaterDialog(
+              medicineName: aspirin.genericName,
+              organProfiles: twin.organProfiles,
+              initialSelectedOrgan: 1,
+              pharmacologyProfile: aspirin,
+              twinSpec: twin,
+              initialTwinState: const {
+                'occupancy': 0.84,
+                'egfr': 88.0,
+                'dose': 1.0,
+                'cyp': 'EM',
+                'hepatic': 'A',
+                'species': 'Human',
+              },
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Verify floating Click-to-Inspect card & separate Lungs / Pancreas chips
+      expect(find.byKey(const Key('theater_inspect_card')), findsOneWidget);
+      expect(find.byKey(const Key('theater_inspect_full_article_btn')), findsOneWidget);
+      expect(find.byKey(const Key('theater_sidebar_full_article_btn')), findsOneWidget);
+      expect(find.text('Lungs'), findsOneWidget);
+      expect(find.text('Pancreas'), findsOneWidget);
+
+      // Tap Full Article & Research CTA -> pushes OrganStructureArticleScreen
+      await tester.tap(find.byKey(const Key('theater_inspect_full_article_btn')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('1. Mechanism & Local Receptor Target'), findsOneWidget);
+      expect(find.textContaining('DRUG:'), findsOneWidget);
+      expect(find.textContaining('Aspirin'), findsWidgets);
+
+      // Pop back to 3D Multi-Organ Physics Theater
+      await tester.tap(find.byKey(const Key('organ_article_back_button')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('theater_inspect_card')), findsOneWidget);
     });
   });
 }

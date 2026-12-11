@@ -133,18 +133,21 @@
     this.organMaterials = {};
     this.organBaseColors = {
       0: 0xe3a5a9, // Brain
-      1: 0xe49688, // Stomach / GI & Pancreas
+      1: 0xe49688, // Stomach & Gastric Mucosa
       2: 0x8d342d, // Liver
       3: 0xb02832, // Heart & Vascular
       4: 0x9b3337, // Kidneys
-      5: 0xeb98a1  // Lungs
+      5: 0xeb98a1, // Lungs
+      6: 0xd98270  // Pancreas
     };
     this.organNames = {
       0: 'Brain & CNS',
-      1: 'Stomach & Pancreas',
+      1: 'Stomach & Gastric Mucosa',
       2: 'Liver (CYP450)',
       3: 'Heart & Aorta',
-      4: 'Kidneys (eGFR)'
+      4: 'Kidneys (eGFR)',
+      5: 'Lungs (Alveolar)',
+      6: 'Pancreas (Endocrine)'
     };
 
     var self = this;
@@ -560,8 +563,7 @@
     var rightLung = new THREE.Mesh(lungGeo, lungMat);
     rightLung.position.set(0.58, 0, -0.05);
     lungGroup.add(leftLung, rightLung);
-    lungGroup.position.set(0, 0.72, -0.05);
-    this.scene.add(lungGroup);
+    this._registerOrgan(5, lungGroup, new THREE.Vector3(0, 0.72, -0.05));
     this.lungGroup = lungGroup;
 
     // 3: Heart & Aortic Arch
@@ -591,8 +593,7 @@
     liverMesh.rotation.z = -0.18;
     this._registerOrgan(2, liverMesh, new THREE.Vector3(-0.46, -0.12, 0.22));
 
-    // 1: Stomach & Pancreas
-    var giGroup = new THREE.Group();
+    // 1: Stomach & Gastric Mucosa
     var giMat = this._makeOrganMaterial(1, this.organBaseColors[1]);
     var stomCurve = new THREE.CatmullRomCurve3([
       new THREE.Vector3(-0.18, 0.32, 0.05),
@@ -601,13 +602,13 @@
       new THREE.Vector3(-0.20, -0.22, 0.02)
     ]);
     var stomMesh = new THREE.Mesh(new THREE.TubeGeometry(stomCurve, 24, 0.19, 14, false), giMat);
-    stomMesh.userData.organIndex = 1;
-    var pancMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.50, 12), giMat);
+    this._registerOrgan(1, stomMesh, new THREE.Vector3(0.34, -0.22, 0.24));
+
+    // 6: Pancreas (Exocrine / Endocrine)
+    var pancMat = this._makeOrganMaterial(6, this.organBaseColors[6]);
+    var pancMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.50, 12), pancMat);
     pancMesh.rotation.z = 1.42;
-    pancMesh.position.set(0.05, -0.16, -0.10);
-    pancMesh.userData.organIndex = 1;
-    giGroup.add(stomMesh, pancMesh);
-    this._registerOrgan(1, giGroup, new THREE.Vector3(0.34, -0.26, 0.22));
+    this._registerOrgan(6, pancMesh, new THREE.Vector3(0.18, -0.44, 0.08));
 
     // 4: Bilateral Kidneys + Bladder
     var kidneyGroup = new THREE.Group();
@@ -757,7 +758,7 @@
     this.tagOverlay.appendChild(svg);
     this.leaderSvg = svg;
 
-    var keys = [0, 1, 2, 3, 4];
+    var keys = [0, 1, 2, 3, 4, 5, 6];
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
       var line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
@@ -782,6 +783,8 @@
       el.style.transition = 'opacity 0.15s ease';
       el.style.cursor = 'pointer';
       (function (organIdx) {
+        el.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+        el.addEventListener('pointerup', function (e) { e.stopPropagation(); });
         el.addEventListener('click', function (e) {
           e.stopPropagation();
           var sp = self.organSpring[organIdx];
@@ -822,11 +825,12 @@
     var occPct = Math.round((this.state.occupancy || 0.78) * 100);
     var egfr = Math.round(this.state.egfr || 95);
 
-    var keys = [0, 1, 2, 3, 4];
+    var keys = [0, 1, 2, 3, 4, 5, 6];
     var visible = [];
     for (var i = 0; i < keys.length; i++) {
       var k = keys[i];
       var basePos = this.organBasePos[k] || (this.organMeshes[k] ? this.organMeshes[k].position : null);
+      if (k === 5) basePos = new THREE.Vector3(-0.62, 0.72, 0.16); // Left lung anterior surface pin
       var el = this.tagNodes[k];
       var line = this.leaderLines ? this.leaderLines[k] : null;
       if (!basePos || !el) continue;
@@ -953,10 +957,12 @@
     if (!base || !this.lookAtTarget) return;
     var angles = {
       0: { theta: 0.22, phi: 1.28, radius: 2.8 }, // Brain
-      1: { theta: -0.25, phi: 1.44, radius: 2.9 }, // Stomach / Pancreas
+      1: { theta: -0.25, phi: 1.44, radius: 2.9 }, // Stomach
       2: { theta: 0.38, phi: 1.42, radius: 2.9 }, // Liver
       3: { theta: 0.15, phi: 1.40, radius: 2.7 }, // Heart & Aorta
-      4: { theta: 2.65, phi: 1.45, radius: 3.1 }  // Kidneys (posterior-lateral)
+      4: { theta: 2.65, phi: 1.45, radius: 3.1 }, // Kidneys (posterior-lateral)
+      5: { theta: -0.42, phi: 1.38, radius: 3.2 }, // Lungs
+      6: { theta: 0.28, phi: 1.48, radius: 2.8 }  // Pancreas
     };
     var targetSpherical = angles[organIndex] || { theta: 0.14, phi: 1.44, radius: 3.0 };
     this._startCameraLerp(base.clone(), targetSpherical, 0.65);
@@ -1076,7 +1082,7 @@
         self.organMeshes[4].scale.setScalar(egfrScale);
       }
 
-      var springKeys = [0, 1, 2, 3, 4];
+      var springKeys = [0, 1, 2, 3, 4, 5, 6];
       for (var i = 0; i < springKeys.length; i++) {
         var ok = springKeys[i];
         var sp = self.organSpring[ok];

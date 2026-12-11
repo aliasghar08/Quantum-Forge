@@ -2451,6 +2451,8 @@ class _AnatomicalClinicalInfographicDiagramState
                                               initialSelectedOrgan: safeIdx,
                                               highlightedOrgans: widget.highlightedOrgans,
                                               initialTwinState: widget.twinState,
+                                              pharmacologyProfile: widget.pharmacologyProfile,
+                                              twinSpec: widget.twinSpec,
                                             ),
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
